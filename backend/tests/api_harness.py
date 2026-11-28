@@ -13,6 +13,7 @@ from uuid import UUID
 
 from fastapi.testclient import TestClient
 
+import app.main  # noqa: F401  # se importa al recolectar, antes de que ningun fixture parchee get_supabase
 from tests.fake_supabase import FakeSupabase
 
 MARCA = "2026-01-01T00:00:00+00:00"
