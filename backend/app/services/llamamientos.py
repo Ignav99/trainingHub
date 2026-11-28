@@ -13,12 +13,13 @@ import logging
 from datetime import date, datetime, timezone
 from typing import Iterable, Optional
 
-from app.security.permissions import DEFAULT_PERMISSIONS, Permission
+from app.security.permissions import CLUB_ROLE_PERMISSIONS, DEFAULT_PERMISSIONS, Permission
 from app.services.acceso_jugador import (
     ROLES_CLUB,
     ROLES_NO_STAFF,
     auditar,
     cargar_jugador_en_org,
+    rol_de,
     equipo_en_org,
     equipos_staff,
     es_directiva,
@@ -61,12 +62,25 @@ def _roles_en_equipo(supabase, user_id, equipo_id) -> set[str]:
     return {r["rol_en_equipo"] for r in rows if r.get("rol_en_equipo")}
 
 
+def directiva_resolutora(auth) -> bool:
+    """Rol de club con llamamiento.resolver (no basta con ser directiva: secretaría solo ve)."""
+    rol = rol_de(auth)
+    if rol in ("admin", "superadmin_plataforma"):
+        return True
+    return Permission.LLAMAMIENTO_RESOLVER in CLUB_ROLE_PERMISSIONS.get(rol, frozenset())
+
+
 def es_staff_de(supabase, user_id, equipo_id) -> bool:
     return bool(_roles_en_equipo(supabase, user_id, equipo_id) - ROLES_NO_STAFF)
 
 
 def puede_resolver(supabase, auth, equipo_origen_id) -> bool:
-    if es_directiva(auth):
+    """Directiva con permiso de resolver o entrenador resolutor DEL EQUIPO DE ORIGEN.
+
+    No se fía del AuthContext de require_permission: ese permiso puede venir de
+    cualquier equipo del usuario. Aquí cuenta solo su rol en equipo_origen_id.
+    """
+    if directiva_resolutora(auth):
         return True
     return bool(_roles_en_equipo(supabase, auth.user_id, equipo_origen_id) & roles_resolutores())
 
@@ -367,7 +381,9 @@ def bandeja(supabase, auth, *, hoy: date, estado: Optional[str] = None) -> dict:
     if estado:
         rows = [r for r in rows if r.get("estado") == estado]
     directiva = es_directiva(auth)
-    enriquecidas = _enriquecer(supabase, rows, _equipos_donde_resuelve(supabase, auth.user_id), directiva)
+    enriquecidas = _enriquecer(
+        supabase, rows, _equipos_donde_resuelve(supabase, auth.user_id), directiva_resolutora(auth),
+    )
     mis_equipos = equipos_staff(supabase, auth.user_id)
     return {
         "enviados": [r for r in enriquecidas if str(r["equipo_destino_id"]) in mis_equipos],

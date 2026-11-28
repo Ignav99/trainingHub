@@ -131,3 +131,41 @@ def test_validacion_de_entrada():
         assert _pedir(b, fecha_hasta=(HOY - timedelta(days=1)).isoformat(),
                       fecha_desde=(HOY - timedelta(days=2)).isoformat()).status_code == 400
         assert b.post("/v1/llamamientos/no-es-uuid/aceptar").status_code == 422
+
+
+EQ_C = "0e000000-0000-4000-8000-00000000000c"
+ENT_C = "0c000000-0000-4000-8000-0000000000c1"
+SECRETARIO = "0c000000-0000-4000-8000-0000000000d2"
+
+
+def _con_equipo_c(fake):
+    fake.tables["equipos"].append({**fake.tables["equipos"][0], "id": EQ_C, "nombre": "Cadete"})
+    fake.tables["usuarios_equipos"].append(
+        {"id": "ue-c", "usuario_id": ENT_C, "equipo_id": EQ_C, "rol_en_equipo": "entrenador_principal"}
+    )
+    return fake
+
+
+def test_solo_el_staff_del_equipo_de_origen_resuelve():
+    fake = _con_equipo_c(con_marcas(club(), "llamamientos_jugador"))
+    with cliente(fake, usuario(ENT_B)) as b:
+        ll_id = _pedir(b).json()["id"]
+        # El que pide no puede aceptarse a sí mismo.
+        assert b.post(f"/v1/llamamientos/{ll_id}/aceptar").status_code == 403
+        assert b.post(f"/v1/llamamientos/{ll_id}/rechazar").status_code == 403
+    # Entrenador principal de otro equipo del mismo club: tiene el permiso en su
+    # equipo, pero no es staff del equipo de origen.
+    with cliente(fake, usuario(ENT_C)) as c:
+        assert c.post(f"/v1/llamamientos/{ll_id}/aceptar").status_code == 403
+        assert c.post(f"/v1/llamamientos/{ll_id}/rechazar").status_code == 403
+        assert c.post(f"/v1/llamamientos/{ll_id}/cancelar").status_code == 403
+    estado = next(f for f in fake.tables["llamamientos_jugador"] if f["id"] == ll_id)["estado"]
+    assert estado == "pendiente"
+
+
+def test_secretaria_del_club_no_resuelve_llamamientos():
+    fake = con_marcas(club(), "llamamientos_jugador")
+    with cliente(fake, usuario(ENT_B)) as b:
+        ll_id = _pedir(b).json()["id"]
+    with cliente(fake, usuario(SECRETARIO, rol="secretario")) as s:
+        assert s.post(f"/v1/llamamientos/{ll_id}/aceptar").status_code == 403
