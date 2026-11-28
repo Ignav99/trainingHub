@@ -339,7 +339,7 @@ def delete_rendimiento_nota(
 
 
 from app.services.medical_availability_service import can_convocar
-from app.services.acceso_recurso import exigir_recurso
+from app.services.acceso_recurso import exigir_recurso, exigir_recursos
 
 
 def _assert_jugador_convocable(supabase, jugador_id: str):
@@ -473,6 +473,9 @@ def batch_update_convocatorias(
     }
     results = []
     load_ids: set[str] = set()
+
+    # Todo el lote debe ser del club antes de escribir nada (404 si alguna no lo es).
+    exigir_recursos(supabase, auth, "convocatoria", [item.get("id") for item in updates if isinstance(item, dict)])
 
     for item in updates:
         conv_id = item.get("id")

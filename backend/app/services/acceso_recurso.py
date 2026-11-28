@@ -190,6 +190,78 @@ def exigir_recurso(supabase, auth, tipo: str, recurso_id) -> dict:
     return fila
 
 
+def _orgs_de_equipos(supabase, equipo_ids) -> dict[str, str]:
+    ids = sorted({str(e) for e in equipo_ids if e and _uuid_valido(e)})
+    if not ids:
+        return {}
+    return {
+        str(e["id"]): str(e["organizacion_id"])
+        for e in filas(supabase.table("equipos").select("id, organizacion_id").in_("id", ids).execute())
+        if e.get("organizacion_id")
+    }
+
+
+def organizaciones_de_lote(supabase, tipo: str, filas_tipo: list[dict], _profundidad: int = 0) -> dict[str, Optional[str]]:
+    """Como ``organizacion_de`` para muchas filas del mismo tipo: unas pocas consultas por nivel."""
+    resultado: dict[str, Optional[str]] = {}
+    if _profundidad > 4:
+        return {str(f.get("id")): None for f in filas_tipo}
+    grupos: dict[str, dict[str, list[str]]] = {}  # padre -> valor -> ids de fila
+    for fila in filas_tipo:
+        fid = str(fila.get("id"))
+        resultado[fid] = None
+        for padre, columna in RECURSOS[tipo].padres:
+            valor = fila.get(columna)
+            if valor:
+                grupos.setdefault(padre, {}).setdefault(str(valor), []).append(fid)
+                break
+    for padre, por_valor in grupos.items():
+        if padre == ORGANIZACION:
+            org_de = {v: v for v in por_valor}
+        elif padre == EQUIPO:
+            org_de = _orgs_de_equipos(supabase, por_valor)
+        elif padre == JUGADOR:
+            ids = [v for v in por_valor if _uuid_valido(v)]
+            jugadores = filas(supabase.table("jugadores").select("id, equipo_id").in_("id", ids).execute()) if ids else []
+            orgs = _orgs_de_equipos(supabase, [j.get("equipo_id") for j in jugadores])
+            org_de = {str(j["id"]): orgs.get(str(j.get("equipo_id"))) for j in jugadores}
+        else:
+            ids = [v for v in por_valor if _uuid_valido(v)]
+            padres = filas(supabase.table(RECURSOS[padre].tabla).select("*").in_("id", ids).execute()) if ids else []
+            org_de = organizaciones_de_lote(supabase, padre, padres, _profundidad + 1)
+        for valor, fids in por_valor.items():
+            for fid in fids:
+                resultado[fid] = org_de.get(valor)
+    return resultado
+
+
+def exigir_recursos(supabase, auth, tipo: str, recurso_ids) -> dict[str, dict]:
+    """Versión por lotes de ``exigir_recurso``: si uno falta o es de otro club, 404 para todo el lote."""
+    auth = _contexto(auth)
+    ids = list(dict.fromkeys(str(r) for r in recurso_ids if r))
+    if not ids:
+        return {}
+    for rid in ids:
+        if not _uuid_valido(rid):
+            _no_encontrado(supabase, auth, tipo, rid, MOTIVO_NO_EXISTE)
+    por_id = {
+        str(f["id"]): f
+        for f in filas(supabase.table(RECURSOS[tipo].tabla).select("*").in_("id", ids).execute())
+    }
+    for rid in ids:
+        if rid not in por_id:
+            _no_encontrado(supabase, auth, tipo, rid, MOTIVO_NO_EXISTE)
+    orgs = organizaciones_de_lote(supabase, tipo, list(por_id.values()))
+    superadmin = es_superadmin(auth)
+    for rid in ids:
+        org = orgs.get(rid)
+        if superadmin:
+            auditar_acceso_plataforma(supabase, auth, entidad_tipo=tipo, entidad_id=rid, org_recurso=org)
+        elif not org or not auth.organizacion_id or org != str(auth.organizacion_id):
+            _no_encontrado(supabase, auth, tipo, rid, MOTIVO_OTRA_ORGANIZACION)
+    return por_id
+
+
 def exigir_recurso_jugador(supabase, auth, tipo: str, recurso_id, *, gestion: bool = False,
                            fecha: Optional[date] = None) -> dict:
     """Como ``exigir_recurso`` y, si el registro es de un jugador, ``exigir_gestion``/``exigir_lectura``."""
