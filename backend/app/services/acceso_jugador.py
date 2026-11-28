@@ -17,6 +17,7 @@ import logging
 from dataclasses import dataclass
 from datetime import date
 from typing import Iterable, Optional
+from uuid import UUID
 
 from fastapi import HTTPException, status
 
@@ -89,6 +90,10 @@ def fecha_de(fila: dict) -> date:
 def equipo_en_org(supabase, equipo_id, organizacion_id) -> Optional[dict]:
     if not equipo_id or not organizacion_id:
         return None
+    try:
+        UUID(str(equipo_id))
+    except (TypeError, ValueError, AttributeError):
+        return None  # en Postgres un id mal formado rompería la consulta (500)
     rows = filas(supabase.table("equipos").select("*").eq("id", str(equipo_id)).limit(1).execute())
     if not rows or str(rows[0].get("organizacion_id")) != str(organizacion_id):
         return None
