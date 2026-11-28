@@ -23,6 +23,8 @@ from app.services.audit_service import log_create, log_update, log_delete
 from app.services.medical_availability_service import sync_jugador_disponibilidad
 from app.services.notification_service import notify_jugador_lesion
 from app.services.player_photo_service import delete_player_photo, upload_player_photo
+from app.services.acceso_jugador import equipo_en_org, exigir_gestion, exigir_lectura, filtrar_legibles
+from app.services.temporadas import sincronizar_pertenencia
 
 logger = logging.getLogger(__name__)
 
@@ -139,6 +141,20 @@ def _get_jugador_in_org(supabase, jugador_id: str, organizacion_id: str) -> dict
     if equipo.get("organizacion_id") != organizacion_id:
         raise HTTPException(status_code=403, detail="El jugador no pertenece a tu organización")
     return response.data
+
+
+def _registrar_pertenencia(supabase, organizacion_id: str, jugador: dict) -> None:
+    """Abre la fila de jugador_equipo_temporada del equipo principal (no rompe si falta la 094)."""
+    equipo = equipo_en_org(supabase, jugador.get("equipo_id"), organizacion_id)
+    if equipo:
+        sincronizar_pertenencia(
+            supabase,
+            organizacion_id=organizacion_id,
+            jugador_id=str(jugador["id"]),
+            equipo=equipo,
+            dorsal=jugador.get("dorsal"),
+            hoy=date.today(),
+        )
 
 
 @router.get("", response_model=JugadorListResponse)
@@ -276,6 +292,8 @@ def create_jugador(jugador: JugadorCreate, auth: AuthContext = Depends(require_p
 
     created = response.data[0]
     log_create(auth.user_id, "jugador", created["id"], {"nombre": created.get("nombre")})
+    if auth.organizacion_id:
+        _registrar_pertenencia(supabase, auth.organizacion_id, created)
 
     return JugadorResponse(**enrich_jugador(created))
 
