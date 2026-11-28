@@ -102,13 +102,13 @@ def _uuid_valido(valor) -> bool:
 
 
 def _caches():
-    """Caché en proceso equipo -> organización (la misma de require_permission); off bajo pytest."""
+    """Cachés en proceso (equipo -> organización y config por organización); off bajo pytest."""
     from app.security.auth_cache import cache_enabled
-    from app.security.dependencies import _equipo_org_cache
+    from app.security.dependencies import _equipo_org_cache, _llamamientos_cache
 
     if not cache_enabled():
         return None, None
-    return _equipo_org_cache, None
+    return _equipo_org_cache, _llamamientos_cache
 
 
 def org_de_equipo(supabase, equipo_id) -> Optional[str]:
@@ -197,6 +197,14 @@ def equipos_staff(supabase, user_id) -> set[str]:
 
 
 def llamamientos_obligatorios(supabase, organizacion_id) -> bool:
+    """Flag ``config.llamamientos_obligatorios`` (cacheado por organización, TTL corto)."""
+    if not organizacion_id:
+        return False
+    _, cache = _caches()
+    if cache is not None:
+        valor = cache.get(str(organizacion_id))
+        if valor is not None:
+            return valor
     try:
         rows = filas(
             supabase.table("organizaciones").select("config")
@@ -204,9 +212,12 @@ def llamamientos_obligatorios(supabase, organizacion_id) -> bool:
         )
     except Exception:
         logger.warning("No se pudo leer la config de la organización %s", organizacion_id, exc_info=True)
-        return False
+        return False  # sin cachear: el siguiente request lo reintenta
     config = (rows[0].get("config") if rows else None) or {}
-    return bool(config.get("llamamientos_obligatorios"))
+    valor = bool(config.get("llamamientos_obligatorios"))
+    if cache is not None:
+        cache.set(str(organizacion_id), valor)
+    return valor
 
 
 def equipos_historicos(supabase, jugador_id) -> set[str]:

@@ -95,9 +95,17 @@ _roles_cache = TTLCache(ttl_seconds=20, max_size=2048)
 _perms_cache = TTLCache(ttl_seconds=20, max_size=2048)
 # equipo_id -> organizacion_id (un equipo nunca cambia de club).
 _equipo_org_cache = TTLCache(ttl_seconds=300, max_size=4096)
+# organizacion_id -> config.llamamientos_obligatorios (se invalida al cambiar la config).
+_llamamientos_cache = TTLCache(ttl_seconds=120, max_size=1024)
 _user_inflight: dict[str, asyncio.Task] = {}
 _roles_inflight: dict[str, asyncio.Task] = {}
 _perms_inflight: dict[str, asyncio.Task] = {}
+
+
+def invalidate_llamamientos_cache(org_id) -> None:
+    """Tras cambiar ``organizaciones.config`` el flag de llamamientos se relee al momento."""
+    if org_id:
+        _llamamientos_cache.invalidate(str(org_id))
 
 
 def invalidate_subscription_cache(org_id: str) -> None:

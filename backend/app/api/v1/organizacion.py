@@ -110,6 +110,10 @@ def update_organizacion(
     if not result.data:
         raise HTTPException(status_code=404, detail="Organizacion no encontrada")
 
+    if "config" in update_data:
+        from app.security.dependencies import invalidate_llamamientos_cache
+        invalidate_llamamientos_cache(auth.organizacion_id)
+
     log_action(
         usuario_id=auth.user_id,
         accion="actualizar_organizacion",

@@ -290,6 +290,46 @@ def exigir_referencias(supabase, auth, **refs) -> None:
         exigir_recurso(supabase, auth, tipo, recurso_id)
 
 
+def _exigir_jugadores_en_org(supabase, auth, jugador_ids) -> None:
+    ids = list(dict.fromkeys(str(j) for j in jugador_ids if j))
+    if not ids:
+        return
+    for jid in ids:
+        if not _uuid_valido(jid):
+            _no_encontrado_jugador(supabase, auth, jid, MOTIVO_NO_EXISTE)
+    jugadores = {
+        str(j["id"]): j
+        for j in filas(supabase.table("jugadores").select("id, equipo_id").in_("id", ids).execute())
+    }
+    orgs = _orgs_de_equipos(supabase, [j.get("equipo_id") for j in jugadores.values()])
+    superadmin = es_superadmin(auth)
+    for jid in ids:
+        jugador = jugadores.get(jid)
+        if jugador is None:
+            _no_encontrado_jugador(supabase, auth, jid, MOTIVO_NO_EXISTE)
+        org = orgs.get(str(jugador.get("equipo_id")))
+        if superadmin:
+            auditar_acceso_plataforma(supabase, auth, entidad_tipo=JUGADOR, entidad_id=jid, org_recurso=org)
+        elif not org or not auth.organizacion_id or org != str(auth.organizacion_id):
+            _no_encontrado_jugador(supabase, auth, jid, MOTIVO_OTRA_ORGANIZACION)
+
+
+def exigir_referencias_lote(supabase, auth, **refs) -> None:
+    """``exigir_referencias`` para listas de ids (``jugador=[...], video_tag_category=[...]``).
+
+    Mismos 404 que la versión individual, con un número constante de consultas por tipo.
+    """
+    auth = _contexto(auth)
+    for tipo, recurso_ids in refs.items():
+        ids = [r for r in (recurso_ids or []) if r]
+        if not ids:
+            continue
+        if tipo == JUGADOR:
+            _exigir_jugadores_en_org(supabase, auth, ids)
+        else:
+            exigir_recursos(supabase, auth, tipo, ids)
+
+
 def exigir_nuevo_jugador(supabase, auth, fila: dict, cambios: dict) -> None:
     """Un PUT que mueve el registro a otro jugador también necesita gestionar al jugador destino."""
     auth = _contexto(auth)

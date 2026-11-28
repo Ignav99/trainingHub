@@ -21,7 +21,7 @@ from app.models.video_tag import (
 )
 from app.security.dependencies import AuthContext, require_permission
 from app.security.permissions import Permission
-from app.services.acceso_recurso import exigir_recurso, exigir_referencias
+from app.services.acceso_recurso import exigir_recurso, exigir_referencias, exigir_referencias_lote
 
 logger = logging.getLogger(__name__)
 
@@ -89,21 +89,15 @@ def create_tags_bulk(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_CREATE)),
 ):
     """Crea múltiples tags en lote."""
-    exigir_recurso(get_supabase(), auth, "video", video_id)
-    for tag in data.tags:
-        exigir_referencias(get_supabase(), auth, jugador=tag.jugador_id, video_tag_category=tag.category_id, video_tag_descriptor=tag.descriptor_id)
     supabase = get_supabase()
-
-    # Verify video exists
-    existing = (
-        supabase.table("videos_partido")
-        .select("id")
-        .eq("id", str(video_id))
-        .limit(1)
-        .execute()
+    # exigir_recurso ya devuelve 404 si el vídeo no existe; las referencias se validan por lotes.
+    exigir_recurso(supabase, auth, "video", video_id)
+    exigir_referencias_lote(
+        supabase, auth,
+        jugador=[t.jugador_id for t in data.tags],
+        video_tag_category=[t.category_id for t in data.tags],
+        video_tag_descriptor=[t.descriptor_id for t in data.tags],
     )
-    if not existing.data:
-        raise HTTPException(status_code=404, detail="Video no encontrado.")
 
     rows = []
     for tag in data.tags:
