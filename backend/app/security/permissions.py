@@ -118,9 +118,9 @@ class Permission(str, Enum):
     NUTRITION_UPDATE = "nutrition.update"
 
     # Llamamientos: contar con un jugador de otro equipo del club
-    LLAMAMIENTO_READ = "llamamiento.read"
-    LLAMAMIENTO_SOLICITAR = "llamamiento.solicitar"
-    LLAMAMIENTO_RESOLVER = "llamamiento.resolver"
+    LLAMAMIENTO_READ = "club.llamamiento.read"
+    LLAMAMIENTO_SOLICITAR = "club.llamamiento.solicitar"
+    LLAMAMIENTO_RESOLVER = "club.llamamiento.resolver"
 
     # Player/Tutor permissions
     PLAYER_VIEW_SHARED = "player.view_shared"
