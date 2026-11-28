@@ -67,3 +67,43 @@ def test_alta_de_jugador_abre_su_pertenencia():
     nuevo = resp.json()["id"]
     [fila] = [f for f in fake.tables["jugador_equipo_temporada"] if f["jugador_id"] == nuevo]
     assert fila["equipo_id"] == EQ_A and fila["fecha_baja"] is None
+
+
+def _fake_insert_falla(mensaje):
+    """El primer insert de equipos falla con ``mensaje``; los siguientes, no."""
+    fake = _fake()
+    hook_marcas = fake.insert_hooks["equipos"]
+    intentos = []
+
+    def hook(body):
+        intentos.append(dict(body))
+        if len(intentos) == 1:
+            raise RuntimeError(mensaje)
+        hook_marcas(body)
+
+    fake.insert_hooks["equipos"] = hook
+    return fake, intentos
+
+
+def test_sin_columna_temporada_id_reintenta_sin_ella():
+    fake, intentos = _fake_insert_falla("column equipos.temporada_id does not exist (PGRST204)")
+    with patch("app.api.v1.equipos.LicenseChecker.check_team_limit", return_value=(True, None)):
+        with cliente(fake, usuario(ENT_A)) as http:
+            resp = http.post(f"/v1/equipos/{EQ_A}/nueva-temporada", json={"temporada": "2027/28"})
+    assert resp.status_code == 201, resp.text
+    assert len(intentos) == 2
+    assert "temporada_id" in intentos[0] and "temporada_id" not in intentos[1]
+
+
+def test_otro_error_no_reintenta_ni_duplica_el_equipo():
+    import pytest
+
+    fake, intentos = _fake_insert_falla("canceling statement due to statement timeout")
+    equipos_antes = len(fake.tables["equipos"])
+    with patch("app.api.v1.equipos.LicenseChecker.check_team_limit", return_value=(True, None)):
+        with cliente(fake, usuario(ENT_A)) as http:
+            with pytest.raises(RuntimeError, match="statement timeout"):
+                http.post(f"/v1/equipos/{EQ_A}/nueva-temporada", json={"temporada": "2027/28"})
+    assert len(intentos) == 1
+    assert len(fake.tables["equipos"]) == equipos_antes
+    assert next(e for e in fake.tables["equipos"] if e["id"] == EQ_A)["activo"] is True

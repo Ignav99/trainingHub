@@ -175,8 +175,11 @@ def nueva_temporada(
         nuevo_data["temporada_id"] = temporada["id"]
     try:
         nuevo_result = supabase.table("equipos").insert(nuevo_data).execute()
-    except Exception:
-        # Sin migracion 094 la columna temporada_id no existe todavia.
+    except Exception as exc:
+        # Sin migracion 094 la columna temporada_id no existe todavia. Cualquier otro error
+        # (timeout, red...) se propaga: reintentar podría duplicar el equipo.
+        if "temporada_id" not in nuevo_data or "temporada_id" not in str(exc):
+            raise
         nuevo_data.pop("temporada_id", None)
         nuevo_result = supabase.table("equipos").insert(nuevo_data).execute()
     if not nuevo_result.data:
