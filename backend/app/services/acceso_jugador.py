@@ -28,6 +28,13 @@ ROLES_CLUB = frozenset({
     "director_deportivo", "secretario", "admin", "superadmin_plataforma",
 })
 ROLES_NO_STAFF = frozenset({"jugador", "tutor"})
+# Dueño de la plataforma: conserva el acceso entre clubes por id (auditado). El rol heredado
+# ``admin`` NO lo es: es directiva de su propio club.
+ROL_SUPERADMIN = "superadmin_plataforma"
+# Sin valor propio en el CHECK de audit_log.accion: se reutiliza uno permitido y el motivo
+# ("superadmin_plataforma") va en datos_nuevos.
+ACCION_ACCESO_PLATAFORMA = "ver_ficha_llamamiento"
+MOTIVO_SUPERADMIN = "superadmin_plataforma"
 
 MOTIVO_NO_EXISTE = "no_existe"
 MOTIVO_OTRA_ORGANIZACION = "otra_organizacion"
@@ -82,30 +89,98 @@ def es_directiva(auth) -> bool:
     return rol_de(auth) in ROLES_CLUB
 
 
+def es_superadmin(auth) -> bool:
+    return auth is not None and rol_de(auth) == ROL_SUPERADMIN
+
+
+def _uuid_valido(valor) -> bool:
+    try:
+        UUID(str(valor))
+        return True
+    except (TypeError, ValueError, AttributeError):
+        return False
+
+
+def _caches():
+    """Caché en proceso equipo -> organización (la misma de require_permission); off bajo pytest."""
+    from app.security.auth_cache import cache_enabled
+    from app.security.dependencies import _equipo_org_cache
+
+    if not cache_enabled():
+        return None, None
+    return _equipo_org_cache, None
+
+
+def org_de_equipo(supabase, equipo_id) -> Optional[str]:
+    """Organización de un equipo (cacheada: un equipo nunca cambia de club)."""
+    if not equipo_id or not _uuid_valido(equipo_id):
+        return None  # en Postgres un id mal formado rompería la consulta (500)
+    cache, _ = _caches()
+    if cache is not None:
+        org = cache.get(str(equipo_id))
+        if org:
+            return org
+    rows = filas(
+        supabase.table("equipos").select("id, organizacion_id").eq("id", str(equipo_id)).limit(1).execute()
+    )
+    org = str(rows[0]["organizacion_id"]) if rows and rows[0].get("organizacion_id") else None
+    if org and cache is not None:
+        cache.set(str(equipo_id), org)
+    return org
+
+
+def auditar_acceso_plataforma(supabase, auth, *, entidad_tipo: str, entidad_id, org_recurso) -> None:
+    """El superadmin entra en un registro de un club que no es el suyo: queda en audit_log."""
+    if org_recurso and auth.organizacion_id and str(org_recurso) == str(auth.organizacion_id):
+        return
+    auditar(
+        supabase, auth, accion=ACCION_ACCESO_PLATAFORMA, entidad_tipo=entidad_tipo, entidad_id=entidad_id,
+        datos={"motivo": MOTIVO_SUPERADMIN, "organizacion_recurso": org_recurso}, severidad="warning",
+    )
+
+
 def fecha_de(fila: dict) -> date:
     valor = fila.get("fecha")
     return date.fromisoformat(str(valor)[:10]) if valor else date.today()
 
 
-def equipo_en_org(supabase, equipo_id, organizacion_id) -> Optional[dict]:
-    if not equipo_id or not organizacion_id:
-        return None
-    try:
-        UUID(str(equipo_id))
-    except (TypeError, ValueError, AttributeError):
+def _equipo(supabase, equipo_id) -> Optional[dict]:
+    if not equipo_id or not _uuid_valido(equipo_id):
         return None  # en Postgres un id mal formado rompería la consulta (500)
     rows = filas(supabase.table("equipos").select("*").eq("id", str(equipo_id)).limit(1).execute())
-    if not rows or str(rows[0].get("organizacion_id")) != str(organizacion_id):
+    if rows and rows[0].get("organizacion_id"):
+        cache, _ = _caches()
+        if cache is not None:
+            cache.set(str(equipo_id), str(rows[0]["organizacion_id"]))
+    return rows[0] if rows else None
+
+
+def equipo_en_org(supabase, equipo_id, organizacion_id) -> Optional[dict]:
+    if not equipo_id or not organizacion_id or not _uuid_valido(equipo_id):
         return None
-    return rows[0]
+    cache, _ = _caches()
+    conocida = cache.get(str(equipo_id)) if cache is not None else None
+    if conocida and conocida != str(organizacion_id):
+        return None  # de otro club según la caché: ni se consulta
+    equipo = _equipo(supabase, equipo_id)
+    if not equipo or str(equipo.get("organizacion_id")) != str(organizacion_id):
+        return None
+    return equipo
 
 
-def cargar_jugador_en_org(supabase, jugador_id, organizacion_id) -> tuple[Optional[dict], str]:
+def cargar_jugador_en_org(supabase, jugador_id, organizacion_id, *, auth=None) -> tuple[Optional[dict], str]:
+    """Jugador si es de la organización; ``auth`` superadmin de plataforma: de cualquier club (auditado)."""
+    if not _uuid_valido(jugador_id):
+        return None, MOTIVO_NO_EXISTE
     rows = filas(supabase.table("jugadores").select("*").eq("id", str(jugador_id)).limit(1).execute())
     if not rows:
         return None, MOTIVO_NO_EXISTE
     jugador = rows[0]
-    if equipo_en_org(supabase, jugador.get("equipo_id"), organizacion_id) is None:
+    org = org_de_equipo(supabase, jugador.get("equipo_id"))
+    if es_superadmin(auth):
+        auditar_acceso_plataforma(supabase, auth, entidad_tipo="jugador", entidad_id=jugador_id, org_recurso=org)
+        return jugador, ""
+    if not org or not organizacion_id or org != str(organizacion_id):
         return None, MOTIVO_OTRA_ORGANIZACION
     return jugador, ""
 
@@ -187,7 +262,7 @@ def llamamiento_vigente(supabase, *, jugador_id, equipos_destino, fecha: date, s
 
 
 def resolver_acceso(supabase, auth, jugador_id, *, fecha: Optional[date] = None) -> Acceso:
-    jugador, fallo = cargar_jugador_en_org(supabase, jugador_id, auth.organizacion_id)
+    jugador, fallo = cargar_jugador_en_org(supabase, jugador_id, auth.organizacion_id, auth=auth)
     if jugador is None:
         return Acceso(False, fallo)
     if es_directiva(auth):
@@ -249,7 +324,15 @@ def _no_encontrado(supabase, auth, jugador_id, motivo: str):
 
 
 def exigir_equipo_en_org(supabase, auth, equipo_id) -> dict:
-    """El equipo es de la organización del usuario o 404 (auditado)."""
+    """El equipo es de la organización del usuario o 404 (auditado). Superadmin: cualquier club."""
+    if es_superadmin(auth):
+        equipo = _equipo(supabase, equipo_id)
+        if equipo is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Equipo no encontrado")
+        auditar_acceso_plataforma(
+            supabase, auth, entidad_tipo="equipo", entidad_id=equipo_id, org_recurso=equipo.get("organizacion_id"),
+        )
+        return equipo
     equipo = equipo_en_org(supabase, equipo_id, auth.organizacion_id)
     if equipo is None:
         auditar(
@@ -308,11 +391,15 @@ def exigir_lectura_lote(supabase, auth, jugador_ids: Iterable, *, fecha: Optiona
             str(e["id"]): str(e.get("organizacion_id"))
             for e in filas(supabase.table("equipos").select("id, organizacion_id").in_("id", equipos_ids).execute())
         }
+    superadmin = es_superadmin(auth)
     for jid in ids:
         jugador = jugadores.get(jid)
         if jugador is None:
             _no_encontrado(supabase, auth, jid, MOTIVO_NO_EXISTE)
-        if org_de.get(str(jugador.get("equipo_id"))) != str(auth.organizacion_id):
+        org = org_de.get(str(jugador.get("equipo_id")))
+        if superadmin:
+            auditar_acceso_plataforma(supabase, auth, entidad_tipo="jugador", entidad_id=jid, org_recurso=org)
+        elif org != str(auth.organizacion_id):
             _no_encontrado(supabase, auth, jid, MOTIVO_OTRA_ORGANIZACION)
     if es_directiva(auth) or not llamamientos_obligatorios(supabase, auth.organizacion_id):
         return jugadores
@@ -353,18 +440,23 @@ def filtrar_legibles(supabase, auth, jugadores: list[dict], *, hoy: Optional[dat
     return [j for j in jugadores if str(j.get("equipo_id")) in mis_equipos or str(j.get("id")) in cedidos]
 
 
-def contexto_sesion(supabase, sesion_id, organizacion_id) -> dict:
-    rows = filas(supabase.table("sesiones").select("id, equipo_id, fecha").eq("id", str(sesion_id)).limit(1).execute())
-    if not rows or equipo_en_org(supabase, rows[0].get("equipo_id"), organizacion_id) is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesion no encontrada")
+def _contexto_evento(supabase, tabla, entidad, evento_id, organizacion_id, auth, detalle) -> dict:
+    rows = filas(supabase.table(tabla).select("id, equipo_id, fecha").eq("id", str(evento_id)).limit(1).execute())
+    org = org_de_equipo(supabase, rows[0].get("equipo_id")) if rows else None
+    if rows and org and es_superadmin(auth):
+        auditar_acceso_plataforma(supabase, auth, entidad_tipo=entidad, entidad_id=evento_id, org_recurso=org)
+        return rows[0]
+    if not rows or not org or not organizacion_id or org != str(organizacion_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=detalle)
     return rows[0]
 
 
-def contexto_partido(supabase, partido_id, organizacion_id) -> dict:
-    rows = filas(supabase.table("partidos").select("id, equipo_id, fecha").eq("id", str(partido_id)).limit(1).execute())
-    if not rows or equipo_en_org(supabase, rows[0].get("equipo_id"), organizacion_id) is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Partido no encontrado")
-    return rows[0]
+def contexto_sesion(supabase, sesion_id, organizacion_id, *, auth=None) -> dict:
+    return _contexto_evento(supabase, "sesiones", "sesion", sesion_id, organizacion_id, auth, "Sesion no encontrada")
+
+
+def contexto_partido(supabase, partido_id, organizacion_id, *, auth=None) -> dict:
+    return _contexto_evento(supabase, "partidos", "partido", partido_id, organizacion_id, auth, "Partido no encontrado")
 
 
 def filtrar_convocables(supabase, auth, jugador_ids: Iterable, *, equipo_destino_id, fecha: date,
@@ -386,13 +478,14 @@ def filtrar_convocables(supabase, auth, jugador_ids: Iterable, *, equipo_destino
         }
     destino = str(equipo_destino_id)
     directiva = es_directiva(auth)
+    superadmin = es_superadmin(auth)
     permitidos: set[str] = set()
     rechazados: dict[str, str] = {}
     pendientes: list[str] = []
     otra_org: list[str] = []
     for jid in ids:
         jugador = jugadores.get(jid)
-        if not jugador or org_de.get(str(jugador.get("equipo_id"))) != str(auth.organizacion_id):
+        if not jugador or (not superadmin and org_de.get(str(jugador.get("equipo_id"))) != str(auth.organizacion_id)):
             rechazados[jid] = MOTIVO_NO_EXISTE
             if jugador:
                 otra_org.append(jid)

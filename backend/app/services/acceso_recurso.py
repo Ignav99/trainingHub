@@ -24,10 +24,13 @@ from app.services.acceso_jugador import (
     MOTIVO_OTRA_ORGANIZACION,
     _no_encontrado as _no_encontrado_jugador,
     auditar,
+    auditar_acceso_plataforma,
     cargar_jugador_en_org,
+    es_superadmin,
     exigir_gestion,
     exigir_lectura,
     filas,
+    org_de_equipo,
 )
 
 ORGANIZACION = "organizacion"
@@ -125,8 +128,7 @@ def _fila(supabase, tabla: str, recurso_id) -> Optional[dict]:
 
 
 def _org_de_equipo(supabase, equipo_id) -> Optional[str]:
-    fila = _fila(supabase, "equipos", equipo_id)
-    return str(fila["organizacion_id"]) if fila and fila.get("organizacion_id") else None
+    return org_de_equipo(supabase, equipo_id)  # misma caché equipo -> organización
 
 
 def _org_de_jugador(supabase, jugador_id) -> Optional[str]:
@@ -179,6 +181,10 @@ def exigir_recurso(supabase, auth, tipo: str, recurso_id) -> dict:
     if fila is None:
         _no_encontrado(supabase, auth, tipo, recurso_id, MOTIVO_NO_EXISTE)
     org = organizacion_de(supabase, tipo, fila)
+    if es_superadmin(auth):
+        # Dueño de la plataforma: acceso entre clubes como antes, pero auditado.
+        auditar_acceso_plataforma(supabase, auth, entidad_tipo=tipo, entidad_id=str(recurso_id), org_recurso=org)
+        return fila
     if not org or not auth.organizacion_id or org != str(auth.organizacion_id):
         _no_encontrado(supabase, auth, tipo, str(recurso_id), MOTIVO_OTRA_ORGANIZACION)
     return fila
@@ -205,7 +211,7 @@ def exigir_referencias(supabase, auth, **refs) -> None:
             continue
         if tipo == JUGADOR:
             auth = _contexto(auth)
-            jugador, fallo = cargar_jugador_en_org(supabase, str(recurso_id), auth.organizacion_id)
+            jugador, fallo = cargar_jugador_en_org(supabase, str(recurso_id), auth.organizacion_id, auth=auth)
             if jugador is None:
                 _no_encontrado_jugador(supabase, auth, str(recurso_id), fallo)
             continue

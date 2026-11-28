@@ -309,18 +309,27 @@ def _equipo_org_sync(equipo_id: str) -> Optional[str]:
     return str(rows[0].get("organizacion_id")) if rows and rows[0].get("organizacion_id") else None
 
 
-async def _exigir_equipo_de_mi_org(request: Request, equipo_id: Optional[str], current_user) -> None:
+async def _es_miembro_del_equipo(user_id: str, equipo_id: str) -> bool:
+    rows = await _roles_for_user(user_id)
+    return bool(rows) and any(str(r.get("equipo_id")) == str(equipo_id) for r in rows)
+
+
+async def _exigir_equipo_de_mi_org(request: Request, equipo_id: Optional[str], current_user) -> Optional[str]:
     """Un equipo_id explícito (path, query o body) de otro club da 404, también para roles globales.
 
     Sin esto, el rol heredado ``admin`` (todos los permisos) o un custom override podían
     operar sobre un equipo de otra organización con solo conocer su UUID.
+
+    Usuario sin ``organizacion_id`` (cuentas antiguas): se le deja pasar si es miembro del
+    equipo en ``usuarios_equipos`` y se devuelve la organización del equipo, para que el
+    resto de guards de la ruta trabajen con ella. Sin membresía: 404.
     """
     if not equipo_id:
-        return
+        return None
     try:
         UUID(str(equipo_id))
     except (TypeError, ValueError):
-        return  # la ruta responde 422 al validar su propio parámetro
+        return None  # la ruta responde 422 al validar su propio parámetro
     org_usuario = str(current_user.organizacion_id) if current_user.organizacion_id else None
     org_equipo = _equipo_org_cache.get(str(equipo_id))
     if org_equipo is None:
@@ -328,12 +337,16 @@ async def _exigir_equipo_de_mi_org(request: Request, equipo_id: Optional[str], c
             org_equipo = await asyncio.to_thread(_equipo_org_sync, str(equipo_id))
         except Exception:
             logger.warning("No se pudo resolver la organización del equipo %s", equipo_id, exc_info=True)
-            return  # las rutas vuelven a comprobar el equipo con su propio guard
+            return None  # las rutas vuelven a comprobar el equipo con su propio guard
         if org_equipo:
             _equipo_org_cache.set(str(equipo_id), org_equipo)
-    if not org_equipo or (org_usuario and org_equipo == org_usuario):
+    if not org_equipo:
         # Inexistente: no revela nada y la ruta decide (422/404 propios).
-        return
+        return None
+    if org_usuario and org_equipo == org_usuario:
+        return None
+    if org_usuario is None and await _es_miembro_del_equipo(str(current_user.id), str(equipo_id)):
+        return org_equipo
     try:
         from app.services.audit_service import log_action
         log_action(
@@ -530,7 +543,9 @@ def require_permission(
 
         # 4. Resolve equipo_id (un equipo de otro club es 404 antes de mirar permisos)
         equipo_id = await _resolve_equipo_id(request, equipo_id_param)
-        await _exigir_equipo_de_mi_org(request, equipo_id, current_user)
+        org_inferida = await _exigir_equipo_de_mi_org(request, equipo_id, current_user)
+        if not org_id and org_inferida:
+            org_id = org_inferida
 
         # 5. Get team role (cached, so the rest of this page does not repeat the query)
         rol_en_equipo = None
@@ -632,9 +647,11 @@ def require_any_permission(
         org_id = str(current_user.organizacion_id) if current_user.organizacion_id else None
 
         if current_user.rol != "superadmin_plataforma":
-            await _exigir_equipo_de_mi_org(
+            org_inferida = await _exigir_equipo_de_mi_org(
                 request, await _resolve_equipo_id(request, equipo_id_param), current_user
             )
+            if not org_id and org_inferida:
+                org_id = org_inferida
 
         if current_user.rol in ("superadmin_plataforma", "admin"):
             return AuthContext(

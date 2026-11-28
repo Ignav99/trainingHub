@@ -376,7 +376,7 @@ def create_convocatoria(
     data = convocatoria.model_dump(mode="json")
     data["partido_id"] = str(data["partido_id"])
     data["jugador_id"] = str(data["jugador_id"])
-    partido = contexto_partido(supabase, data["partido_id"], auth.organizacion_id)
+    partido = contexto_partido(supabase, data["partido_id"], auth.organizacion_id, auth=auth)
     exigir_convocable(
         supabase, auth, data["jugador_id"],
         equipo_destino_id=partido["equipo_id"], fecha=fecha_de(partido), partido_id=data["partido_id"],
@@ -406,7 +406,7 @@ def create_convocatorias_batch(
         return {"created": 0, "skipped": 0, "rejected": 0, "data": []}
 
     partido_id = str(convocatorias[0].partido_id)
-    partido = contexto_partido(supabase, partido_id, auth.organizacion_id)
+    partido = contexto_partido(supabase, partido_id, auth.organizacion_id, auth=auth)
     permitidos, _ = filtrar_convocables(
         supabase, auth, [str(c.jugador_id) for c in convocatorias],
         equipo_destino_id=partido["equipo_id"], fecha=fecha_de(partido), partido_id=partido_id,

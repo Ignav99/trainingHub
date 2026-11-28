@@ -1360,7 +1360,7 @@ def batch_save_asistencias(
     supabase = get_supabase()
 
     # Sesion del club y, antes de borrar nada, todos los jugadores convocables.
-    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id)
+    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id, auth=auth)
     _, rechazados = filtrar_convocables(
         supabase, auth, [str(a.jugador_id) for a in batch.asistencias],
         equipo_destino_id=sesion["equipo_id"], fecha=fecha_de(sesion), sesion_id=str(sesion_id),
@@ -1405,7 +1405,7 @@ def upsert_asistencia_jugador(
 ):
     """Añade o actualiza un jugador en la convocatoria sin reescribir el resto."""
     supabase = get_supabase()
-    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id)
+    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id, auth=auth)
     exigir_convocable(
         supabase, auth, str(payload.jugador_id),
         equipo_destino_id=sesion["equipo_id"], fecha=fecha_de(sesion), sesion_id=str(sesion_id),
@@ -1445,7 +1445,7 @@ def delete_asistencia_jugador(
 ):
     """Quita un jugador de la convocatoria (idempotente). Solo en sesiones del club."""
     supabase = get_supabase()
-    contexto_sesion(supabase, str(sesion_id), auth.organizacion_id)
+    contexto_sesion(supabase, str(sesion_id), auth.organizacion_id, auth=auth)
     supabase.table("asistencias_sesion").delete().eq(
         "sesion_id", str(sesion_id)
     ).eq("jugador_id", str(jugador_id)).execute()
@@ -2765,7 +2765,7 @@ def add_invitado_from_org(
     exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
-    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id)
+    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id, auth=auth)
     exigir_convocable(
         supabase, auth, str(request.jugador_id),
         equipo_destino_id=sesion["equipo_id"], fecha=fecha_de(sesion), sesion_id=str(sesion_id),
@@ -2825,7 +2825,7 @@ def quick_add_invitado(
     exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
-    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id)
+    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id, auth=auth)
     equipo_id = sesion["equipo_id"]
 
     # Create the guest jugador (tipología: invitado / prueba / juvenil)
