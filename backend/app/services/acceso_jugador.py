@@ -1,0 +1,344 @@
+"""Quién puede leer, gestionar o convocar a un jugador del club.
+
+Orden fijo (el primero que decide, gana):
+1. El jugador existe y su equipo es de la organización del usuario. Si no: 404.
+   Nunca se revela si un jugador de otro club existe.
+2. Directiva del club (roles de club): acceso completo.
+3. Organización sin ``config.llamamientos_obligatorios``: modo heredado, cualquier
+   staff del club lee y convoca (comportamiento anterior a la Fase 1).
+4. Staff del equipo principal actual (lee y gestiona) o de un equipo en el que
+   estuvo otra temporada (solo lee).
+5. Llamamiento aceptado hacia un equipo del usuario que cubre la fecha (solo lee y convoca).
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from datetime import date
+from typing import Iterable, Optional
+
+from fastapi import HTTPException, status
+
+logger = logging.getLogger(__name__)
+
+ROLES_CLUB = frozenset({
+    "administrador_club", "coordinador_club", "presidente",
+    "director_deportivo", "secretario", "admin", "superadmin_plataforma",
+})
+ROLES_NO_STAFF = frozenset({"jugador", "tutor"})
+
+MOTIVO_NO_EXISTE = "no_existe"
+MOTIVO_OTRA_ORGANIZACION = "otra_organizacion"
+MOTIVO_CLUB = "club"
+MOTIVO_HEREDADO = "modo_heredado"
+MOTIVO_EQUIPO = "equipo_principal"
+MOTIVO_HISTORICO = "equipo_otra_temporada"
+MOTIVO_LLAMAMIENTO = "llamamiento"
+MOTIVO_SIN_ACCESO = "sin_acceso"
+
+_MOTIVOS_404 = (MOTIVO_NO_EXISTE, MOTIVO_OTRA_ORGANIZACION)
+_MOTIVOS_GESTION = (MOTIVO_CLUB, MOTIVO_HEREDADO, MOTIVO_EQUIPO)
+
+DETALLE_NO_ENCONTRADO = "Jugador no encontrado"
+DETALLE_SIN_LECTURA = (
+    "Este jugador es de otro equipo del club. Pide un llamamiento a su equipo para ver su ficha."
+)
+DETALLE_SIN_GESTION = "Solo el cuerpo técnico de su equipo o la directiva pueden modificar este jugador."
+DETALLE_SIN_CONVOCATORIA = (
+    "Para convocar a un jugador de otro equipo necesitas un llamamiento aceptado que cubra esa fecha."
+)
+
+
+@dataclass(frozen=True)
+class Acceso:
+    permitido: bool
+    motivo: str
+    jugador: Optional[dict] = None
+    llamamiento_id: Optional[str] = None
+
+    @property
+    def es_llamamiento(self) -> bool:
+        return self.motivo == MOTIVO_LLAMAMIENTO
+
+
+def filas(resp) -> list[dict]:
+    """Normaliza la respuesta de supabase-py (None, dict o lista) a lista."""
+    if resp is None:
+        return []
+    data = getattr(resp, "data", None)
+    if data is None:
+        return []
+    return data if isinstance(data, list) else [data]
+
+
+def rol_de(auth) -> str:
+    rol = getattr(getattr(auth, "user", None), "rol", None)
+    return str(getattr(rol, "value", rol) or "")
+
+
+def es_directiva(auth) -> bool:
+    return rol_de(auth) in ROLES_CLUB
+
+
+def fecha_de(fila: dict) -> date:
+    valor = fila.get("fecha")
+    return date.fromisoformat(str(valor)[:10]) if valor else date.today()
+
+
+def equipo_en_org(supabase, equipo_id, organizacion_id) -> Optional[dict]:
+    if not equipo_id or not organizacion_id:
+        return None
+    rows = filas(supabase.table("equipos").select("*").eq("id", str(equipo_id)).limit(1).execute())
+    if not rows or str(rows[0].get("organizacion_id")) != str(organizacion_id):
+        return None
+    return rows[0]
+
+
+def cargar_jugador_en_org(supabase, jugador_id, organizacion_id) -> tuple[Optional[dict], str]:
+    rows = filas(supabase.table("jugadores").select("*").eq("id", str(jugador_id)).limit(1).execute())
+    if not rows:
+        return None, MOTIVO_NO_EXISTE
+    jugador = rows[0]
+    if equipo_en_org(supabase, jugador.get("equipo_id"), organizacion_id) is None:
+        return None, MOTIVO_OTRA_ORGANIZACION
+    return jugador, ""
+
+
+def equipos_staff(supabase, user_id) -> set[str]:
+    rows = filas(
+        supabase.table("usuarios_equipos").select("equipo_id, rol_en_equipo")
+        .eq("usuario_id", str(user_id)).execute()
+    )
+    return {
+        str(r["equipo_id"]) for r in rows
+        if r.get("equipo_id") and r.get("rol_en_equipo") not in ROLES_NO_STAFF
+    }
+
+
+def llamamientos_obligatorios(supabase, organizacion_id) -> bool:
+    try:
+        rows = filas(
+            supabase.table("organizaciones").select("config")
+            .eq("id", str(organizacion_id)).limit(1).execute()
+        )
+    except Exception:
+        logger.warning("No se pudo leer la config de la organización %s", organizacion_id, exc_info=True)
+        return False
+    config = (rows[0].get("config") if rows else None) or {}
+    return bool(config.get("llamamientos_obligatorios"))
+
+
+def equipos_historicos(supabase, jugador_id) -> set[str]:
+    try:
+        rows = filas(
+            supabase.table("jugador_equipo_temporada").select("equipo_id")
+            .eq("jugador_id", str(jugador_id)).execute()
+        )
+    except Exception:
+        logger.warning("jugador_equipo_temporada no disponible (¿migración 094?)", exc_info=True)
+        return set()
+    return {str(r["equipo_id"]) for r in rows if r.get("equipo_id")}
+
+
+def llamamientos_aceptados(supabase, *, equipos_destino: Iterable, fecha: date, jugador_ids=None) -> list[dict]:
+    destinos = sorted({str(e) for e in equipos_destino if e})
+    if not destinos:
+        return []
+    dia = fecha.isoformat()
+    try:
+        query = (
+            supabase.table("llamamientos_jugador").select("*")
+            .eq("estado", "aceptado").in_("equipo_destino_id", destinos)
+            .lte("fecha_desde", dia).gte("fecha_hasta", dia)
+        )
+        if jugador_ids is not None:
+            query = query.in_("jugador_id", [str(j) for j in jugador_ids])
+        return filas(query.execute())
+    except Exception:
+        logger.warning("llamamientos_jugador no disponible (¿migración 094?)", exc_info=True)
+        return []
+
+
+def cubre(fila: dict, sesion_id=None, partido_id=None) -> bool:
+    """Un llamamiento por periodo cubre todo; uno de sesión/partido solo cubre ese evento."""
+    tipo = fila.get("tipo")
+    if tipo == "periodo":
+        return True
+    if sesion_id is None and partido_id is None:
+        return True
+    if tipo == "sesion":
+        return sesion_id is not None and str(fila.get("sesion_id")) == str(sesion_id)
+    if tipo == "partido":
+        return partido_id is not None and str(fila.get("partido_id")) == str(partido_id)
+    return False
+
+
+def llamamiento_vigente(supabase, *, jugador_id, equipos_destino, fecha: date, sesion_id=None, partido_id=None) -> Optional[dict]:
+    for fila in llamamientos_aceptados(supabase, equipos_destino=equipos_destino, fecha=fecha, jugador_ids=[jugador_id]):
+        if cubre(fila, sesion_id, partido_id):
+            return fila
+    return None
+
+
+def resolver_acceso(supabase, auth, jugador_id, *, fecha: Optional[date] = None) -> Acceso:
+    jugador, fallo = cargar_jugador_en_org(supabase, jugador_id, auth.organizacion_id)
+    if jugador is None:
+        return Acceso(False, fallo)
+    if es_directiva(auth):
+        return Acceso(True, MOTIVO_CLUB, jugador)
+    if not llamamientos_obligatorios(supabase, auth.organizacion_id):
+        return Acceso(True, MOTIVO_HEREDADO, jugador)
+    mis_equipos = equipos_staff(supabase, auth.user_id)
+    if str(jugador.get("equipo_id")) in mis_equipos:
+        return Acceso(True, MOTIVO_EQUIPO, jugador)
+    if mis_equipos & equipos_historicos(supabase, jugador_id):
+        return Acceso(True, MOTIVO_HISTORICO, jugador)
+    vigente = llamamiento_vigente(
+        supabase, jugador_id=jugador_id, equipos_destino=mis_equipos, fecha=fecha or date.today(),
+    )
+    if vigente:
+        return Acceso(True, MOTIVO_LLAMAMIENTO, jugador, str(vigente["id"]))
+    return Acceso(False, MOTIVO_SIN_ACCESO, jugador)
+
+
+def auditar(supabase, auth, *, accion: str, entidad_tipo: str, entidad_id=None, datos: Optional[dict] = None,
+            severidad: str = "info", resultado: str = "exito", equipo_id=None) -> None:
+    registro = {
+        "usuario_id": auth.user_id,
+        "accion": accion,
+        "entidad_tipo": entidad_tipo,
+        "severidad": severidad,
+        "resultado": resultado,
+    }
+    if auth.organizacion_id:
+        registro["organizacion_id"] = str(auth.organizacion_id)
+    if entidad_id:
+        registro["entidad_id"] = str(entidad_id)
+    if datos:
+        registro["datos_nuevos"] = datos
+    if equipo_id:
+        registro["equipo_id"] = str(equipo_id)
+    try:
+        supabase.table("audit_log").insert(registro).execute()
+    except Exception:
+        logger.error("No se pudo escribir audit_log (%s %s)", accion, entidad_id, exc_info=True)
+
+
+def _denegar(supabase, auth, jugador_id, motivo: str, detalle: str):
+    auditar(
+        supabase, auth, accion="acceso_denegado", entidad_tipo="jugador", entidad_id=jugador_id,
+        datos={"motivo": motivo}, severidad="warning", resultado="denegado",
+    )
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detalle)
+
+
+def exigir_lectura(supabase, auth, jugador_id, *, fecha: Optional[date] = None) -> dict:
+    """Devuelve la fila del jugador o lanza 404 (otro club) / 403 (otro equipo sin llamamiento)."""
+    acceso = resolver_acceso(supabase, auth, str(jugador_id), fecha=fecha)
+    if acceso.motivo in _MOTIVOS_404:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=DETALLE_NO_ENCONTRADO)
+    if not acceso.permitido:
+        _denegar(supabase, auth, str(jugador_id), acceso.motivo, DETALLE_SIN_LECTURA)
+    if acceso.es_llamamiento:
+        auditar(
+            supabase, auth, accion="ver_ficha_llamamiento", entidad_tipo="jugador",
+            entidad_id=str(jugador_id), datos={"llamamiento_id": acceso.llamamiento_id},
+        )
+    return acceso.jugador
+
+
+def exigir_gestion(supabase, auth, jugador_id) -> dict:
+    """Modificar o borrar: equipo principal actual, directiva o modo heredado. Un llamamiento no basta."""
+    acceso = resolver_acceso(supabase, auth, str(jugador_id))
+    if acceso.motivo in _MOTIVOS_404:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=DETALLE_NO_ENCONTRADO)
+    if acceso.motivo not in _MOTIVOS_GESTION:
+        _denegar(supabase, auth, str(jugador_id), acceso.motivo, DETALLE_SIN_GESTION)
+    return acceso.jugador
+
+
+def filtrar_legibles(supabase, auth, jugadores: list[dict], *, hoy: Optional[date] = None) -> list[dict]:
+    """En modo estricto, un listado solo muestra el equipo propio y los llamados vigentes."""
+    if es_directiva(auth) or not llamamientos_obligatorios(supabase, auth.organizacion_id):
+        return jugadores
+    mis_equipos = equipos_staff(supabase, auth.user_id)
+    cedidos = {
+        str(f["jugador_id"])
+        for f in llamamientos_aceptados(supabase, equipos_destino=mis_equipos, fecha=hoy or date.today())
+    }
+    return [j for j in jugadores if str(j.get("equipo_id")) in mis_equipos or str(j.get("id")) in cedidos]
+
+
+def contexto_sesion(supabase, sesion_id, organizacion_id) -> dict:
+    rows = filas(supabase.table("sesiones").select("id, equipo_id, fecha").eq("id", str(sesion_id)).limit(1).execute())
+    if not rows or equipo_en_org(supabase, rows[0].get("equipo_id"), organizacion_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesion no encontrada")
+    return rows[0]
+
+
+def contexto_partido(supabase, partido_id, organizacion_id) -> dict:
+    rows = filas(supabase.table("partidos").select("id, equipo_id, fecha").eq("id", str(partido_id)).limit(1).execute())
+    if not rows or equipo_en_org(supabase, rows[0].get("equipo_id"), organizacion_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Partido no encontrado")
+    return rows[0]
+
+
+def filtrar_convocables(supabase, auth, jugador_ids: Iterable, *, equipo_destino_id, fecha: date,
+                        sesion_id=None, partido_id=None) -> tuple[set[str], dict[str, str]]:
+    """Separa quién puede entrar en la sesión/partido del equipo destino en esa fecha."""
+    ids = list(dict.fromkeys(str(j) for j in jugador_ids))
+    if not ids:
+        return set(), {}
+    jugadores = {
+        str(j["id"]): j
+        for j in filas(supabase.table("jugadores").select("id, equipo_id").in_("id", ids).execute())
+    }
+    equipos_ids = sorted({str(j["equipo_id"]) for j in jugadores.values() if j.get("equipo_id")})
+    org_de = {}
+    if equipos_ids:
+        org_de = {
+            str(e["id"]): str(e.get("organizacion_id"))
+            for e in filas(supabase.table("equipos").select("id, organizacion_id").in_("id", equipos_ids).execute())
+        }
+    destino = str(equipo_destino_id)
+    directiva = es_directiva(auth)
+    permitidos: set[str] = set()
+    rechazados: dict[str, str] = {}
+    pendientes: list[str] = []
+    for jid in ids:
+        jugador = jugadores.get(jid)
+        if not jugador or org_de.get(str(jugador.get("equipo_id"))) != str(auth.organizacion_id):
+            rechazados[jid] = MOTIVO_NO_EXISTE
+        elif str(jugador.get("equipo_id")) == destino or directiva:
+            permitidos.add(jid)
+        else:
+            pendientes.append(jid)
+    if pendientes:
+        if not llamamientos_obligatorios(supabase, auth.organizacion_id):
+            permitidos.update(pendientes)
+        else:
+            cubiertos = {
+                str(f["jugador_id"])
+                for f in llamamientos_aceptados(supabase, equipos_destino=[destino], fecha=fecha, jugador_ids=pendientes)
+                if cubre(f, sesion_id, partido_id)
+            }
+            for jid in pendientes:
+                if jid in cubiertos:
+                    permitidos.add(jid)
+                else:
+                    rechazados[jid] = MOTIVO_SIN_ACCESO
+    return permitidos, rechazados
+
+
+def exigir_convocable(supabase, auth, jugador_id, *, equipo_destino_id, fecha: date,
+                      sesion_id=None, partido_id=None) -> None:
+    _, rechazados = filtrar_convocables(
+        supabase, auth, [jugador_id], equipo_destino_id=equipo_destino_id, fecha=fecha,
+        sesion_id=sesion_id, partido_id=partido_id,
+    )
+    motivo = rechazados.get(str(jugador_id))
+    if motivo == MOTIVO_NO_EXISTE:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=DETALLE_NO_ENCONTRADO)
+    if motivo:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=DETALLE_SIN_CONVOCATORIA)
