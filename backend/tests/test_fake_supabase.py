@@ -51,3 +51,11 @@ def test_patch_equipo_inexistente_da_404_con_maybe_single_vacio():
     with cliente(fake, usuario(DIR)) as http:
         resp = http.patch("/v1/club/equipos/0e000000-0000-4000-8000-000000000999", json={"nombre": "X"})
     assert resp.status_code == 404
+
+
+def test_token_de_invitacion_inexistente_da_404_y_no_500():
+    fake = club()
+    fake.tables["invitaciones"] = []
+    with cliente(fake, usuario(DIR)) as http:
+        resp = http.get("/v1/invitaciones/verify/no-existe")
+    assert resp.status_code == 404
