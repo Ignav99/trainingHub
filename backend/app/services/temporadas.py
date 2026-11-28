@@ -19,13 +19,24 @@ from app.services.acceso_jugador import filas
 logger = logging.getLogger(__name__)
 
 SIN_TEMPORADA = "Sin temporada"
-_ANIO = re.compile(r"^\s*(\d{4})")
+_ANIO = re.compile(r"^\s*([1-9][0-9]{3})")
+# '2025-2026', '2025/2026', '2025-26', '2025/26' -> '2025/26'. Misma regla que
+# public.th_nombre_temporada() en la migración 094: si cambias una, cambia la otra.
+_RANGO = re.compile(r"^([0-9]{4})\s*[-/]\s*([0-9]{2}|[0-9]{4})$")
 _TABLA = "jugador_equipo_temporada"
 
 
 def nombre_temporada(valor: Optional[str]) -> str:
-    limpio = (valor or "").strip()
-    return limpio[:20] if limpio else SIN_TEMPORADA
+    limpio = (valor or "").strip(" ")
+    if not limpio:
+        return SIN_TEMPORADA
+    rango = _RANGO.fullmatch(limpio)
+    if rango:
+        anio, fin = int(rango.group(1)), rango.group(2)
+        siguiente = (anio + 1) % 100 if len(fin) == 2 else anio + 1
+        if int(fin) == siguiente:
+            return f"{rango.group(1)}/{(anio + 1) % 100:02d}"
+    return limpio[:20]
 
 
 def fechas_temporada(nombre: str) -> tuple[Optional[date], Optional[date]]:

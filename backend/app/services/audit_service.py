@@ -20,6 +20,8 @@ VALID_ACTIONS = {
     "consentimiento_gdpr", "solicitud_gdpr",
     "cambiar_password", "activar_mfa", "acceso_denegado",
     "ver_ficha_llamamiento",
+    "activar_suscripcion", "pago_fallido",
+    "actualizar_organizacion", "subir_logo",
 }
 
 

@@ -22,6 +22,22 @@ def test_fechas_y_nombre_de_temporada():
     assert tmp.nombre_temporada(" 2027/28 ") == "2027/28"
 
 
+def test_variantes_reales_de_produccion_dan_dos_temporadas():
+    variantes = ["2025-2026", "2025/2026", "2026/2027"]
+    assert {tmp.nombre_temporada(v) for v in variantes} == {"2025/26", "2026/27"}
+
+
+def test_nombre_canonico_de_temporada():
+    for valor in ("2025-26", "2025/26", " 2025 / 2026 ", "2025-2026"):
+        assert tmp.nombre_temporada(valor) == "2025/26", valor
+    assert tmp.nombre_temporada("2099-2100") == "2099/00"
+    assert tmp.nombre_temporada("2025-2027") == "2025-2027"  # no consecutivas: se respeta
+    assert tmp.nombre_temporada(None) == tmp.SIN_TEMPORADA
+    assert tmp.nombre_temporada("Temporada de prueba muy larga") == "Temporada de prueba "
+    assert tmp.nombre_temporada("0000/01") == "0000/01"  # igual que lpad/regex en SQL
+    assert tmp.fechas_temporada("0000/01") == (None, None)
+
+
 def test_asegurar_temporada_es_idempotente():
     fake = club()
     t = tmp.asegurar_temporada(fake, ORG, "2027/28")
