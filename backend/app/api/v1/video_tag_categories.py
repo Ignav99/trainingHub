@@ -18,6 +18,7 @@ from app.models.video_tag import (
 )
 from app.security.dependencies import AuthContext, require_permission
 from app.security.permissions import Permission
+from app.services.acceso_recurso import exigir_recurso
 
 logger = logging.getLogger(__name__)
 
@@ -210,6 +211,7 @@ def update_category(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_CREATE)),
 ):
     """Actualiza una categoría de tag."""
+    exigir_recurso(get_supabase(), auth, "video_tag_category", category_id)
     supabase = get_supabase()
 
     existing = (
@@ -245,6 +247,7 @@ def delete_category(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_CREATE)),
 ):
     """Elimina una categoría de tag (cascadea descriptores y tags)."""
+    exigir_recurso(get_supabase(), auth, "video_tag_category", category_id)
     supabase = get_supabase()
 
     existing = (
@@ -270,6 +273,7 @@ def create_descriptor(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_CREATE)),
 ):
     """Crea un descriptor bajo una categoría."""
+    exigir_recurso(get_supabase(), auth, "video_tag_category", category_id)
     supabase = get_supabase()
 
     existing = (
@@ -303,6 +307,7 @@ def update_descriptor(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_CREATE)),
 ):
     """Actualiza un descriptor."""
+    exigir_recurso(get_supabase(), auth, "video_tag_descriptor", descriptor_id)
     supabase = get_supabase()
 
     existing = (
@@ -336,6 +341,7 @@ def delete_descriptor(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_CREATE)),
 ):
     """Elimina un descriptor."""
+    exigir_recurso(get_supabase(), auth, "video_tag_descriptor", descriptor_id)
     supabase = get_supabase()
 
     existing = (

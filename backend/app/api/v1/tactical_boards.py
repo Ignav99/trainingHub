@@ -18,6 +18,7 @@ from app.models.tactical_board import (
 )
 from app.security.dependencies import AuthContext, require_permission
 from app.security.permissions import Permission
+from app.services.acceso_recurso import exigir_recurso
 
 router = APIRouter()
 
@@ -71,6 +72,7 @@ def get_board(
     auth: AuthContext = Depends(require_permission(Permission.TACTICAL_BOARD_READ)),
 ):
     """Obtener una pizarra tactica con sus frames."""
+    exigir_recurso(get_supabase(), auth, "tactical_board", board_id)
     supabase = get_supabase()
     result = supabase.table("tactical_boards").select("*").eq("id", str(board_id)).limit(1).execute()
     if not result.data:
@@ -96,6 +98,7 @@ def update_board(
     auth: AuthContext = Depends(require_permission(Permission.TACTICAL_BOARD_UPDATE)),
 ):
     """Actualizar una pizarra tactica."""
+    exigir_recurso(get_supabase(), auth, "tactical_board", board_id)
     supabase = get_supabase()
     existing = supabase.table("tactical_boards").select("id").eq("id", str(board_id)).limit(1).execute()
     if not existing.data:
@@ -116,6 +119,7 @@ def delete_board(
     auth: AuthContext = Depends(require_permission(Permission.TACTICAL_BOARD_DELETE)),
 ):
     """Eliminar una pizarra tactica y sus frames."""
+    exigir_recurso(get_supabase(), auth, "tactical_board", board_id)
     supabase = get_supabase()
     existing = supabase.table("tactical_boards").select("id").eq("id", str(board_id)).limit(1).execute()
     if not existing.data:
@@ -130,6 +134,7 @@ def duplicate_board(
     auth: AuthContext = Depends(require_permission(Permission.TACTICAL_BOARD_CREATE)),
 ):
     """Duplicar una pizarra tactica con sus frames."""
+    exigir_recurso(get_supabase(), auth, "tactical_board", board_id)
     supabase = get_supabase()
     original = supabase.table("tactical_boards").select("*").eq("id", str(board_id)).limit(1).execute()
     if not original.data:
@@ -175,6 +180,7 @@ def create_frame(
     auth: AuthContext = Depends(require_permission(Permission.TACTICAL_BOARD_UPDATE)),
 ):
     """Anadir un frame/keyframe a una pizarra animada."""
+    exigir_recurso(get_supabase(), auth, "tactical_board", board_id)
     supabase = get_supabase()
     existing = supabase.table("tactical_boards").select("id").eq("id", str(board_id)).limit(1).execute()
     if not existing.data:
@@ -202,6 +208,8 @@ def update_frame(
     auth: AuthContext = Depends(require_permission(Permission.TACTICAL_BOARD_UPDATE)),
 ):
     """Actualizar un frame."""
+    exigir_recurso(get_supabase(), auth, "tactical_board", board_id)
+    exigir_recurso(get_supabase(), auth, "tactical_board_frame", frame_id)
     supabase = get_supabase()
     existing = (
         supabase.table("tactical_board_frames")
@@ -240,6 +248,8 @@ def delete_frame(
     auth: AuthContext = Depends(require_permission(Permission.TACTICAL_BOARD_UPDATE)),
 ):
     """Eliminar un frame."""
+    exigir_recurso(get_supabase(), auth, "tactical_board", board_id)
+    exigir_recurso(get_supabase(), auth, "tactical_board_frame", frame_id)
     supabase = get_supabase()
     existing = (
         supabase.table("tactical_board_frames")
@@ -269,6 +279,7 @@ def reorder_frames(
     auth: AuthContext = Depends(require_permission(Permission.TACTICAL_BOARD_UPDATE)),
 ):
     """Reordenar frames de una pizarra."""
+    exigir_recurso(get_supabase(), auth, "tactical_board", board_id)
     supabase = get_supabase()
     for idx, frame_id in enumerate(data.frame_ids):
         supabase.table("tactical_board_frames").update(

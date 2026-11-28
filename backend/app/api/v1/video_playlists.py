@@ -17,6 +17,7 @@ from app.models.video_playlist import (
 )
 from app.security.dependencies import AuthContext, require_permission
 from app.security.permissions import Permission
+from app.services.acceso_recurso import exigir_recurso
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +52,7 @@ def get_playlist(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_READ)),
 ):
     """Obtiene una playlist con sus items y tags asociados."""
+    exigir_recurso(get_supabase(), auth, "video_playlist", playlist_id)
     supabase = get_supabase()
 
     playlist = (
@@ -107,6 +109,7 @@ def update_playlist(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_CREATE)),
 ):
     """Actualiza una playlist."""
+    exigir_recurso(get_supabase(), auth, "video_playlist", playlist_id)
     supabase = get_supabase()
 
     existing = (
@@ -142,6 +145,7 @@ def delete_playlist(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_CREATE)),
 ):
     """Elimina una playlist (cascadea items)."""
+    exigir_recurso(get_supabase(), auth, "video_playlist", playlist_id)
     supabase = get_supabase()
 
     existing = (
@@ -167,6 +171,7 @@ def add_playlist_item(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_CREATE)),
 ):
     """Añade un tag a la playlist."""
+    exigir_recurso(get_supabase(), auth, "video_playlist", playlist_id)
     supabase = get_supabase()
 
     # Verify playlist exists
@@ -198,6 +203,7 @@ def remove_playlist_item(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_CREATE)),
 ):
     """Elimina un item de la playlist."""
+    exigir_recurso(get_supabase(), auth, "video_playlist_item", item_id)
     supabase = get_supabase()
 
     existing = (
@@ -223,6 +229,7 @@ def reorder_playlist_items(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_CREATE)),
 ):
     """Reordena items de la playlist. Espera [{"id": "...", "orden": 0}, ...]"""
+    exigir_recurso(get_supabase(), auth, "video_playlist", playlist_id)
     supabase = get_supabase()
 
     for item in items:

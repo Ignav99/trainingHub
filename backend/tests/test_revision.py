@@ -460,6 +460,7 @@ class TestClipUploadEndpoints:
 
         auth = MagicMock()
         auth.user_id = "user-1"
+        auth.organizacion_id = "org"  # mismo club que el equipo sembrado
         with patch("app.api.v1.revision.get_supabase", return_value=supabase):
             with patch("app.api.v1.revision.r2_enabled", return_value=False):
                 result = create_clip_upload_url(
@@ -503,6 +504,7 @@ class TestClipUploadEndpoints:
         supabase.table.side_effect = table
         auth = MagicMock()
         auth.user_id = "user-1"
+        auth.organizacion_id = "org"  # mismo club que el equipo sembrado
         signed = "https://acc.r2.cloudflarestorage.com/revision-clips/eq/pk/clip.webm?X-Amz-Signature=abc"
         with patch("app.api.v1.revision.get_supabase", return_value=supabase):
             with patch("app.api.v1.revision.r2_enabled", return_value=True):
