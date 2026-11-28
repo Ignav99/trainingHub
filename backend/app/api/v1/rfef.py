@@ -24,6 +24,7 @@ from app.services.rfef_scraper_service import (
 )
 from app.services.competition_linker_service import link_competition
 from app.services.rfef_acta_utils import is_acta_complete
+from app.services.acceso_recurso import exigir_recurso
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -93,6 +94,7 @@ def get_competicion(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_READ)),
 ):
     """Obtiene una competición con su clasificación."""
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
 
     response = supabase.table("rfef_competiciones").select("*").eq(
@@ -155,6 +157,7 @@ def update_competicion(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_UPDATE)),
 ):
     """Actualiza una competición RFEF (clasificación, calendario, etc.)."""
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
 
     update_data = {}
@@ -196,6 +199,7 @@ def delete_competicion(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_DELETE)),
 ):
     """Elimina una competición, sus jornadas y los partidos auto-creados."""
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
     comp_id = str(competicion_id)
 
@@ -219,6 +223,7 @@ def list_jornadas(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_READ)),
 ):
     """Lista jornadas de una competición."""
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
 
     response = supabase.table("rfef_jornadas").select("*").eq(
@@ -234,6 +239,7 @@ def get_jornada(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_READ)),
 ):
     """Obtiene una jornada con sus partidos."""
+    exigir_recurso(get_supabase(), auth, "jornada", jornada_id)
     supabase = get_supabase()
 
     response = supabase.table("rfef_jornadas").select("*").eq(
@@ -258,6 +264,7 @@ def create_jornada(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_CREATE)),
 ):
     """Crea una jornada en una competición."""
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
 
     data = {
@@ -286,6 +293,7 @@ def update_jornada(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_UPDATE)),
 ):
     """Actualiza una jornada."""
+    exigir_recurso(get_supabase(), auth, "jornada", jornada_id)
     supabase = get_supabase()
 
     update_data = {}
@@ -320,6 +328,7 @@ def set_mi_equipo(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_UPDATE)),
 ):
     """Seleccionar 'soy este equipo' en la clasificación."""
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
 
     comp = supabase.table("rfef_competiciones").select("*").eq(
@@ -360,6 +369,7 @@ async def sync_competicion_full(
 ):
     """Sync completo incremental: descarga clasificación, calendario, goleadores y TODAS
     las jornadas, guardando en BD después de cada paso para no perder datos si falla."""
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     import asyncio
 
     supabase = get_supabase()
@@ -699,6 +709,7 @@ def get_sync_status(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_READ)),
 ):
     """Returns sync completeness status for a competition."""
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
     comp_id = str(competicion_id)
 
@@ -740,6 +751,7 @@ def link_competicion(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_CREATE)),
 ):
     """Trigger manual de auto-link: crea rivales y partidos desde jornadas RFEF."""
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
 
     comp = supabase.table("rfef_competiciones").select("*").eq(
@@ -784,6 +796,7 @@ def mi_equipo_tarjetas(
 
     Enriches results with jugadores table data (apodo, dorsal, posicion).
     """
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     from app.services.pre_match_service import (
         _compute_card_states,
         _get_sanciones_oficiales,
@@ -859,6 +872,7 @@ async def sync_actas(
     """Scrape actas de jornada(s) específica(s) o todas.
     Saves detailed match reports (lineups, goals, cards, substitutions).
     """
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
 
     comp = supabase.table("rfef_competiciones").select("*").eq(
@@ -996,6 +1010,7 @@ def list_actas(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_READ)),
 ):
     """Lista actas guardadas de una competición."""
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
 
     query = supabase.table("rfef_actas").select(
@@ -1240,6 +1255,7 @@ def set_sanciones_config(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_UPDATE)),
 ):
     """Save sanciones competition/group mapping for a competition."""
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
     response = supabase.table("rfef_competiciones").update({
         "sancion_competicion_id": body.sancion_competicion_id,
@@ -1448,6 +1464,7 @@ async def sync_sanciones(
     Por defecto scrapea todas. Con modo=ultima solo la jornada anterior
     (la que suele publicarse el viernes a mediodía).
     """
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
     comp_id = str(competicion_id)
 
@@ -1492,6 +1509,7 @@ def sanciones_autolink(
 
     En RFAF, los IDs de ConsultaSanciones coinciden con codcompeticion/codgrupo.
     """
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
     comp = (
         supabase.table("rfef_competiciones")
@@ -1539,6 +1557,7 @@ def list_sanciones(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_READ)),
 ):
     """List stored sanciones, optionally filtered by jornada or equipo."""
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
 
     query = supabase.table("rfef_sanciones").select("*").eq(
@@ -1737,6 +1756,7 @@ async def sync_competicion(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_UPDATE)),
 ):
     """Fuerza una sincronización manual de una competición con la RFAF."""
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
 
     comp = supabase.table("rfef_competiciones").select("*").eq(
@@ -1803,6 +1823,7 @@ def get_jornada_actual(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_READ)),
 ):
     """Devuelve la jornada más reciente con resultados."""
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
 
     response = supabase.table("rfef_jornadas").select("*").eq(
@@ -1825,6 +1846,7 @@ def get_proximo_rival(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_READ)),
 ):
     """Busca el próximo partido del equipo del usuario en la competición."""
+    exigir_recurso(get_supabase(), auth, "competicion", competicion_id)
     supabase = get_supabase()
 
     comp = supabase.table("rfef_competiciones").select(

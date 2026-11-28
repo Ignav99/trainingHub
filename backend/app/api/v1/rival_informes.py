@@ -14,6 +14,7 @@ from app.models.plan_partido import (
 from app.database import get_supabase
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
+from app.services.acceso_recurso import exigir_recurso
 
 router = APIRouter()
 
@@ -33,6 +34,7 @@ def create_informe_rival(
     auth: AuthContext = Depends(require_permission(Permission.RIVAL_UPDATE)),
 ):
     """Crea un informe enriquecido del rival."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
 
     # Verificar que el rival existe
@@ -59,6 +61,7 @@ def list_informes_rival(
     auth: AuthContext = Depends(require_permission(Permission.RIVAL_READ)),
 ):
     """Lista todos los informes enriquecidos de un rival."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
 
     offset = (page - 1) * limit
@@ -80,6 +83,7 @@ def get_latest_informe_rival(
     auth: AuthContext = Depends(require_permission(Permission.RIVAL_READ)),
 ):
     """Obtiene el último informe enriquecido del rival."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
 
     # .single() (not .maybe_single()) blows up with a PostgREST 0-row error
@@ -103,6 +107,7 @@ def update_informe_rival(
     auth: AuthContext = Depends(require_permission(Permission.RIVAL_UPDATE)),
 ):
     """Actualiza un informe enriquecido de rival."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
 
     existing = supabase.table("informes_rival").select("id, rival_id").eq("id", str(informe_id)).single().execute()
@@ -123,6 +128,7 @@ def delete_informe_rival(
     auth: AuthContext = Depends(require_permission(Permission.RIVAL_DELETE)),
 ):
     """Elimina un informe enriquecido de rival."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
 
     existing = supabase.table("informes_rival").select("id, rival_id").eq("id", str(informe_id)).single().execute()

@@ -39,6 +39,7 @@ from app.services.pre_match_service import (
 )
 from app.services.ai_factory import call_ai_with_fallback
 from app.services.ai_errors import AIError
+from app.services.acceso_recurso import exigir_recurso
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -99,6 +100,7 @@ def get_scout_manual(
     auth: AuthContext = Depends(require_permission(Permission.RIVAL_READ)),
 ):
     """Perfil manual persistente del rival (fases, clips, análisis). Compartido con microciclos."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
     rival = _verify_rival_access(supabase, rival_id, auth.organizacion_id)
     return rival.get("scout_manual") or {}
@@ -111,6 +113,7 @@ def put_scout_manual(
     auth: AuthContext = Depends(require_permission(Permission.RIVAL_UPDATE)),
 ):
     """Guarda el perfil manual del rival. Se sincroniza desde Informe Rival y Sala del Lunes."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
     _verify_rival_access(supabase, rival_id, auth.organizacion_id)
     supabase.table("rivales").update({
@@ -125,6 +128,7 @@ def get_plan_partido_manual(
     auth: AuthContext = Depends(require_permission(Permission.RIVAL_READ)),
 ):
     """Plan de partido persistente del rival. Compartido con microciclos."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
     rival = _verify_rival_access(supabase, rival_id, auth.organizacion_id)
     return rival.get("plan_partido_manual") or {}
@@ -137,6 +141,7 @@ def put_plan_partido_manual(
     auth: AuthContext = Depends(require_permission(Permission.RIVAL_UPDATE)),
 ):
     """Guarda el plan de partido del rival. Sync desde ficha rival y Sala del Lunes."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
     _verify_rival_access(supabase, rival_id, auth.organizacion_id)
     supabase.table("rivales").update({
@@ -153,6 +158,7 @@ async def upload_rival_clip_for_rival(
     auth: AuthContext = Depends(require_permission(Permission.RIVAL_UPDATE)),
 ):
     """Sube clip de vídeo a la biblioteca del rival (compartida entre microciclos)."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     if not file.content_type or not file.content_type.startswith(ALLOWED_VIDEO_TYPES):
         raise HTTPException(status_code=400, detail="El archivo debe ser un vídeo (mp4, mov, etc.)")
 
@@ -430,6 +436,7 @@ async def upload_escudo(
     Accepts PNG, JPG, WebP. Max 5MB.
     White background is removed automatically; output is normalized to 256×256 PNG.
     """
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     from app.services.rival_escudo_service import upload_rival_escudo
 
     content = await file.read()
@@ -476,6 +483,7 @@ def get_once_probable(
     Calculates the probable starting XI for a rival based on the last 5 match reports.
     Analyzes starters from the rival's side and returns top 11 by frequency.
     """
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
 
     rival_res = supabase.table("rivales").select("nombre, rfef_nombre").eq(
@@ -521,6 +529,7 @@ def get_tarjetas_resumen(
     Aggregates card statistics for a rival across all match reports in a competition.
     Includes yellow/red cards, accumulated cycles (every 5 yellows = suspension).
     """
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
 
     # Get rival name
@@ -614,6 +623,7 @@ def get_rival_intel(
 ):
     """Returns cached rival_intel or generates if null. Always refreshes contexto_stats and
     sancionados (para `partido_id` o el próximo partido contra el rival)."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
 
     rival_res = supabase.table("rivales").select("*").eq(
@@ -658,6 +668,7 @@ def populate_intel(
     auth: AuthContext = Depends(require_permission(Permission.RIVAL_UPDATE)),
 ):
     """Force refresh RFEF data for a rival."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
 
     existing = supabase.table("rivales").select("id").eq(
@@ -684,6 +695,7 @@ async def scouting_chat(
     AI chat for generating rival reports or match plans from rival context.
     Body: { mensajes: [{rol, contenido}], tipo: "informe"|"plan", partido_id?: str }
     """
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
 
     mensajes = body.get("mensajes", [])
@@ -783,6 +795,7 @@ def list_rival_informes(
     auth: AuthContext = Depends(require_permission(Permission.RIVAL_READ)),
 ):
     """List versioned AI informes for a rival."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
 
     res = supabase.table("rival_informes").select("*").eq(
@@ -801,6 +814,7 @@ async def download_rival_informe_pdf(
     auth: AuthContext = Depends(require_permission(Permission.RIVAL_READ)),
 ):
     """Download a standalone AI rival report as professional PDF."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     from app.services.pdf_service import generate_informe_rival_standalone_pdf
 
     supabase = get_supabase()
@@ -910,6 +924,7 @@ def get_rival_perfil_competicion(
     Perfil completo de un rival dentro de una competición.
     Incluye stats de clasificación, últimos 5 resultados, y head-to-head.
     """
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
 
     # Get rival
@@ -966,6 +981,7 @@ def get_equipaciones_rival(
     auth: AuthContext = Depends(require_permission(Permission.RIVAL_READ)),
 ):
     """Lista las equipaciones (local/visitante) de un rival."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
     rival = supabase.table("rivales").select("id").eq(
         "id", str(rival_id)
@@ -987,6 +1003,7 @@ def upsert_equipacion_rival(
     auth: AuthContext = Depends(require_permission(Permission.RIVAL_UPDATE)),
 ):
     """Crea o actualiza la equipacion (local/visitante) de un rival."""
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     if tipo not in ("local", "visitante"):
         raise HTTPException(status_code=400, detail="Tipo invalido")
 
@@ -1025,6 +1042,7 @@ def get_rival(
     """
     Obtiene un rival por ID.
     """
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
 
     response = supabase.table("rivales").select("*").eq(
@@ -1073,6 +1091,7 @@ def update_rival(
     """
     Actualiza un rival existente.
     """
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
 
     # Verificar que existe
@@ -1110,6 +1129,7 @@ def delete_rival(
     Elimina un rival.
     No se puede eliminar si tiene partidos asociados.
     """
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
 
     # Verificar que existe
