@@ -19,6 +19,7 @@ from app.models.ficha_clinica import (
 )
 from app.security.permissions import Permission
 from app.services.ficha_clinica_metrics import apply_derived
+from app.services.acceso_recurso import exigir_recurso_jugador
 
 router = APIRouter()
 
@@ -193,6 +194,7 @@ def get_evaluacion(
         require_any_permission(Permission.MEDICAL_READ, Permission.PLANTILLA_READ)
     ),
 ):
+    exigir_recurso_jugador(get_supabase(), auth, "evaluacion", evaluacion_id, gestion=False)
     supabase = get_supabase()
     response = (
         supabase.table("jugador_evaluaciones")
@@ -214,6 +216,7 @@ def update_evaluacion(
         require_any_permission(Permission.MEDICAL_UPDATE, Permission.JUGADOR_UPDATE)
     ),
 ):
+    exigir_recurso_jugador(get_supabase(), auth, "evaluacion", evaluacion_id, gestion=True)
     supabase = get_supabase()
     patch = data.model_dump(exclude_unset=True)
     if "fecha" in patch and patch["fecha"] is not None:
@@ -242,6 +245,7 @@ def delete_evaluacion(
         require_any_permission(Permission.MEDICAL_UPDATE, Permission.JUGADOR_UPDATE)
     ),
 ):
+    exigir_recurso_jugador(get_supabase(), auth, "evaluacion", evaluacion_id, gestion=True)
     supabase = get_supabase()
     supabase.table("jugador_evaluaciones").delete().eq("id", str(evaluacion_id)).execute()
     return None

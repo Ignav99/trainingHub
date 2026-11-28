@@ -44,6 +44,7 @@ from app.services.medical_availability_service import (
     promotion_from_molestia,
     sync_jugador_disponibilidad,
 )
+from app.services.acceso_recurso import exigir_recurso_jugador, exigir_referencias
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
@@ -260,6 +261,7 @@ def get_registro_medico(
     )),
 ):
     """Obtiene un registro medico por ID."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=False)
     supabase = get_supabase()
 
     result = (
@@ -292,6 +294,7 @@ def update_registro_medico(
     auth: AuthContext = Depends(require_permission(Permission.MEDICAL_UPDATE)),
 ):
     """Actualiza un registro medico (solo fisio/medico)."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=True)
     supabase = get_supabase()
 
     existing = (
@@ -391,6 +394,7 @@ def delete_registro_medico(
     auth: AuthContext = Depends(require_permission(Permission.MEDICAL_UPDATE)),
 ):
     """Elimina un registro medico y restaura estado del jugador si procede."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=True)
     supabase = get_supabase()
 
     existing = (
@@ -445,6 +449,7 @@ async def upload_document(
     auth: AuthContext = Depends(require_permission(Permission.MEDICAL_UPDATE)),
 ):
     """Sube un documento/foto a un registro medico."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=True)
     supabase = get_supabase()
 
     # Validate file type and size
@@ -509,6 +514,7 @@ def delete_document(
     auth: AuthContext = Depends(require_permission(Permission.MEDICAL_UPDATE)),
 ):
     """Elimina un documento de un registro medico."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=True)
     supabase = get_supabase()
 
     existing = (
@@ -553,6 +559,7 @@ def get_accesos_log(
     auth: AuthContext = Depends(require_permission(Permission.MEDICAL_READ)),
 ):
     """Lista el log de accesos a un registro medico (auditoria RGPD)."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=False)
     supabase = get_supabase()
 
     offset = (page - 1) * limit
@@ -581,6 +588,7 @@ def mark_player_fit(
     auth: AuthContext = Depends(require_permission(Permission.MEDICAL_UPDATE)),
 ):
     """Marca alta medica de un jugador. Recalcula disponibilidad si quedan otros casos."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=True)
     supabase = get_supabase()
 
     from datetime import date
@@ -637,6 +645,7 @@ def move_to_rehab(
     auth: AuthContext = Depends(require_permission(Permission.MEDICAL_UPDATE)),
 ):
     """Cambia un registro a rehabilitacion (en_recuperacion) + fase RTP."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=True)
     supabase = get_supabase()
 
     registro = (
@@ -688,6 +697,7 @@ def list_pruebas(
         Permission.MEDICAL_READ, Permission.MEDICAL_READ_SUMMARY,
     )),
 ):
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=False)
     supabase = get_supabase()
     result = (
         supabase.table("pruebas_medicas")
@@ -705,6 +715,7 @@ def create_prueba(
     data: PruebaMedicaCreate,
     auth: AuthContext = Depends(require_permission(Permission.MEDICAL_UPDATE)),
 ):
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=True)
     supabase = get_supabase()
     registro = (
         supabase.table("registros_medicos")
@@ -739,6 +750,8 @@ def update_prueba(
     data: PruebaMedicaUpdate,
     auth: AuthContext = Depends(require_permission(Permission.MEDICAL_UPDATE)),
 ):
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=True)
+    exigir_recurso_jugador(get_supabase(), auth, "prueba_medica", prueba_id, gestion=True)
     supabase = get_supabase()
     payload = data.model_dump(exclude_unset=True)
     payload = _serialize_enums(payload)
@@ -762,6 +775,8 @@ def delete_prueba(
     prueba_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.MEDICAL_UPDATE)),
 ):
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=True)
+    exigir_recurso_jugador(get_supabase(), auth, "prueba_medica", prueba_id, gestion=True)
     supabase = get_supabase()
     supabase.table("pruebas_medicas").delete().eq("id", str(prueba_id)).eq(
         "registro_medico_id", str(registro_id)
@@ -798,6 +813,7 @@ def list_tratamiento(
     )),
 ):
     """Cuaderno diario + entrenamientos al margen ligados al caso."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=False)
     supabase = get_supabase()
     diario = []
     try:
@@ -837,6 +853,8 @@ def create_tratamiento(
     data: TratamientoDiarioCreate,
     auth: AuthContext = Depends(require_permission(Permission.MEDICAL_UPDATE)),
 ):
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=True)
+    exigir_referencias(get_supabase(), auth, sesion=data.sesion_id)
     supabase = get_supabase()
     registro = (
         supabase.table("registros_medicos")
@@ -880,6 +898,9 @@ def update_tratamiento(
     data: TratamientoDiarioUpdate,
     auth: AuthContext = Depends(require_permission(Permission.MEDICAL_UPDATE)),
 ):
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=True)
+    exigir_recurso_jugador(get_supabase(), auth, "tratamiento", entrada_id, gestion=True)
+    exigir_referencias(get_supabase(), auth, sesion=data.sesion_id)
     supabase = get_supabase()
     payload = data.model_dump(exclude_unset=True)
     payload = _serialize_enums(payload)
@@ -906,6 +927,8 @@ def delete_tratamiento(
     entrada_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.MEDICAL_UPDATE)),
 ):
+    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=True)
+    exigir_recurso_jugador(get_supabase(), auth, "tratamiento", entrada_id, gestion=True)
     supabase = get_supabase()
     supabase.table("tratamiento_diario").delete().eq("id", str(entrada_id)).eq(
         "registro_medico_id", str(registro_id)

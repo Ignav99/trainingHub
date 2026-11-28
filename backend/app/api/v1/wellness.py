@@ -21,6 +21,7 @@ from app.services.wellness_write import (
     retry_wellness_write,
     wellness_select,
 )
+from app.services.acceso_recurso import exigir_recurso_jugador
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -299,6 +300,7 @@ def update_wellness(
     auth: AuthContext = Depends(require_permission(Permission.RPE_CREATE)),
 ):
     """Update an existing wellness record."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_rpe", wellness_id, gestion=True)
     supabase = get_supabase()
     wid = str(wellness_id)
 
@@ -349,6 +351,7 @@ def delete_wellness(
     auth: AuthContext = Depends(require_permission(Permission.RPE_CREATE)),
 ):
     """Delete a wellness record."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_rpe", wellness_id, gestion=True)
     supabase = get_supabase()
     wid = str(wellness_id)
 

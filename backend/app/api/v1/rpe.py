@@ -41,6 +41,7 @@ from app.services.rpe_sync import (
     upsert_rpe_sesion,
 )
 from app.services.jugador_tipo import resolve_tipo_jugador, rpe_roster_sort_key
+from app.services.acceso_recurso import exigir_recurso, exigir_recurso_jugador
 
 logger = logging.getLogger(__name__)
 
@@ -430,6 +431,7 @@ def get_rpe_sesion_asignacion(
     auth: AuthContext = Depends(require_permission(Permission.RPE_READ)),
 ):
     """Jugadores que participaron + RPE actual (UI móvil de fin de sesión)."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     return _sesion_rpe_jugadores(get_supabase(), str(sesion_id))
 
 
@@ -441,6 +443,7 @@ def put_rpe_sesion_asignacion(
     auth: AuthContext = Depends(require_permission(Permission.RPE_CREATE)),
 ):
     """Upsert RPE de los participantes. Carga interna = RPE × minutos efectivos del jugador."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
     snapshot = _sesion_rpe_jugadores(supabase, str(sesion_id))
     fecha = snapshot.fecha.isoformat() if hasattr(snapshot.fecha, "isoformat") else str(snapshot.fecha)
@@ -480,6 +483,7 @@ def get_rpe(
     auth: AuthContext = Depends(require_permission(Permission.RPE_READ)),
 ):
     """Obtiene un registro RPE por ID."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_rpe", rpe_id, gestion=False)
     supabase = get_supabase()
 
     response = supabase.table("registros_rpe").select("*").eq(
@@ -655,6 +659,7 @@ def update_rpe(
     auth: AuthContext = Depends(require_permission(Permission.RPE_CREATE)),
 ):
     """Actualiza un registro RPE (rpe, duracion, titulo, notas)."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_rpe", rpe_id, gestion=True)
     supabase = get_supabase()
 
     existing = supabase.table("registros_rpe").select("*").eq(
@@ -727,6 +732,7 @@ def delete_rpe(
     auth: AuthContext = Depends(require_permission(Permission.RPE_CREATE)),
 ):
     """Elimina un registro RPE."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_rpe", rpe_id, gestion=True)
     supabase = get_supabase()
 
     existing = supabase.table("registros_rpe").select("id, jugador_id, sesion_id, tipo").eq(

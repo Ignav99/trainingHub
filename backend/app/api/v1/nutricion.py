@@ -24,6 +24,8 @@ from app.models.nutricion import (
 )
 from app.security.dependencies import require_permission, require_any_permission, AuthContext
 from app.security.permissions import Permission
+from app.services.acceso_recurso import exigir_recurso, exigir_recurso_jugador
+from app.services.acceso_recurso import exigir_nuevo_jugador
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +107,7 @@ def update_perfil_nutricional(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Actualiza un perfil nutricional."""
+    exigir_recurso_jugador(get_supabase(), auth, "perfil_nutricional", perfil_id, gestion=True)
     supabase = get_supabase()
     update_data = data.model_dump(exclude_unset=True)
     if update_data.get("objetivo"):
@@ -180,6 +183,7 @@ def update_plantilla(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Actualiza una plantilla de comida."""
+    exigir_recurso(get_supabase(), auth, "plantilla_nutricional", plantilla_id)
     supabase = get_supabase()
     update_data = data.model_dump(exclude_unset=True)
     if update_data.get("tipo_comida"):
@@ -206,6 +210,7 @@ def delete_plantilla(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Elimina una plantilla de comida."""
+    exigir_recurso(get_supabase(), auth, "plantilla_nutricional", plantilla_id)
     supabase = get_supabase()
     supabase.table("plantillas_nutricionales").delete().eq("id", str(plantilla_id)).execute()
     return None
@@ -302,8 +307,11 @@ def update_plan(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Actualiza un plan nutricional diario."""
+    plan = exigir_recurso_jugador(get_supabase(), auth, "plan_nutricional", plan_id, gestion=True)
     supabase = get_supabase()
     update_data = data.model_dump(exclude_unset=True)
+    # Mover el plan a otro jugador exige poder gestionar también al jugador destino.
+    exigir_nuevo_jugador(supabase, auth, plan, update_data)
     if update_data.get("jugador_id"):
         update_data["jugador_id"] = str(update_data["jugador_id"])
     if update_data.get("fecha"):
@@ -330,6 +338,7 @@ def delete_plan(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Elimina un plan nutricional diario."""
+    exigir_recurso_jugador(get_supabase(), auth, "plan_nutricional", plan_id, gestion=True)
     supabase = get_supabase()
     supabase.table("planes_nutricionales_dia").delete().eq("id", str(plan_id)).execute()
     return None
@@ -453,6 +462,7 @@ def update_suplemento(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Actualiza un suplemento."""
+    exigir_recurso_jugador(get_supabase(), auth, "suplemento", suplemento_id, gestion=True)
     supabase = get_supabase()
     update_data = data.model_dump(exclude_unset=True)
     for date_field in ("fecha_inicio", "fecha_fin"):
@@ -476,6 +486,7 @@ def delete_suplemento(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Elimina un suplemento."""
+    exigir_recurso_jugador(get_supabase(), auth, "suplemento", suplemento_id, gestion=True)
     supabase = get_supabase()
     supabase.table("suplementacion_jugador").delete().eq("id", str(suplemento_id)).execute()
     return None
@@ -534,6 +545,7 @@ def delete_composicion(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Elimina una medicion de composicion corporal."""
+    exigir_recurso_jugador(get_supabase(), auth, "composicion", composicion_id, gestion=True)
     supabase = get_supabase()
     supabase.table("composicion_corporal").delete().eq("id", str(composicion_id)).execute()
     return None
