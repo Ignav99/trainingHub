@@ -78,6 +78,7 @@ router = APIRouter()
 
 
 from app.config import get_settings
+from app.services.acceso_recurso import exigir_recurso
 
 
 def _generate_tarea_embedding(tarea_data: dict, tarea_id: str):
@@ -726,12 +727,8 @@ def get_tarea(
 
     # Verificar acceso
     if current_user:
-        # Usuario autenticado: verificar que pertenece a su organización
-        if response.data["organizacion_id"] != str(current_user.organizacion_id):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="No tienes acceso a esta tarea"
-            )
+        # Usuario autenticado: tarea de otro club = 404 (auditado), como cualquier registro por id
+        exigir_recurso(supabase, current_user, "tarea", tarea_id)
     else:
         # Sin autenticación: solo tareas públicas
         if not response.data.get("es_publica", False):
@@ -861,6 +858,7 @@ def update_tarea(
     
     Solo el creador o un admin puede modificar la tarea.
     """
+    exigir_recurso(get_supabase(), auth, "tarea", tarea_id)
     supabase = get_supabase()
     
     # Verificar que existe y pertenece al usuario
@@ -957,6 +955,7 @@ def delete_tarea(
     Solo el creador o un admin puede eliminar la tarea.
     Las tareas usadas en sesiones no se eliminan físicamente.
     """
+    exigir_recurso(get_supabase(), auth, "tarea", tarea_id)
     supabase = get_supabase()
     
     # Verificar que existe
@@ -994,6 +993,7 @@ def duplicar_tarea(
 
     Crea una copia con el usuario actual como creador.
     """
+    exigir_recurso(get_supabase(), auth, "tarea", tarea_id)
     supabase = get_supabase()
 
     # Obtener tarea original
@@ -1058,6 +1058,7 @@ def crear_variante(
     desarrollo / reglas / anotaciones y objetivos. La hija apunta a la madre
     vía tarea_origen_id.
     """
+    exigir_recurso(get_supabase(), auth, "tarea", tarea_id)
     supabase = get_supabase()
 
     original = supabase.table("tareas").select("*").eq("id", str(tarea_id)).maybe_single().execute()
@@ -1155,9 +1156,13 @@ def list_variantes(
                 count="exact",
             )
             .eq("tarea_origen_id", str(tarea_id))
-            .order("created_at", desc=False)
-            .execute()
         )
+        # Autenticado: solo variantes de su club. Anónimo: solo las públicas.
+        if current_user:
+            response = response.eq("organizacion_id", str(current_user.organizacion_id))
+        else:
+            response = response.eq("es_publica", True)
+        response = response.order("created_at", desc=False).execute()
     except Exception as list_err:
         err_txt = str(list_err).lower()
         if "tarea_origen_id" in err_txt or "42703" in err_txt or "schema cache" in err_txt:
@@ -1402,6 +1407,7 @@ async def generate_tarea_pdf_endpoint(
     auth: AuthContext = Depends(require_permission(Permission.EXPORT_DATA)),
 ):
     """Genera un PDF de ficha de tarea con diseño corporativo."""
+    exigir_recurso(get_supabase(), auth, "tarea", tarea_id)
     from app.services.pdf_service import generate_tarea_pdf as gen_pdf
 
     supabase = get_supabase()
@@ -1448,6 +1454,7 @@ async def generate_diagram_for_tarea(
     auth: AuthContext = Depends(require_permission(Permission.TASK_UPDATE)),
 ):
     """Generate a tactical diagram for an existing tarea using AI."""
+    exigir_recurso(get_supabase(), auth, "tarea", tarea_id)
     from app.services.diagram_generator import generate_diagram
 
     supabase = get_supabase()

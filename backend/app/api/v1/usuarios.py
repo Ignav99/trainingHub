@@ -11,6 +11,7 @@ from app.models import (
     UsuarioListResponse,
 )
 from app.database import get_supabase
+from app.services.acceso_recurso import exigir_recurso
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
 
@@ -61,6 +62,7 @@ def get_usuario(
 ):
     """Obtiene un usuario por ID."""
     supabase = get_supabase()
+    exigir_recurso(supabase, auth, "usuario", usuario_id)
     response = supabase.table("usuarios").select("*").eq("id", str(usuario_id)).single().execute()
 
     if not response.data:
