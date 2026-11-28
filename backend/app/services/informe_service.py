@@ -131,7 +131,7 @@ def _preview_de_tarea(supabase, tid: str) -> str:
                 .maybe_single()
                 .execute()
             )
-            row = resp.data or {}
+            row = (resp.data if resp else None) or {}
             photo = extract_preview({"preview": row.get("preview")}, row.get("grafico_url"))
             if photo:
                 return photo
@@ -478,7 +478,7 @@ def _build_context(
         .maybe_single()
         .execute()
     )
-    organizacion = org.data or {}
+    organizacion = (org.data if org else None) or {}
     logo = organizacion.get("logo_url")
     if logo:
         organizacion["logo_url"] = _url_to_data_uri(logo)
@@ -490,7 +490,7 @@ def _build_context(
         .maybe_single()
         .execute()
     )
-    equipo = eq.data or {}
+    equipo = (eq.data if eq else None) or {}
 
     partidos_q = (
         supabase.table("partidos")
@@ -646,7 +646,7 @@ def _build_context(
                 .maybe_single()
                 .execute()
             )
-            jrow = jr.data
+            jrow = jr.data if jr else None
         if not jrow:
             raise ValueError("Jugador no encontrado")
         hist = [
@@ -706,7 +706,7 @@ def _build_context(
                 .maybe_single()
                 .execute()
             )
-        micro = mc.data or {}
+        micro = (mc.data if mc else None) or {}
         if not micro.get("id"):
             raise ValueError("Microciclo no encontrado")
         try:

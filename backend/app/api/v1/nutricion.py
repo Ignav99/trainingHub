@@ -49,7 +49,7 @@ def get_perfil_nutricional(
         .maybe_single()
         .execute()
     )
-    if not result.data:
+    if not result or not result.data:
         raise HTTPException(status_code=404, detail="Perfil nutricional no encontrado.")
     return PerfilNutricionalResponse(**result.data)
 
@@ -77,7 +77,7 @@ def upsert_perfil_nutricional(
         .execute()
     )
 
-    if existing.data:
+    if existing and existing.data:
         # Update
         update_data = {k: v for k, v in record.items() if k not in ("jugador_id", "equipo_id")}
         result = (
@@ -541,7 +541,7 @@ def get_nutricion_overview(
         .maybe_single()
         .execute()
     )
-    perfil = PerfilNutricionalResponse(**perfil_result.data) if perfil_result.data else None
+    perfil = PerfilNutricionalResponse(**perfil_result.data) if (perfil_result and perfil_result.data) else None
 
     # Plan de hoy
     plan_result = (
@@ -621,7 +621,7 @@ def get_nutricion_overview(
             .maybe_single()
             .execute()
         )
-        if carga_result.data:
+        if carga_result and carga_result.data:
             acwr = carga_result.data.get("ratio_acwr")
             nivel = carga_result.data.get("nivel_carga")
             if acwr and acwr > 1.3:

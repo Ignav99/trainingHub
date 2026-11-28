@@ -93,7 +93,7 @@ def _recalc_sesion_loads(sesion_id: str, jugador_ids: Optional[list] = None):
             .maybe_single()
             .execute()
         )
-        if ses.data and ses.data.get("estado") == "completada" and ses.data.get("equipo_id"):
+        if ses and ses.data and ses.data.get("estado") == "completada" and ses.data.get("equipo_id"):
             refresh_completed_session_loads(
                 supabase,
                 str(sesion_id),
@@ -282,7 +282,7 @@ def _sesion_rpe_jugadores(supabase, sesion_id: str) -> RPESesionAssignResponse:
         .maybe_single()
         .execute()
     )
-    if not ses.data:
+    if not ses or not ses.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
 
     equipo_id = ses.data.get("equipo_id")

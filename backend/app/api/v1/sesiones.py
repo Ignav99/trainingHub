@@ -327,7 +327,7 @@ def _sync_rpe_durations_for_sesion(supabase, sesion_id: str, rows: list, estruct
         .maybe_single()
         .execute()
     )
-    if not ses.data or not should_rewrite_session_rpe(ses.data.get("estado")):
+    if not ses or not ses.data or not should_rewrite_session_rpe(ses.data.get("estado")):
         return
     rpes = (
         supabase.table("registros_rpe")
@@ -2310,7 +2310,7 @@ async def generate_pdf(
             mc_resp = supabase.table("microciclos").select(
                 "objetivo_principal, fecha_inicio, fecha_fin"
             ).eq("id", sesion["microciclo_id"]).maybe_single().execute()
-            if mc_resp.data:
+            if mc_resp and mc_resp.data:
                 mc = mc_resp.data
                 microciclo_nombre = mc.get("objetivo_principal") or f"Microciclo {mc.get('fecha_inicio', '')}"
         except Exception:

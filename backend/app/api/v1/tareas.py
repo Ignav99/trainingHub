@@ -1458,7 +1458,7 @@ async def generate_diagram_for_tarea(
         "categorias_tarea(codigo, nombre)"
     ).eq("id", str(tarea_id)).maybe_single().execute()
 
-    if not resp.data:
+    if not resp or not resp.data:
         raise HTTPException(status_code=404, detail="Tarea not found")
 
     tarea = resp.data
