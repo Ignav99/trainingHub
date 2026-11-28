@@ -117,6 +117,11 @@ class Permission(str, Enum):
     NUTRITION_READ = "nutrition.read"
     NUTRITION_UPDATE = "nutrition.update"
 
+    # Llamamientos: contar con un jugador de otro equipo del club
+    LLAMAMIENTO_READ = "club.llamamiento.read"
+    LLAMAMIENTO_SOLICITAR = "club.llamamiento.solicitar"
+    LLAMAMIENTO_RESOLVER = "club.llamamiento.resolver"
+
     # Player/Tutor permissions
     PLAYER_VIEW_SHARED = "player.view_shared"
     PLAYER_SEND_RPE = "player.send_rpe"
@@ -181,6 +186,8 @@ _CT_FULL_PERMISSIONS = {
     # Nutrition
     Permission.NUTRITION_CREATE, Permission.NUTRITION_READ,
     Permission.NUTRITION_UPDATE,
+    # Llamamientos (ver y pedir; responder va aparte)
+    Permission.LLAMAMIENTO_READ, Permission.LLAMAMIENTO_SOLICITAR,
     # Team config
     Permission.CONFIG_TEAM,
     Permission.INVITACION_MANAGE,
@@ -212,12 +219,15 @@ _PLAYER_READ_ONLY = {
 # coordinador_club) can invite/manage staff.
 _CT_FULL_PERMISSIONS_NO_INVITE = _CT_FULL_PERMISSIONS - {Permission.INVITACION_MANAGE}
 
+# Aceptar o rechazar que otro equipo cuente con un jugador propio: solo entrenadores.
+_RESOLVER_LLAMAMIENTOS = {Permission.LLAMAMIENTO_RESOLVER}
+
 DEFAULT_PERMISSIONS: dict[str, set[Permission]] = {
     # Head coach: full permissions including staff invites
-    "entrenador_principal": set(_CT_FULL_PERMISSIONS),
+    "entrenador_principal": set(_CT_FULL_PERMISSIONS) | _RESOLVER_LLAMAMIENTOS,
 
     # Rest of the team staff: full sporting/operational access, no staff invites
-    "segundo_entrenador":   set(_CT_FULL_PERMISSIONS_NO_INVITE),
+    "segundo_entrenador":   set(_CT_FULL_PERMISSIONS_NO_INVITE) | _RESOLVER_LLAMAMIENTOS,
     "preparador_fisico":    set(_CT_FULL_PERMISSIONS_NO_INVITE),
     "entrenador_porteros":  set(_CT_FULL_PERMISSIONS_NO_INVITE),
     "analista":             set(_CT_FULL_PERMISSIONS_NO_INVITE),
@@ -245,12 +255,18 @@ CLUB_ROLE_PERMISSIONS: dict[str, set[Permission]] = {
         Permission.CLUB_VIEW_STATS,
         Permission.CLUB_MANAGE_ORG,
         Permission.CLUB_VIEW_AUDIT,
+        Permission.LLAMAMIENTO_READ,
+        Permission.LLAMAMIENTO_SOLICITAR,
+        Permission.LLAMAMIENTO_RESOLVER,
     },
     "coordinador_club": {
         Permission.CLUB_VIEW_ALL_TEAMS,
         Permission.CLUB_INVITE_USERS,
         Permission.CLUB_MANAGE_TEAMS,
         Permission.CLUB_VIEW_STATS,
+        Permission.LLAMAMIENTO_READ,
+        Permission.LLAMAMIENTO_SOLICITAR,
+        Permission.LLAMAMIENTO_RESOLVER,
     },
     "presidente": {
         Permission.CLUB_VIEW_ALL_TEAMS,
@@ -261,12 +277,18 @@ CLUB_ROLE_PERMISSIONS: dict[str, set[Permission]] = {
         Permission.CLUB_VIEW_STATS,
         Permission.CLUB_MANAGE_ORG,
         Permission.CLUB_VIEW_AUDIT,
+        Permission.LLAMAMIENTO_READ,
+        Permission.LLAMAMIENTO_SOLICITAR,
+        Permission.LLAMAMIENTO_RESOLVER,
     },
     "director_deportivo": {
         Permission.CLUB_VIEW_ALL_TEAMS,
         Permission.CLUB_INVITE_USERS,
         Permission.CLUB_MANAGE_TEAMS,
         Permission.CLUB_VIEW_STATS,
+        Permission.LLAMAMIENTO_READ,
+        Permission.LLAMAMIENTO_SOLICITAR,
+        Permission.LLAMAMIENTO_RESOLVER,
     },
     "secretario": {
         Permission.CLUB_VIEW_ALL_TEAMS,
@@ -274,6 +296,7 @@ CLUB_ROLE_PERMISSIONS: dict[str, set[Permission]] = {
         Permission.CLUB_VIEW_STATS,
         Permission.CLUB_MANAGE_ORG,
         Permission.CLUB_VIEW_AUDIT,
+        Permission.LLAMAMIENTO_READ,
     },
 }
 

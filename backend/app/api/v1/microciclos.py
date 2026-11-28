@@ -43,6 +43,7 @@ from app.services.microciclo_plan import (
     mirror_week_text,
     reuse_same_week,
 )
+from app.services.acceso_recurso import exigir_recurso, exigir_referencias
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -191,6 +192,7 @@ def get_microciclo_completo(
     microciclo (partido+rival+game_model), sesiones, plantilla, RPE,
     plan de partido, informe rival y alertas.
     """
+    exigir_recurso(get_supabase(), auth, "microciclo", microciclo_id)
     import logging
     logger = logging.getLogger("traininghub.microciclos")
     supabase = get_supabase()
@@ -406,6 +408,7 @@ def get_microciclo(
     auth: AuthContext = Depends(require_permission(Permission.MICROCICLO_READ)),
 ):
     """Obtiene un microciclo por ID."""
+    exigir_recurso(get_supabase(), auth, "microciclo", microciclo_id)
     supabase = get_supabase()
 
     response = supabase.table("microciclos").select(
@@ -428,6 +431,7 @@ def get_microciclo_sesiones(
     auth: AuthContext = Depends(require_permission(Permission.MICROCICLO_READ)),
 ):
     """Obtiene las sesiones de un microciclo."""
+    exigir_recurso(get_supabase(), auth, "microciclo", microciclo_id)
     supabase = get_supabase()
 
     # Verificar que existe
@@ -459,6 +463,7 @@ def create_microciclo(
     auth: AuthContext = Depends(require_permission(Permission.MICROCICLO_CREATE)),
 ):
     """Crea un nuevo microciclo."""
+    exigir_referencias(get_supabase(), auth, partido=microciclo.partido_id, rival=microciclo.rival_id, game_model=microciclo.game_model_id)
     import logging
     logger = logging.getLogger("traininghub.microciclos")
     supabase = get_supabase()
@@ -516,6 +521,8 @@ def update_microciclo(
     auth: AuthContext = Depends(require_permission(Permission.MICROCICLO_UPDATE)),
 ):
     """Actualiza un microciclo."""
+    exigir_recurso(get_supabase(), auth, "microciclo", microciclo_id)
+    exigir_referencias(get_supabase(), auth, partido=microciclo.partido_id, rival=microciclo.rival_id, game_model=microciclo.game_model_id)
     supabase = get_supabase()
 
     existing = supabase.table("microciclos").select("*").eq(
@@ -559,6 +566,7 @@ def delete_microciclo(
     auth: AuthContext = Depends(require_permission(Permission.MICROCICLO_DELETE)),
 ):
     """Elimina un microciclo."""
+    exigir_recurso(get_supabase(), auth, "microciclo", microciclo_id)
     supabase = get_supabase()
 
     existing = supabase.table("microciclos").select("id").eq(
@@ -581,6 +589,7 @@ def link_sesiones_to_microciclo(
     auth: AuthContext = Depends(require_permission(Permission.MICROCICLO_UPDATE)),
 ):
     """Vincula todas las sesiones del equipo que caigan en el rango de fechas del microciclo."""
+    exigir_recurso(get_supabase(), auth, "microciclo", microciclo_id)
     supabase = get_supabase()
 
     # Get microciclo
@@ -633,6 +642,7 @@ def reordenar_sesiones(
     DRAG & DROP — Reordena las sesiones del microciclo.
     Recibe una lista de {sesion_id, dia_numero, orden} y persiste los cambios.
     """
+    exigir_recurso(get_supabase(), auth, "microciclo", microciclo_id)
     supabase = get_supabase()
 
     # Verificar que el microciclo existe
@@ -708,6 +718,7 @@ async def upload_rival_clip(
       - 50MB por archivo (máximo permitido por el plan de Supabase)
       - 300MB acumulados por microciclo (sumando todos los clips ya guardados)
     """
+    exigir_recurso(get_supabase(), auth, "microciclo", microciclo_id)
     if not file.content_type or not file.content_type.startswith(ALLOWED_VIDEO_TYPES):
         raise HTTPException(status_code=400, detail="El archivo debe ser un vídeo (mp4, mov, etc.)")
 

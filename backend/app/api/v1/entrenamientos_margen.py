@@ -22,6 +22,8 @@ from app.database import get_supabase
 from app.services.duracion_efectiva import split_margen_efectivo, stamp_margen_notas
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
+from app.services.acceso_jugador import exigir_gestion
+from app.services.acceso_recurso import exigir_recurso, exigir_recurso_jugador, exigir_referencias
 
 router = APIRouter()
 
@@ -100,6 +102,7 @@ def list_by_sesion(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_READ)),
 ):
     """Lista todos los entrenamientos al margen de una sesion."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
     response = supabase.table("entrenamientos_margen").select(
@@ -138,6 +141,9 @@ def create_entrenamiento_margen(
 ):
     """Crea un entrenamiento al margen con sus tareas."""
     supabase = get_supabase()
+    # Sesión y registro médico del club; el jugador, además, gestionable por quien escribe.
+    exigir_referencias(supabase, auth, sesion=data.sesion_id, registro_medico=getattr(data, "registro_medico_id", None))
+    exigir_gestion(supabase, auth, str(data.jugador_id))
 
     # Insert parent
     parent_data = data.model_dump(mode="json", exclude={"tareas"}, exclude_none=True)
@@ -187,6 +193,7 @@ def get_entrenamiento_margen(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_READ)),
 ):
     """Obtiene un entrenamiento al margen con sus tareas."""
+    exigir_recurso_jugador(get_supabase(), auth, "entrenamiento_margen", entrenamiento_id, gestion=False)
     supabase = get_supabase()
 
     response = supabase.table("entrenamientos_margen").select(
@@ -212,6 +219,7 @@ def update_entrenamiento_margen(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Actualiza campos de un entrenamiento al margen."""
+    exigir_recurso_jugador(get_supabase(), auth, "entrenamiento_margen", entrenamiento_id, gestion=True)
     supabase = get_supabase()
 
     update_data = data.model_dump(exclude_unset=True, mode="json")
@@ -249,6 +257,7 @@ def delete_entrenamiento_margen(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Elimina un entrenamiento al margen (CASCADE elimina tareas)."""
+    exigir_recurso_jugador(get_supabase(), auth, "entrenamiento_margen", entrenamiento_id, gestion=True)
     supabase = get_supabase()
     parent = supabase.table("entrenamientos_margen").select("sesion_id").eq(
         "id", str(entrenamiento_id)
@@ -269,6 +278,7 @@ def replace_tareas(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Reemplaza todas las tareas de un entrenamiento al margen."""
+    exigir_recurso_jugador(get_supabase(), auth, "entrenamiento_margen", entrenamiento_id, gestion=True)
     supabase = get_supabase()
 
     # Verify parent exists

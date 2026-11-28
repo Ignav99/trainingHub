@@ -93,9 +93,19 @@ _subscription_cache = TTLCache(ttl_seconds=300, max_size=512)
 _user_cache = TTLCache(ttl_seconds=20, max_size=1024)
 _roles_cache = TTLCache(ttl_seconds=20, max_size=2048)
 _perms_cache = TTLCache(ttl_seconds=20, max_size=2048)
+# equipo_id -> organizacion_id (un equipo nunca cambia de club).
+_equipo_org_cache = TTLCache(ttl_seconds=300, max_size=4096)
+# organizacion_id -> config.llamamientos_obligatorios (se invalida al cambiar la config).
+_llamamientos_cache = TTLCache(ttl_seconds=120, max_size=1024)
 _user_inflight: dict[str, asyncio.Task] = {}
 _roles_inflight: dict[str, asyncio.Task] = {}
 _perms_inflight: dict[str, asyncio.Task] = {}
+
+
+def invalidate_llamamientos_cache(org_id) -> None:
+    """Tras cambiar ``organizaciones.config`` el flag de llamamientos se relee al momento."""
+    if org_id:
+        _llamamientos_cache.invalidate(str(org_id))
 
 
 def invalidate_subscription_cache(org_id: str) -> None:
@@ -298,6 +308,71 @@ async def _custom_override(user_id: str, equipo_id: str, rol_en_equipo: Optional
     return row
 
 
+def _equipo_org_sync(equipo_id: str) -> Optional[str]:
+    from app.services.acceso_jugador import filas
+
+    rows = filas(
+        get_supabase().table("equipos").select("id, organizacion_id").eq("id", equipo_id).limit(1).execute()
+    )
+    return str(rows[0].get("organizacion_id")) if rows and rows[0].get("organizacion_id") else None
+
+
+async def _es_miembro_del_equipo(user_id: str, equipo_id: str) -> bool:
+    rows = await _roles_for_user(user_id)
+    return bool(rows) and any(str(r.get("equipo_id")) == str(equipo_id) for r in rows)
+
+
+async def _exigir_equipo_de_mi_org(request: Request, equipo_id: Optional[str], current_user) -> Optional[str]:
+    """Un equipo_id explícito (path, query o body) de otro club da 404, también para roles globales.
+
+    Sin esto, el rol heredado ``admin`` (todos los permisos) o un custom override podían
+    operar sobre un equipo de otra organización con solo conocer su UUID.
+
+    Usuario sin ``organizacion_id`` (cuentas antiguas): se le deja pasar si es miembro del
+    equipo en ``usuarios_equipos`` y se devuelve la organización del equipo, para que el
+    resto de guards de la ruta trabajen con ella. Sin membresía: 404.
+    """
+    if not equipo_id:
+        return None
+    try:
+        UUID(str(equipo_id))
+    except (TypeError, ValueError):
+        return None  # la ruta responde 422 al validar su propio parámetro
+    org_usuario = str(current_user.organizacion_id) if current_user.organizacion_id else None
+    org_equipo = _equipo_org_cache.get(str(equipo_id))
+    if org_equipo is None:
+        try:
+            org_equipo = await asyncio.to_thread(_equipo_org_sync, str(equipo_id))
+        except Exception:
+            logger.warning("No se pudo resolver la organización del equipo %s", equipo_id, exc_info=True)
+            return None  # las rutas vuelven a comprobar el equipo con su propio guard
+        if org_equipo:
+            _equipo_org_cache.set(str(equipo_id), org_equipo)
+    if not org_equipo:
+        # Inexistente: no revela nada y la ruta decide (422/404 propios).
+        return None
+    if org_usuario and org_equipo == org_usuario:
+        return None
+    if org_usuario is None and await _es_miembro_del_equipo(str(current_user.id), str(equipo_id)):
+        return org_equipo
+    try:
+        from app.services.audit_service import log_action
+        log_action(
+            usuario_id=str(current_user.id),
+            accion="acceso_denegado",
+            entidad_tipo="equipo",
+            entidad_id=str(equipo_id),
+            datos_nuevos={"motivo": "otra_organizacion"},
+            ip_address=request.client.host if request.client else None,
+            organizacion_id=org_usuario,
+            severidad="warning",
+            resultado="denegado",
+        )
+    except Exception:
+        pass
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Equipo no encontrado")
+
+
 async def _resolve_equipo_id(request: Request, equipo_id_param: str) -> Optional[str]:
     """Extract equipo_id from path params, query params, or JSON body.
 
@@ -474,8 +549,11 @@ def require_permission(
         if not allowed:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=error)
 
-        # 4. Resolve equipo_id
+        # 4. Resolve equipo_id (un equipo de otro club es 404 antes de mirar permisos)
         equipo_id = await _resolve_equipo_id(request, equipo_id_param)
+        org_inferida = await _exigir_equipo_de_mi_org(request, equipo_id, current_user)
+        if not org_id and org_inferida:
+            org_id = org_inferida
 
         # 5. Get team role (cached, so the rest of this page does not repeat the query)
         rol_en_equipo = None
@@ -575,6 +653,13 @@ def require_any_permission(
     ) -> AuthContext:
         user_id = str(current_user.id)
         org_id = str(current_user.organizacion_id) if current_user.organizacion_id else None
+
+        if current_user.rol != "superadmin_plataforma":
+            org_inferida = await _exigir_equipo_de_mi_org(
+                request, await _resolve_equipo_id(request, equipo_id_param), current_user
+            )
+            if not org_id and org_inferida:
+                org_id = org_inferida
 
         if current_user.rol in ("superadmin_plataforma", "admin"):
             return AuthContext(

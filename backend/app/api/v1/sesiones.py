@@ -253,7 +253,15 @@ from app.services.rpe_sync import (
     should_rewrite_session_rpe,
 )
 from app.services.jugador_tipo import is_filial
+from app.services.acceso_jugador import (
+    MOTIVO_NO_EXISTE,
+    contexto_sesion,
+    exigir_convocable,
+    fecha_de,
+    filtrar_convocables,
+)
 from app.config import get_settings
+from app.services.acceso_recurso import exigir_recurso, exigir_referencias
 
 
 router = APIRouter()
@@ -327,7 +335,7 @@ def _sync_rpe_durations_for_sesion(supabase, sesion_id: str, rows: list, estruct
         .maybe_single()
         .execute()
     )
-    if not ses.data or not should_rewrite_session_rpe(ses.data.get("estado")):
+    if not ses or not ses.data or not should_rewrite_session_rpe(ses.data.get("estado")):
         return
     rpes = (
         supabase.table("registros_rpe")
@@ -917,6 +925,7 @@ def get_sesion(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_READ)),
 ):
     """Obtiene una sesión con todas sus tareas."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
     # Obtener sesión
@@ -966,6 +975,7 @@ def create_sesion(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_CREATE)),
 ):
     """Crea una nueva sesión."""
+    exigir_referencias(get_supabase(), auth, partido=getattr(sesion, "partido_id", None), microciclo=getattr(sesion, "microciclo_id", None), plan_partido=getattr(sesion, "plan_partido_id", None))
     supabase = get_supabase()
 
     # Preparar datos — nunca insertar tareas anidadas en la fila de sesión
@@ -1064,6 +1074,8 @@ def update_sesion(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Actualiza una sesión."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
+    exigir_referencias(get_supabase(), auth, partido=getattr(sesion, "partido_id", None), microciclo=getattr(sesion, "microciclo_id", None), plan_partido=getattr(sesion, "plan_partido_id", None))
     supabase = get_supabase()
 
     # Verificar que existe
@@ -1150,6 +1162,7 @@ def delete_sesion(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_DELETE)),
 ):
     """Elimina una sesión."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
     # Verificar que existe
@@ -1178,6 +1191,7 @@ def add_tarea_to_sesion(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Añade una tarea a la sesión."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
     # Verificar que la sesión existe
@@ -1203,6 +1217,7 @@ def remove_tarea_from_sesion(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Elimina una tarea de la sesión y recalcula duracion_total."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
     supabase.table("sesion_tareas").delete().match({
@@ -1222,6 +1237,8 @@ def update_sesion_tarea(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Actualiza una tarea individual dentro de la sesion (notas, duracion, fase, orden)."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
+    exigir_recurso(get_supabase(), auth, "sesion_tarea", sesion_tarea_id)
     supabase = get_supabase()
 
     update_data = tarea_data.model_dump(exclude_unset=True)
@@ -1258,6 +1275,7 @@ def batch_update_tareas(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Reemplaza todas las tareas de una sesion (preserving formations). Recalcula duracion_total."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
     # Verificar sesion
@@ -1305,6 +1323,7 @@ def get_asistencias(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_READ)),
 ):
     """Lista asistencias de una sesion con datos de jugadores."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
     response = supabase.table("asistencias_sesion").select(
@@ -1340,12 +1359,19 @@ def batch_save_asistencias(
     """Guarda asistencias en batch (upsert: delete existing + insert new)."""
     supabase = get_supabase()
 
-    # Verify session exists
-    existing = supabase.table("sesiones").select("id").eq(
-        "id", str(sesion_id)
-    ).maybe_single().execute()
-    if not existing or not existing.data:
-        raise HTTPException(status_code=404, detail="Sesion no encontrada")
+    # Sesion del club y, antes de borrar nada, todos los jugadores convocables.
+    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id, auth=auth)
+    _, rechazados = filtrar_convocables(
+        supabase, auth, [str(a.jugador_id) for a in batch.asistencias],
+        equipo_destino_id=sesion["equipo_id"], fecha=fecha_de(sesion), sesion_id=str(sesion_id),
+    )
+    if any(m == MOTIVO_NO_EXISTE for m in rechazados.values()):
+        raise HTTPException(status_code=404, detail="Jugador no encontrado")
+    if rechazados:
+        raise HTTPException(
+            status_code=403,
+            detail=f"{len(rechazados)} jugador(es) de otro equipo necesitan un llamamiento aceptado para esta sesión",
+        )
 
     # Delete existing
     supabase.table("asistencias_sesion").delete().eq("sesion_id", str(sesion_id)).execute()
@@ -1379,11 +1405,11 @@ def upsert_asistencia_jugador(
 ):
     """Añade o actualiza un jugador en la convocatoria sin reescribir el resto."""
     supabase = get_supabase()
-    existing_sesion = supabase.table("sesiones").select("id").eq(
-        "id", str(sesion_id)
-    ).maybe_single().execute()
-    if not existing_sesion or not existing_sesion.data:
-        raise HTTPException(status_code=404, detail="Sesion no encontrada")
+    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id, auth=auth)
+    exigir_convocable(
+        supabase, auth, str(payload.jugador_id),
+        equipo_destino_id=sesion["equipo_id"], fecha=fecha_de(sesion), sesion_id=str(sesion_id),
+    )
 
     row = {
         "sesion_id": str(sesion_id),
@@ -1417,8 +1443,9 @@ def delete_asistencia_jugador(
     jugador_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
-    """Quita un jugador de la convocatoria (idempotente)."""
+    """Quita un jugador de la convocatoria (idempotente). Solo en sesiones del club."""
     supabase = get_supabase()
+    contexto_sesion(supabase, str(sesion_id), auth.organizacion_id, auth=auth)
     supabase.table("asistencias_sesion").delete().eq(
         "sesion_id", str(sesion_id)
     ).eq("jugador_id", str(jugador_id)).execute()
@@ -1431,6 +1458,7 @@ def delete_asistencias_filial(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Quita de golpe a todos los jugadores del filial de la convocatoria."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
     existing = supabase.table("asistencias_sesion").select(
         "id, jugador_id, jugadores(tipo_jugador, es_invitado)"
@@ -1452,6 +1480,8 @@ def update_asistencia(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Actualiza una asistencia individual."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
+    exigir_recurso(get_supabase(), auth, "asistencia", asistencia_id)
     supabase = get_supabase()
 
     update_data = data.model_dump(exclude_unset=True)
@@ -1483,6 +1513,7 @@ def get_asistencia_resumen(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_READ)),
 ):
     """Resumen de asistencia: total, presentes, ausentes, por posicion."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
     response = supabase.table("asistencias_sesion").select(
@@ -1531,6 +1562,7 @@ def sugerir_equipos(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_READ)),
 ):
     """Sugiere equipos equilibrados basandose en la lista de presentes."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
     # Get present players from asistencia (with tipo_participacion)
@@ -1769,6 +1801,8 @@ def duplicar_y_editar_tarea(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Edita la tarea en sesión: si es madre, crea una variante y deja la madre intacta."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
+    exigir_recurso(get_supabase(), auth, "sesion_tarea", sesion_tarea_id)
     supabase = get_supabase()
 
     st_response = supabase.table("sesion_tareas").select(
@@ -1829,6 +1863,8 @@ async def ai_edit_tarea(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Usa IA para editar una tarea en la sesion segun instrucciones del usuario."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
+    exigir_recurso(get_supabase(), auth, "sesion_tarea", sesion_tarea_id)
     supabase = get_supabase()
 
     # 1. Fetch the sesion_tarea and current tarea
@@ -1966,6 +2002,7 @@ def crear_tarea_en_sesion(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Crea una tarea nueva desde cero y la anade a la sesion."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
     # Verify sesion exists
@@ -2034,6 +2071,7 @@ async def ai_crear_tarea_en_sesion(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Genera una tarea con IA a partir de un prompt y la anade a la sesion."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
     # Verify sesion exists and get context
@@ -2126,6 +2164,8 @@ def generar_equipos_tarea(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Genera formacion de equipos para una tarea especifica de la sesion."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
+    exigir_recurso(get_supabase(), auth, "sesion_tarea", sesion_tarea_id)
     supabase = get_supabase()
 
     # Get sesion_tarea with its linked tarea
@@ -2192,6 +2232,8 @@ def update_formacion_tarea(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Guarda/actualiza la formacion de equipos editada manualmente (drag & drop)."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
+    exigir_recurso(get_supabase(), auth, "sesion_tarea", sesion_tarea_id)
     supabase = get_supabase()
 
     # Verify sesion_tarea exists
@@ -2220,6 +2262,8 @@ def delete_formacion_tarea(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Limpia la formacion de equipos de una tarea."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
+    exigir_recurso(get_supabase(), auth, "sesion_tarea", sesion_tarea_id)
     supabase = get_supabase()
     existing = supabase.table("sesion_tareas").select("formacion_equipos").eq(
         "id", str(sesion_tarea_id)
@@ -2241,6 +2285,7 @@ async def generate_pdf(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_READ)),
 ):
     """Genera el PDF de la sesión (reducido 1 pág o extendido), lo sube a Storage y lo devuelve."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
     sid = str(sesion_id)
 
@@ -2310,7 +2355,7 @@ async def generate_pdf(
             mc_resp = supabase.table("microciclos").select(
                 "objetivo_principal, fecha_inicio, fecha_fin"
             ).eq("id", sesion["microciclo_id"]).maybe_single().execute()
-            if mc_resp.data:
+            if mc_resp and mc_resp.data:
                 mc = mc_resp.data
                 microciclo_nombre = mc.get("objetivo_principal") or f"Microciclo {mc.get('fecha_inicio', '')}"
         except Exception:
@@ -2643,6 +2688,7 @@ def cerrar_planificacion(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Cierra la planificación: estado → planificada (+ share_token si falta)."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
     existing = supabase.table("sesiones").select("*").eq(
         "id", str(sesion_id)
@@ -2680,6 +2726,7 @@ def enable_share(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
     """Genera o regenera share_token para vista compartible."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
     existing = supabase.table("sesiones").select("id").eq(
         "id", str(sesion_id)
@@ -2714,29 +2761,21 @@ def add_invitado_from_org(
     request: InvitadoFromOrgRequest,
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
-    """Anade un jugador de otro equipo de la misma organizacion a la sesion."""
+    """Anade un jugador de otro equipo del club a la sesion (con llamamiento si el club lo exige)."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
-    # Get session to know the equipo_id
-    sesion = supabase.table("sesiones").select("id, equipo_id").eq(
-        "id", str(sesion_id)
-    ).maybe_single().execute()
+    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id, auth=auth)
+    exigir_convocable(
+        supabase, auth, str(request.jugador_id),
+        equipo_destino_id=sesion["equipo_id"], fecha=fecha_de(sesion), sesion_id=str(sesion_id),
+    )
 
-    if not sesion or not sesion.data:
-        raise HTTPException(status_code=404, detail="Sesion no encontrada")
-
-    # Verify jugador belongs to same organization
     jugador = supabase.table("jugadores").select(
-        "id, nombre, apellidos, dorsal, posicion_principal, equipos(organizacion_id)"
+        "id, nombre, apellidos, dorsal, posicion_principal"
     ).eq("id", str(request.jugador_id)).maybe_single().execute()
-
     if not jugador or not jugador.data:
         raise HTTPException(status_code=404, detail="Jugador no encontrado")
-
-    jugador_org_id = jugador.data.get("equipos", {}).get("organizacion_id") if jugador.data.get("equipos") else None
-
-    if jugador_org_id != auth.organizacion_id:
-        raise HTTPException(status_code=403, detail="El jugador no pertenece a tu organizacion")
 
     # Check not already in asistencias
     existing = supabase.table("asistencias_sesion").select("id").match({
@@ -2782,18 +2821,12 @@ def quick_add_invitado(
     data: JugadorInvitadoCreate,
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
-    """Crea un jugador temporal invitado y lo anade a la sesion."""
+    """Crea un jugador temporal invitado y lo anade a la sesion (solo sesiones del club)."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
-    # Get session
-    sesion = supabase.table("sesiones").select("id, equipo_id").eq(
-        "id", str(sesion_id)
-    ).maybe_single().execute()
-
-    if not sesion or not sesion.data:
-        raise HTTPException(status_code=404, detail="Sesion no encontrada")
-
-    equipo_id = sesion.data["equipo_id"]
+    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id, auth=auth)
+    equipo_id = sesion["equipo_id"]
 
     # Create the guest jugador (tipología: invitado / prueba / juvenil)
     tipo = getattr(data.tipo_jugador, "value", None) or str(data.tipo_jugador or "invitado")

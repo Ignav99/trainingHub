@@ -40,6 +40,8 @@ from app.services.revision_service import (
     normalize_signed_upload_url,
 )
 from app.services.r2_storage import copy_object, delete_object, public_url, r2_config_error, r2_enabled
+from app.services.acceso_jugador import exigir_equipo_en_org
+from app.services.acceso_recurso import exigir_recurso
 
 logger = logging.getLogger(__name__)
 
@@ -104,10 +106,9 @@ class DescargasBody(BaseModel):
     ids: list[UUID] = Field(min_length=1, max_length=100)
 
 
-def _verify_equipo(supabase, equipo_id: str) -> None:
-    result = supabase.table("equipos").select("id").eq("id", equipo_id).limit(1).execute()
-    if not result.data:
-        raise HTTPException(status_code=404, detail="Equipo no encontrado.")
+def _verify_equipo(supabase, equipo_id: str, auth) -> None:
+    """El equipo existe y es del club del usuario (otro club = 404 auditado)."""
+    exigir_equipo_en_org(supabase, auth, equipo_id)
 
 
 def _check_size(size: int) -> None:
@@ -314,10 +315,9 @@ def list_cortes(
     minuto_hasta: int | None = None,
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_READ)),
 ):
-    del auth
     equipo = str(equipo_id)
     supabase = get_supabase()
-    _verify_equipo(supabase, equipo)
+    _verify_equipo(supabase, equipo, auth)
     _check_minutes(minuto_desde, minuto_hasta)
     query = supabase.table("biblioteca_cortes").select("*").eq("equipo_id", equipo)
     partidos = partido_ids_filter(str(partido_id) if partido_id else None, partido_ids)
@@ -363,10 +363,9 @@ def uso_biblioteca(
     equipo_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_READ)),
 ):
-    del auth
     equipo = str(equipo_id)
     supabase = get_supabase()
-    _verify_equipo(supabase, equipo)
+    _verify_equipo(supabase, equipo, auth)
     result = (
         supabase.table("biblioteca_cortes")
         .select("size_bytes")
@@ -389,11 +388,10 @@ def descargas(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_READ)),
 ):
     """URLs firmadas del archivo original de cada corte, para bajarlo sin recodificar."""
-    del auth
     equipo = str(data.equipo_id)
     wanted = list(dict.fromkeys(str(i) for i in data.ids))
     supabase = get_supabase()
-    _verify_equipo(supabase, equipo)
+    _verify_equipo(supabase, equipo, auth)
     found = (
         supabase.table("biblioteca_cortes")
         .select("id, titulo, partido_etiqueta, minuto_inicio, storage_path, mime_type, size_bytes, url")
@@ -447,7 +445,7 @@ def upload_url(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     equipo = str(data.equipo_id)
     supabase = get_supabase()
-    _verify_equipo(supabase, equipo)
+    _verify_equipo(supabase, equipo, auth)
     corte_id = str(uuid4())
     storage_path = make_biblioteca_storage_path(equipo, corte_id, data.filename, mime)
     if r2_enabled():
@@ -496,7 +494,7 @@ def confirm_upload(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     supabase = get_supabase()
-    _verify_equipo(supabase, equipo)
+    _verify_equipo(supabase, equipo, auth)
     row = {
         "id": corte_id,
         "equipo_id": equipo,
@@ -533,11 +531,11 @@ def update_corte(
     equipo_id: UUID = Query(...),
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_UPLOAD)),
 ):
-    del auth
+    exigir_recurso(get_supabase(), auth, "biblioteca_corte", corte_id)
     equipo = str(equipo_id)
     cid = str(corte_id)
     supabase = get_supabase()
-    _verify_equipo(supabase, equipo)
+    _verify_equipo(supabase, equipo, auth)
     current = _get_corte(supabase, cid, equipo)
     inicio = data.minuto_inicio if data.minuto_inicio is not None else current.get("minuto_inicio")
     fin = data.minuto_fin if data.minuto_fin is not None else current.get("minuto_fin")
@@ -579,11 +577,11 @@ def delete_corte(
     equipo_id: UUID = Query(...),
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_UPLOAD)),
 ):
-    del auth
+    exigir_recurso(get_supabase(), auth, "biblioteca_corte", corte_id)
     equipo = str(equipo_id)
     cid = str(corte_id)
     supabase = get_supabase()
-    _verify_equipo(supabase, equipo)
+    _verify_equipo(supabase, equipo, auth)
     corte = _get_corte(supabase, cid, equipo)
     path = corte.get("storage_path") or ""
     if path and not is_allowed_biblioteca_path(path, equipo):
@@ -607,7 +605,7 @@ def desde_revision(
     equipo = str(data.equipo_id)
     clip_id = str(data.clip_id)
     supabase = get_supabase()
-    _verify_equipo(supabase, equipo)
+    _verify_equipo(supabase, equipo, auth)
     existing = (
         supabase.table("biblioteca_cortes")
         .select("*")
@@ -685,6 +683,7 @@ def enviar_revision(
     equipo_id: UUID = Query(...),
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_UPLOAD)),
 ):
+    exigir_recurso(get_supabase(), auth, "biblioteca_corte", corte_id)
     from app.api.v1.revision import _get_pack, _insert_clip
 
     equipo = str(equipo_id)
@@ -692,7 +691,7 @@ def enviar_revision(
     pack_id = str(data.pack_id)
     folder_id = str(data.folder_id)
     supabase = get_supabase()
-    _verify_equipo(supabase, equipo)
+    _verify_equipo(supabase, equipo, auth)
     corte = _get_corte(supabase, cid, equipo)
     if not corte.get("storage_path"):
         raise HTTPException(status_code=400, detail="Este corte no tiene vídeo.")

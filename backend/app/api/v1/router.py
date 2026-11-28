@@ -13,6 +13,7 @@ from app.api.v1 import (
     usuarios,
     recomendador,
     jugadores,
+    llamamientos,
     rivales,
     partidos,
     microciclos,
@@ -117,6 +118,12 @@ api_router.include_router(
     jugadores.router,
     prefix="/jugadores",
     tags=["Jugadores"]
+)
+
+api_router.include_router(
+    llamamientos.router,
+    prefix="/llamamientos",
+    tags=["Llamamientos"]
 )
 
 api_router.include_router(

@@ -203,7 +203,7 @@ def sync_convocatoria_rpe(supabase, conv: dict) -> None:
             .maybe_single()
             .execute()
         )
-        fecha = (part.data or {}).get("fecha")
+        fecha = ((part.data if part else None) or {}).get("fecha")
     except Exception:
         fecha = None
     if not fecha:
@@ -277,7 +277,7 @@ def recalc_jugador_safe(jugador_id: str) -> None:
             .maybe_single()
             .execute()
         )
-        if jug.data and jug.data.get("equipo_id"):
+        if jug and jug.data and jug.data.get("equipo_id"):
             recalculate_player_load(UUID(str(jugador_id)), UUID(str(jug.data["equipo_id"])))
     except Exception as e:
         logger.warning("recalc load %s: %s", jugador_id, e)
@@ -565,7 +565,7 @@ def player_minutes_for_sesion(
                 .maybe_single()
                 .execute()
             )
-            estructura = (ses.data or {}).get("estructura_fases") or []
+            estructura = ((ses.data if ses else None) or {}).get("estructura_fases") or []
         except Exception:
             estructura = []
     if not isinstance(estructura, list):

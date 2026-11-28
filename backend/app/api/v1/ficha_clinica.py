@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.database import get_supabase
+from app.services.acceso_jugador import exigir_equipo_en_org, exigir_lectura
 from app.dependencies import require_any_permission, AuthContext
 from app.models.ficha_clinica import (
     BloqueEvaluacion,
@@ -18,6 +19,7 @@ from app.models.ficha_clinica import (
 )
 from app.security.permissions import Permission
 from app.services.ficha_clinica_metrics import apply_derived
+from app.services.acceso_recurso import exigir_recurso_jugador
 
 router = APIRouter()
 
@@ -48,6 +50,7 @@ def list_evaluaciones(
     ),
 ):
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(jugador_id))
     query = (
         supabase.table("jugador_evaluaciones")
         .select("*")
@@ -76,6 +79,8 @@ def create_evaluacion(
     ),
 ):
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(data.jugador_id))
+    exigir_equipo_en_org(supabase, auth, str(data.equipo_id))
     payload = {
         "jugador_id": str(data.jugador_id),
         "equipo_id": str(data.equipo_id),
@@ -124,6 +129,7 @@ def get_habitos(
     ),
 ):
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(jugador_id))
     try:
         res = (
             supabase.table("jugador_habitos")
@@ -150,6 +156,7 @@ def upsert_habitos(
     ),
 ):
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(jugador_id))
     payload = {k: v for k, v in data.model_dump(exclude_unset=True).items()}
     payload["jugador_id"] = str(jugador_id)
     payload["actualizado_por"] = str(auth.user_id)
@@ -187,6 +194,7 @@ def get_evaluacion(
         require_any_permission(Permission.MEDICAL_READ, Permission.PLANTILLA_READ)
     ),
 ):
+    exigir_recurso_jugador(get_supabase(), auth, "evaluacion", evaluacion_id, gestion=False)
     supabase = get_supabase()
     response = (
         supabase.table("jugador_evaluaciones")
@@ -208,6 +216,7 @@ def update_evaluacion(
         require_any_permission(Permission.MEDICAL_UPDATE, Permission.JUGADOR_UPDATE)
     ),
 ):
+    exigir_recurso_jugador(get_supabase(), auth, "evaluacion", evaluacion_id, gestion=True)
     supabase = get_supabase()
     patch = data.model_dump(exclude_unset=True)
     if "fecha" in patch and patch["fecha"] is not None:
@@ -236,6 +245,7 @@ def delete_evaluacion(
         require_any_permission(Permission.MEDICAL_UPDATE, Permission.JUGADOR_UPDATE)
     ),
 ):
+    exigir_recurso_jugador(get_supabase(), auth, "evaluacion", evaluacion_id, gestion=True)
     supabase = get_supabase()
     supabase.table("jugador_evaluaciones").delete().eq("id", str(evaluacion_id)).execute()
     return None

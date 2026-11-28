@@ -146,13 +146,13 @@ def create_invitacion(
         equipo_name = ""
         if data.equipo_id:
             eq = supabase.table("equipos").select("nombre").eq("id", str(data.equipo_id)).maybe_single().execute()
-            equipo_name = eq.data.get("nombre", "") if eq.data else ""
+            equipo_name = eq.data.get("nombre", "") if (eq and eq.data) else ""
         org = supabase.table("organizaciones").select("nombre").eq("id", auth.organizacion_id).maybe_single().execute()
         send_tutor_consent_email(
             to_email=data.email,
-            player_name=jugador.data.get("nombre", "") if jugador.data else "",
+            player_name=jugador.data.get("nombre", "") if (jugador and jugador.data) else "",
             team_name=equipo_name,
-            organization_name=org.data.get("nombre", "") if org.data else "",
+            organization_name=org.data.get("nombre", "") if (org and org.data) else "",
             invite_token=token,
             frontend_url=settings.FRONTEND_URL,
         )
@@ -161,11 +161,11 @@ def create_invitacion(
         equipo_name = None
         if data.equipo_id:
             eq = supabase.table("equipos").select("nombre").eq("id", str(data.equipo_id)).maybe_single().execute()
-            equipo_name = eq.data.get("nombre") if eq.data else None
+            equipo_name = eq.data.get("nombre") if (eq and eq.data) else None
         send_invitation_email(
             to_email=data.email,
             inviter_name=auth.user.nombre if auth.user else "",
-            organization_name=org.data.get("nombre", "") if org.data else "",
+            organization_name=org.data.get("nombre", "") if (org and org.data) else "",
             team_name=equipo_name,
             role=data.rol_en_equipo,
             invite_token=token,
@@ -220,7 +220,7 @@ def verify_invitacion(token: str):
         .execute()
     )
 
-    if not result.data:
+    if not result or not result.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitacion no encontrada o expirada.")
 
     invite = result.data
@@ -252,7 +252,7 @@ def verify_invitacion(token: str):
             .maybe_single()
             .execute()
         )
-        if jugador.data:
+        if jugador and jugador.data:
             response.jugador_nombre = f"{jugador.data['nombre']} {jugador.data.get('apellidos', '')}".strip()
 
     return response
@@ -273,7 +273,7 @@ def accept_invitacion(data: InvitacionAcceptRequest, request: Request):
         .execute()
     )
 
-    if not invite_result.data:
+    if not invite_result or not invite_result.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitacion no encontrada o ya procesada.")
 
     invite = invite_result.data
@@ -381,6 +381,8 @@ def accept_invitacion(data: InvitacionAcceptRequest, request: Request):
 
     # Fetch and return complete user
     user_data = supabase.table("usuarios").select("*, organizaciones(*)").eq("id", user_id).maybe_single().execute()
+    if not user_data or not user_data.data:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="No se pudo cargar el usuario.")
     ud = user_data.data
     ud["organizacion"] = ud.pop("organizaciones", None)
     return UsuarioResponse(**ud)
@@ -403,7 +405,7 @@ def resend_invitacion(
         .execute()
     )
 
-    if not invite.data:
+    if not invite or not invite.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitacion no encontrada.")
 
     if invite.data["estado"] not in ("pendiente", "expirada"):
@@ -428,17 +430,17 @@ def resend_invitacion(
     # Re-send the invitation email
     settings = get_settings()
     org = supabase.table("organizaciones").select("nombre").eq("id", auth.organizacion_id).maybe_single().execute()
-    org_name = org.data.get("nombre", "") if org.data else ""
+    org_name = org.data.get("nombre", "") if (org and org.data) else ""
     equipo_name = None
     if invite.data.get("equipo_id"):
         eq = supabase.table("equipos").select("nombre").eq("id", invite.data["equipo_id"]).maybe_single().execute()
-        equipo_name = eq.data.get("nombre") if eq.data else None
+        equipo_name = eq.data.get("nombre") if (eq and eq.data) else None
 
     if invite.data.get("es_invitacion_tutor") and invite.data.get("jugador_id"):
         jugador = supabase.table("jugadores").select("nombre").eq("id", invite.data["jugador_id"]).maybe_single().execute()
         send_tutor_consent_email(
             to_email=invite.data["email"],
-            player_name=jugador.data.get("nombre", "") if jugador.data else "",
+            player_name=jugador.data.get("nombre", "") if (jugador and jugador.data) else "",
             team_name=equipo_name or "",
             organization_name=org_name,
             invite_token=token,
@@ -475,7 +477,7 @@ def revoke_invitacion(
         .execute()
     )
 
-    if not invite.data:
+    if not invite or not invite.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitacion no encontrada.")
 
     if invite.data["estado"] != "pendiente":
@@ -525,11 +527,11 @@ def create_transferencia(
     settings = get_settings()
     target_user = supabase.table("usuarios").select("email").eq("id", str(data.a_usuario_id)).maybe_single().execute()
     equipo = supabase.table("equipos").select("nombre").eq("id", str(data.equipo_id)).maybe_single().execute()
-    if target_user.data:
+    if target_user and target_user.data:
         send_ownership_transfer_email(
             to_email=target_user.data["email"],
             from_name=auth.user.nombre if auth.user else "",
-            team_name=equipo.data.get("nombre", "") if equipo.data else "",
+            team_name=equipo.data.get("nombre", "") if (equipo and equipo.data) else "",
             transfer_token=token,
             frontend_url=settings.FRONTEND_URL,
         )
@@ -555,7 +557,7 @@ def accept_transferencia(
         .execute()
     )
 
-    if not transfer.data:
+    if not transfer or not transfer.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transferencia no encontrada.")
 
     expiry = datetime.fromisoformat(transfer.data["expira_en"].replace("Z", "+00:00"))

@@ -34,6 +34,7 @@ from app.services.informes_datos import (
 )
 from app.services.partido_ambito import AMBITO_LABELS, AMBITOS
 from app.database import get_supabase
+from app.services.acceso_recurso import exigir_recurso
 
 router = APIRouter()
 
@@ -123,6 +124,7 @@ def pizarras_microciclo(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_READ)),
 ):
     """Elementos de cada pizarra (sin JPEG) para recapturar la foto del editor."""
+    exigir_recurso(get_supabase(), auth, "microciclo", microciclo_id)
     del auth
     data = listar_pizarras_microciclo(get_supabase(), str(microciclo_id))
     return {"data": data}

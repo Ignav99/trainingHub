@@ -14,6 +14,7 @@ from app.database import get_supabase
 from app.dependencies import AuthContext, require_permission
 from app.security.permissions import Permission
 from app.services import staff_board_service as tablero
+from app.services.acceso_recurso import exigir_recurso
 
 router = APIRouter()
 
@@ -140,6 +141,7 @@ def get_post(
     equipo_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.SESSION_READ)),
 ):
+    exigir_recurso(get_supabase(), auth, "staff_post", post_id)
     _require_staff(auth)
     return _run(tablero.obtener_hilo, get_supabase(), str(equipo_id), str(post_id))
 
@@ -163,6 +165,7 @@ def update_post(
     equipo_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.SESSION_READ)),
 ):
+    exigir_recurso(get_supabase(), auth, "staff_post", post_id)
     _require_staff(auth)
     cambios = body.model_dump(mode="json", exclude_unset=True)
     return _run(
@@ -182,6 +185,7 @@ def delete_post(
     equipo_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.SESSION_READ)),
 ):
+    exigir_recurso(get_supabase(), auth, "staff_post", post_id)
     _require_staff(auth)
     _run(
         tablero.borrar_post,

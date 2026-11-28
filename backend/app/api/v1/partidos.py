@@ -39,6 +39,7 @@ from app.services.ai_errors import AIError
 
 import json
 import logging
+from app.services.acceso_recurso import exigir_recurso, exigir_referencias
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +133,7 @@ def get_partido(
     """
     Obtiene un partido por ID.
     """
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     def _run(select_cols: str):
@@ -170,6 +172,7 @@ def create_partido(
     """
     Crea un nuevo partido.
     """
+    exigir_referencias(get_supabase(), auth, rival=getattr(partido, "rival_id", None), competicion=getattr(partido, "rfef_competicion_id", None))
     supabase = get_supabase()
 
     partido_data = partido.model_dump(mode='json')
@@ -234,6 +237,8 @@ def update_partido(
     """
     Actualiza un partido existente.
     """
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
+    exigir_referencias(get_supabase(), auth, rival=getattr(partido, "rival_id", None), competicion=getattr(partido, "rfef_competicion_id", None))
     supabase = get_supabase()
 
     # Verificar que existe y pertenece a la organización del usuario
@@ -320,6 +325,7 @@ def delete_partido(
     """
     Elimina un partido.
     """
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     # Verificar que existe y pertenece a la organización del usuario
@@ -354,6 +360,7 @@ def get_equipaciones_partido(
     dos partes, devuelve null en esa clave y el frontend decide el fallback
     visual (TEAM_COLORS genericos).
     """
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     # partidos no tiene organizacion_id propio; se scopea via equipos!inner
@@ -405,6 +412,7 @@ def registrar_resultado(
     Registra el resultado de un partido.
     El campo 'resultado' se calcula automáticamente.
     """
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     # Verificar que existe y pertenece a la organización del usuario
@@ -464,6 +472,7 @@ async def generar_informe_partido(
     Genera un informe PDF del partido y lo sube a Supabase Storage.
     Retorna la URL del informe.
     """
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     # 1. Obtener partido con rival
@@ -549,6 +558,7 @@ def get_pre_match_intel(
     """
     Returns cached pre-match intel or generates fresh if force_refresh=true.
     """
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     partido_res = supabase.table("partidos").select(
@@ -590,6 +600,7 @@ def populate_pre_match(
     """
     Manually trigger pre-match intel generation for a partido.
     """
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     partido_res = supabase.table("partidos").select(
@@ -628,6 +639,7 @@ async def pre_match_chat(
     AI chat for generating rival report or match plan.
     Body: { mensajes: [{rol, contenido}], tipo: "informe" | "plan" }
     """
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     mensajes = body.get("mensajes", [])
@@ -713,6 +725,7 @@ async def download_informe_rival_pdf(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_READ)),
 ):
     """Download AI rival report as professional PDF."""
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     # Fetch partido with rival
@@ -778,6 +791,7 @@ async def download_plan_partido_pdf(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_READ)),
 ):
     """Download AI match plan as professional PDF."""
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     # Fetch partido with rival
@@ -839,6 +853,7 @@ async def download_plan_partido_jugadores_pdf(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_READ)),
 ):
     """Download simplified match plan PDF for players."""
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     partido_res = supabase.table("partidos").select(

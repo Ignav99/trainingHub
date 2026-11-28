@@ -15,6 +15,8 @@ from app.services.revision_service import make_fingerprint
 from app.services.video_trabajo import MODOS_TRABAJO, trabajo_descripcion, video_trabajo_marks
 from app.security.dependencies import AuthContext, require_permission
 from app.security.permissions import Permission
+from app.services.acceso_jugador import exigir_equipo_en_org
+from app.services.acceso_recurso import exigir_recurso
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +62,7 @@ def list_videos(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_READ)),
 ):
     """Lista videos de un partido, opcionalmente filtrado por contexto."""
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     query = (
@@ -292,6 +295,8 @@ async def upload_video_clip(
         raise HTTPException(status_code=400, detail="El archivo no puede superar 50MB.")
 
     supabase = get_supabase()
+    # equipo_id llega por formulario: require_permission no lo ve, se comprueba aquí.
+    exigir_equipo_en_org(supabase, auth, equipo_id)
 
     if not _verify_partido(supabase, partido_id, equipo_id):
         raise HTTPException(status_code=404, detail="Partido no encontrado.")
@@ -340,6 +345,7 @@ def update_video(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_UPDATE)),
 ):
     """Actualiza título/descripción de un video."""
+    exigir_recurso(get_supabase(), auth, "video", video_id)
     supabase = get_supabase()
 
     existing = (
@@ -377,6 +383,7 @@ def delete_video(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_UPDATE)),
 ):
     """Elimina un video. Si es upload, también elimina del storage."""
+    exigir_recurso(get_supabase(), auth, "video", video_id)
     supabase = get_supabase()
 
     existing = (

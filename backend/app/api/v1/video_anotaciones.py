@@ -17,6 +17,7 @@ from app.models.video_anotacion import (
 )
 from app.security.dependencies import AuthContext, require_permission
 from app.security.permissions import Permission
+from app.services.acceso_recurso import exigir_recurso
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,7 @@ def list_anotaciones(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_READ)),
 ):
     """Lista anotaciones de un partido, ordenadas por timestamp."""
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     result = (
@@ -94,6 +96,7 @@ def update_anotacion(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_UPDATE)),
 ):
     """Actualiza una anotación existente."""
+    exigir_recurso(get_supabase(), auth, "video_anotacion", anotacion_id)
     supabase = get_supabase()
 
     existing = (
@@ -131,6 +134,7 @@ def delete_anotacion(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_UPDATE)),
 ):
     """Elimina una anotación."""
+    exigir_recurso(get_supabase(), auth, "video_anotacion", anotacion_id)
     supabase = get_supabase()
 
     existing = (

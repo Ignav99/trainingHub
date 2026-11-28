@@ -21,6 +21,7 @@ from app.models.video_tag import (
 )
 from app.security.dependencies import AuthContext, require_permission
 from app.security.permissions import Permission
+from app.services.acceso_recurso import exigir_recurso, exigir_referencias, exigir_referencias_lote
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,8 @@ def create_tag(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_CREATE)),
 ):
     """Crea un nuevo tag sobre un video."""
+    exigir_recurso(get_supabase(), auth, "video", video_id)
+    exigir_referencias(get_supabase(), auth, jugador=data.jugador_id, video_tag_category=data.category_id, video_tag_descriptor=data.descriptor_id)
     supabase = get_supabase()
 
     # Verify video exists
@@ -87,17 +90,14 @@ def create_tags_bulk(
 ):
     """Crea múltiples tags en lote."""
     supabase = get_supabase()
-
-    # Verify video exists
-    existing = (
-        supabase.table("videos_partido")
-        .select("id")
-        .eq("id", str(video_id))
-        .limit(1)
-        .execute()
+    # exigir_recurso ya devuelve 404 si el vídeo no existe; las referencias se validan por lotes.
+    exigir_recurso(supabase, auth, "video", video_id)
+    exigir_referencias_lote(
+        supabase, auth,
+        jugador=[t.jugador_id for t in data.tags],
+        video_tag_category=[t.category_id for t in data.tags],
+        video_tag_descriptor=[t.descriptor_id for t in data.tags],
     )
-    if not existing.data:
-        raise HTTPException(status_code=404, detail="Video no encontrado.")
 
     rows = []
     for tag in data.tags:
@@ -146,6 +146,7 @@ def list_tags(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_READ)),
 ):
     """Lista tags de un video con filtros opcionales."""
+    exigir_recurso(get_supabase(), auth, "video", video_id)
     supabase = get_supabase()
 
     query = (
@@ -180,6 +181,8 @@ def update_tag(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_CREATE)),
 ):
     """Actualiza un tag existente."""
+    exigir_recurso(get_supabase(), auth, "video_tag", tag_id)
+    exigir_referencias(get_supabase(), auth, jugador=data.jugador_id, video_tag_category=data.category_id, video_tag_descriptor=data.descriptor_id)
     supabase = get_supabase()
 
     existing = (
@@ -220,6 +223,7 @@ def delete_tag(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_TAG_CREATE)),
 ):
     """Elimina un tag."""
+    exigir_recurso(get_supabase(), auth, "video_tag", tag_id)
     supabase = get_supabase()
 
     existing = (
@@ -244,6 +248,7 @@ def export_tags_csv(
     auth: AuthContext = Depends(require_permission(Permission.EXPORT_DATA)),
 ):
     """Exporta tags de un video como CSV."""
+    exigir_recurso(get_supabase(), auth, "video", video_id)
     supabase = get_supabase()
 
     tags = (
@@ -301,6 +306,7 @@ async def export_tag_clip(
     auth: AuthContext = Depends(require_permission(Permission.EXPORT_DATA)),
 ):
     """Exporta un clip MP4 de un tag individual."""
+    exigir_recurso(get_supabase(), auth, "video_tag", tag_id)
     from pathlib import Path as PathLib
     from fastapi.responses import FileResponse
     from app.services.video_clip_service import extract_clip

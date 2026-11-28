@@ -124,6 +124,7 @@ class EquipoResponse(EquipoBase):
     organizacion_id: UUID
     activo: bool
     temporada_anterior_id: Optional[UUID] = None
+    temporada_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -148,17 +149,26 @@ class EquipoDetalleResponse(EquipoResponse):
     num_lesiones_activas: int = 0
 
 
+class PromocionJugador(BaseModel):
+    """Jugador que pasa a otro equipo del club en la nueva temporada (p. ej. sube de categoría)."""
+    jugador_id: UUID
+    equipo_id: UUID
+
+
 class NuevaTemporadaRequest(BaseModel):
     """Crea la siguiente temporada de un equipo existente."""
     temporada: str = Field(..., min_length=2, max_length=20)
     nombre: Optional[str] = None
     jugadores_continuan: List[UUID] = Field(default_factory=list)
+    promociones: List[PromocionJugador] = Field(default_factory=list)
 
 
 class NuevaTemporadaResponse(BaseModel):
     equipo_anterior_id: UUID
     equipo_nuevo: EquipoResponse
     jugadores_movidos: int
+    jugadores_promocionados: int = 0
+    temporada_id: Optional[UUID] = None
 
 
 class EquipoListResponse(BaseModel):

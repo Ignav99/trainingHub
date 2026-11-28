@@ -262,7 +262,7 @@ def update_solicitud(
         .maybe_single()
         .execute()
     )
-    if not solicitud.data:
+    if not solicitud or not solicitud.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Solicitud no encontrada.")
 
     user_org_id = solicitud.data.get("usuarios", {}).get("organizacion_id")

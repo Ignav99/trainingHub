@@ -58,6 +58,8 @@ from app.services.r2_storage import (
     r2_config_error,
     r2_enabled,
 )
+from app.services.acceso_jugador import exigir_equipo_en_org
+from app.services.acceso_recurso import exigir_recurso, exigir_referencias
 
 logger = logging.getLogger(__name__)
 
@@ -68,11 +70,9 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _verify_equipo(supabase, equipo_id: str) -> dict:
-    result = supabase.table("equipos").select("id, organizacion_id").eq("id", equipo_id).limit(1).execute()
-    if not result.data:
-        raise HTTPException(status_code=404, detail="Equipo no encontrado.")
-    return result.data[0]
+def _verify_equipo(supabase, equipo_id: str, auth) -> dict:
+    """El equipo existe y es del club del usuario (otro club = 404 auditado)."""
+    return exigir_equipo_en_org(supabase, auth, equipo_id)
 
 
 def _get_pack(supabase, pack_id: str, equipo_id: str | None = None) -> dict:
@@ -224,7 +224,7 @@ def get_or_create_pack(
         "microciclo_id": str(data.microciclo_id) if data.microciclo_id else None,
     }
     try:
-        _verify_equipo(supabase, equipo_id)
+        _verify_equipo(supabase, equipo_id, auth)
         created = supabase.table("revision_packs").insert(row).execute()
         pack = created.data[0]
     except HTTPException:
@@ -245,6 +245,7 @@ def get_pack(
     equipo_id: UUID = Query(...),
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_READ)),
 ):
+    exigir_recurso(get_supabase(), auth, "revision_pack", pack_id)
     supabase = get_supabase()
     pack = _get_pack(supabase, str(pack_id), str(equipo_id))
     return _pack_payload(supabase, pack)
@@ -258,6 +259,7 @@ def create_folder(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_UPLOAD)),
 ):
     supabase = get_supabase()
+    exigir_recurso(supabase, auth, "revision_pack", data.pack_id)
     pack = _get_pack(supabase, str(data.pack_id))
     nombre = (data.nombre or "").strip()
     if not nombre:
@@ -288,6 +290,7 @@ def update_folder(
     data: FolderUpdate,
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_UPLOAD)),
 ):
+    exigir_recurso(get_supabase(), auth, "revision_folder", folder_id)
     supabase = get_supabase()
     existing = supabase.table("revision_folders").select("id").eq("id", str(folder_id)).limit(1).execute()
     if not existing.data:
@@ -311,6 +314,7 @@ def delete_folder(
     folder_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_UPLOAD)),
 ):
+    exigir_recurso(get_supabase(), auth, "revision_folder", folder_id)
     supabase = get_supabase()
     existing = supabase.table("revision_folders").select("id").eq("id", str(folder_id)).limit(1).execute()
     if not existing.data:
@@ -417,7 +421,7 @@ def create_clip_upload_url(
     equipo_id = str(data.equipo_id)
     pack_id = str(data.pack_id)
     supabase = get_supabase()
-    _verify_equipo(supabase, equipo_id)
+    _verify_equipo(supabase, equipo_id, auth)
     _get_pack(supabase, pack_id, equipo_id)
 
     storage_path = make_clip_storage_path(equipo_id, pack_id, data.filename)
@@ -472,7 +476,7 @@ def confirm_clip_upload(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     supabase = get_supabase()
-    _verify_equipo(supabase, equipo_id)
+    _verify_equipo(supabase, equipo_id, auth)
     _get_pack(supabase, pack_id, equipo_id)
 
     return _insert_clip(
@@ -526,7 +530,7 @@ async def upload_clip(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     supabase = get_supabase()
-    _verify_equipo(supabase, equipo_id)
+    _verify_equipo(supabase, equipo_id, auth)
     _get_pack(supabase, pack_id, equipo_id)
 
     tmp_path: str | None = None
@@ -598,6 +602,8 @@ def update_clip(
     data: ClipUpdate,
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_UPLOAD)),
 ):
+    exigir_recurso(get_supabase(), auth, "revision_clip", clip_id)
+    exigir_referencias(get_supabase(), auth, jugador=data.jugador_id)
     supabase = get_supabase()
     existing = supabase.table("revision_clips").select("id").eq("id", str(clip_id)).limit(1).execute()
     if not existing.data:
@@ -617,6 +623,7 @@ def delete_clip(
     clip_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_UPLOAD)),
 ):
+    exigir_recurso(get_supabase(), auth, "revision_clip", clip_id)
     supabase = get_supabase()
     existing = (
         supabase.table("revision_clips")
@@ -640,6 +647,7 @@ def purge_pack_clips(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_UPLOAD)),
 ):
     """Borra todos los recortes calientes del pack (R2/Storage + filas). No es clip a clip."""
+    exigir_recurso(get_supabase(), auth, "revision_pack", pack_id)
     supabase = get_supabase()
     pack = _get_pack(supabase, str(pack_id), str(equipo_id))
     clips = (
@@ -659,6 +667,7 @@ def add_clip_link(
     data: ClipLinkCreate,
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_UPLOAD)),
 ):
+    exigir_recurso(get_supabase(), auth, "revision_clip", clip_id)
     supabase = get_supabase()
     existing = supabase.table("revision_clips").select("id").eq("id", str(clip_id)).limit(1).execute()
     if not existing.data:
@@ -682,6 +691,7 @@ def delete_clip_link(
     link_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_UPLOAD)),
 ):
+    exigir_recurso(get_supabase(), auth, "revision_clip_link", link_id)
     supabase = get_supabase()
     supabase.table("revision_clip_links").delete().eq("id", str(link_id)).execute()
     return {"status": "deleted"}
@@ -704,7 +714,7 @@ def create_session(
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_READ)),
 ):
     supabase = get_supabase()
-    _verify_equipo(supabase, str(data.equipo_id))
+    _verify_equipo(supabase, str(data.equipo_id), auth)
     _get_pack(supabase, str(data.pack_id), str(data.equipo_id))
 
     code = generate_session_code()

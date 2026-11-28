@@ -18,6 +18,7 @@ from app.models import (
 from app.database import get_supabase
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
+from app.services.acceso_recurso import exigir_recurso
 
 router = APIRouter()
 
@@ -54,6 +55,7 @@ def get_conversacion(
     auth: AuthContext = Depends(require_permission(Permission.COMUNICACION_SEND_MESSAGE)),
 ):
     """Obtiene una conversación con sus participantes."""
+    exigir_recurso(get_supabase(), auth, "conversacion", conversacion_id)
     supabase = get_supabase()
 
     response = supabase.table("conversaciones").select(
@@ -128,6 +130,7 @@ def list_mensajes(
     auth: AuthContext = Depends(require_permission(Permission.COMUNICACION_SEND_MESSAGE)),
 ):
     """Lista mensajes de una conversación."""
+    exigir_recurso(get_supabase(), auth, "conversacion", conversacion_id)
     supabase = get_supabase()
 
     query = supabase.table("mensajes").select(
@@ -168,6 +171,7 @@ def create_mensaje(
 ):
     """Envía un mensaje en una conversación."""
     supabase = get_supabase()
+    exigir_recurso(supabase, auth, "conversacion", mensaje.conversacion_id)
 
     data = {
         "conversacion_id": str(mensaje.conversacion_id),

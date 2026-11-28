@@ -6,16 +6,20 @@ Accessible by presidente, director_deportivo, secretario, admin, superadmin_plat
 
 import hashlib
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
 from app.database import get_supabase
-from app.dependencies import get_current_user
+from app.dependencies import AuthContext, get_current_user, require_permission
 from app.models import UsuarioResponse
+from app.models.llamamiento import BaseJugadoresResponse
 from app.models.usuario import EquipoDetalleResponse
+from app.security.permissions import Permission
+from app.services.base_jugadores import base_jugadores
 from app.services.audit_service import log_action
 
 router = APIRouter()
@@ -997,6 +1001,26 @@ def club_list_jugadores(
 
     return {"data": result.data or [], "total": result.count or 0}
 
+
+@router.get("/base-jugadores", response_model=BaseJugadoresResponse)
+def club_base_jugadores(
+    busqueda: Optional[str] = Query(None, max_length=100),
+    equipo_id: Optional[UUID] = None,
+    posicion: Optional[str] = Query(None, max_length=20),
+    page: int = Query(1, ge=1),
+    limit: int = Query(50, ge=1, le=200),
+    # equipo_id es un filtro, no el equipo del usuario: el permiso se resuelve sin él.
+    auth: AuthContext = Depends(require_permission(
+        Permission.LLAMAMIENTO_READ, equipo_id_param="equipo_contexto", allow_club_roles=True,
+    )),
+):
+    """Base de jugadores del club para cualquier staff: quién es, de qué equipo y si ya se le pidió."""
+    datos = base_jugadores(
+        get_supabase(), auth,
+        busqueda=busqueda, equipo_id=str(equipo_id) if equipo_id else None,
+        posicion=posicion, page=page, limit=limit, hoy=date.today(),
+    )
+    return BaseJugadoresResponse(**datos)
 
 # ============ Analytics ============
 

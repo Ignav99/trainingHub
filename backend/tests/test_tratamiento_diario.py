@@ -48,7 +48,9 @@ class TestUpdateTratamiento:
         auth = MagicMock()
         auth.user_id = "user-1"
 
-        with patch("app.api.v1.medico.get_supabase", return_value=supabase):
+        # El guard de organización/jugador tiene sus propios tests (test_acceso_recurso_api).
+        with patch("app.api.v1.medico.get_supabase", return_value=supabase), \
+                patch("app.api.v1.medico.exigir_recurso_jugador"), patch("app.api.v1.medico.exigir_referencias"):
             result = update_tratamiento(
                 registro_id,
                 entrada_id,
@@ -84,7 +86,9 @@ class TestUpdateTratamiento:
         supabase.table.return_value = chain
         auth = MagicMock()
 
-        with patch("app.api.v1.medico.get_supabase", return_value=supabase):
+        # El guard de organización/jugador tiene sus propios tests (test_acceso_recurso_api).
+        with patch("app.api.v1.medico.get_supabase", return_value=supabase), \
+                patch("app.api.v1.medico.exigir_recurso_jugador"), patch("app.api.v1.medico.exigir_referencias"):
             with pytest.raises(HTTPException) as err:
                 update_tratamiento(
                     uuid4(),

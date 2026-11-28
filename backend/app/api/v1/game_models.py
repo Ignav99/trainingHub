@@ -12,6 +12,7 @@ from app.database import get_supabase
 from app.models.game_model import GameModelCreate, GameModelUpdate
 from app.security.dependencies import AuthContext, require_permission
 from app.security.permissions import Permission
+from app.services.acceso_recurso import exigir_recurso
 
 router = APIRouter()
 
@@ -55,6 +56,7 @@ def get_game_model(
     auth: AuthContext = Depends(require_permission(Permission.GAME_MODEL_READ)),
 ):
     """Obtener un modelo de juego por ID."""
+    exigir_recurso(get_supabase(), auth, "game_model", game_model_id)
     supabase = get_supabase()
     result = (
         supabase.table("game_models")
@@ -75,6 +77,7 @@ def update_game_model(
     auth: AuthContext = Depends(require_permission(Permission.GAME_MODEL_UPDATE)),
 ):
     """Actualizar un modelo de juego."""
+    exigir_recurso(get_supabase(), auth, "game_model", game_model_id)
     supabase = get_supabase()
     existing = (
         supabase.table("game_models")
@@ -104,6 +107,7 @@ def delete_game_model(
     auth: AuthContext = Depends(require_permission(Permission.GAME_MODEL_DELETE)),
 ):
     """Eliminar un modelo de juego."""
+    exigir_recurso(get_supabase(), auth, "game_model", game_model_id)
     supabase = get_supabase()
     existing = (
         supabase.table("game_models")

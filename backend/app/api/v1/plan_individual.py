@@ -8,6 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.database import get_supabase
+from app.services.acceso_recurso import exigir_recurso_jugador
 from app.models.plan_individual import (
     AreaPlan,
     CorteEnlace,
@@ -18,6 +19,7 @@ from app.models.plan_individual import (
 )
 from app.security.dependencies import AuthContext, require_permission
 from app.security.permissions import Permission
+from app.services.acceso_jugador import exigir_lectura
 from app.services.plan_individual import clean_marcas, clean_plan, estado_tras_cambio
 
 logger = logging.getLogger(__name__)
@@ -30,31 +32,13 @@ _MIGRACION = "Aplica la migración 20261106100000_plan_individual.sql en Supabas
 
 
 def _jugador_en_org(supabase, jugador_id: str, auth: AuthContext) -> dict:
-    res = (
-        supabase.table("jugadores")
-        .select("id, equipo_id, equipos!inner(id, organizacion_id)")
-        .eq("id", jugador_id)
-        .limit(1)
-        .execute()
-    )
-    row = (res.data or [None])[0]
-    if not row:
-        raise HTTPException(status_code=404, detail="Jugador no encontrado")
-    equipo = row.get("equipos") or {}
-    if isinstance(equipo, list):
-        equipo = equipo[0] if equipo else {}
-    if not auth.organizacion_id or equipo.get("organizacion_id") != auth.organizacion_id:
-        raise HTTPException(status_code=403, detail="El jugador no pertenece a tu organización")
-    return row
+    """Servicio único: otro club = 404; otro equipo sin llamamiento (modo estricto) = 403."""
+    return exigir_lectura(supabase, auth, jugador_id)
 
 
 def _entrada(supabase, entrada_id: str, auth: AuthContext) -> dict:
-    res = supabase.table("plan_individual_entradas").select("*").eq("id", entrada_id).limit(1).execute()
-    row = (res.data or [None])[0]
-    if not row:
-        raise HTTPException(status_code=404, detail="Entrada no encontrada")
-    _jugador_en_org(supabase, row["jugador_id"], auth)
-    return row
+    # Escrituras sobre la entrada: organización primero y después gestión del jugador.
+    return exigir_recurso_jugador(supabase, auth, "plan_individual", entrada_id, gestion=True)
 
 
 def _medicion_payload(entrada_id: str, item: MedicionCreate, user_id: str | None) -> dict:

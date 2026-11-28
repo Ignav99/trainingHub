@@ -25,6 +25,7 @@ from app.security.permissions import Permission
 from app.security.license_checker import LicenseChecker
 from app.config import get_settings
 from app.services import task_service
+from app.services.acceso_recurso import exigir_recurso
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +82,7 @@ def get_documento(
     auth: AuthContext = Depends(require_permission(Permission.KB_READ)),
 ):
     """Obtiene un documento por ID."""
+    exigir_recurso(get_supabase(), auth, "documento_kb", documento_id)
     supabase = get_supabase()
 
     response = supabase.table("documentos_kb").select("*").eq(
@@ -294,6 +296,7 @@ def indexar_documento(
     Indexa un documento: divide en chunks y genera embeddings vectoriales.
     La indexacion se ejecuta en background.
     """
+    exigir_recurso(get_supabase(), auth, "documento_kb", documento_id)
     supabase = get_supabase()
 
     doc = supabase.table("documentos_kb").select("*").eq(
@@ -448,6 +451,7 @@ def delete_documento(
     auth: AuthContext = Depends(require_permission(Permission.KB_DELETE)),
 ):
     """Elimina un documento y sus chunks."""
+    exigir_recurso(get_supabase(), auth, "documento_kb", documento_id)
     supabase = get_supabase()
 
     supabase.table("documentos_kb").delete().eq(

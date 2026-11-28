@@ -7,7 +7,7 @@ import logging
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
-from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
 from uuid import UUID
 
 from app.models.carga import (
@@ -20,6 +20,7 @@ from app.models.carga import (
     WellnessUpdate,
 )
 from app.database import get_supabase
+from app.services.acceso_jugador import exigir_lectura
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
 from app.services.partido_ambito import AMBITO_COMPETICION, normalize_ambito, tarjetas_por_jugador
@@ -230,6 +231,7 @@ def get_historial_jugador(
     """Get daily load history for a player."""
     supabase = get_supabase()
     jid = str(jugador_id)
+    exigir_lectura(supabase, auth, jid)
     since = (date.today() - timedelta(days=dias)).isoformat()
 
     # Fetch player info
@@ -348,21 +350,11 @@ def update_wellness(
     """Save wellness value (1-10) for a player."""
     supabase = get_supabase()
     jid = str(jugador_id)
-
-    # Get player's equipo_id
-    jugador = (
-        supabase.table("jugadores")
-        .select("equipo_id")
-        .eq("id", jid)
-        .single()
-        .execute()
-    )
-    if not jugador.data:
-        raise HTTPException(status_code=404, detail="Jugador no encontrado")
+    jugador_row = exigir_lectura(supabase, auth, jid)
 
     row = {
         "jugador_id": jid,
-        "equipo_id": jugador.data["equipo_id"],
+        "equipo_id": jugador_row["equipo_id"],
         "wellness_valor": body.wellness_valor,
         "wellness_fecha": date.today().isoformat(),
     }
@@ -395,6 +387,10 @@ def trigger_daily_job(
     2. Recalculate training loads for all teams
     """
     from app.services.rfef_scheduler_service import _auto_complete_sessions
+
+    # Recorre TODOS los clubes (como el scheduler): solo la plataforma puede lanzarlo a mano.
+    if getattr(auth.user, "rol", None) != "superadmin_plataforma":
+        raise HTTPException(status_code=403, detail="Solo la plataforma puede lanzar el job diario.")
 
     # Step 1: auto-complete
     completed = _auto_complete_sessions()

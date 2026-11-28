@@ -20,6 +20,12 @@ from app.models import (
     RPESesionJugador,
 )
 from app.database import get_supabase
+from app.services.acceso_jugador import (
+    equipos_de_org,
+    exigir_equipo_en_org,
+    exigir_lectura,
+    exigir_lectura_lote,
+)
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
 from app.services.notification_service import notify_rpe_alerta
@@ -35,6 +41,7 @@ from app.services.rpe_sync import (
     upsert_rpe_sesion,
 )
 from app.services.jugador_tipo import resolve_tipo_jugador, rpe_roster_sort_key
+from app.services.acceso_recurso import exigir_recurso, exigir_recurso_jugador
 
 logger = logging.getLogger(__name__)
 
@@ -93,7 +100,7 @@ def _recalc_sesion_loads(sesion_id: str, jugador_ids: Optional[list] = None):
             .maybe_single()
             .execute()
         )
-        if ses.data and ses.data.get("estado") == "completada" and ses.data.get("equipo_id"):
+        if ses and ses.data and ses.data.get("estado") == "completada" and ses.data.get("equipo_id"):
             refresh_completed_session_loads(
                 supabase,
                 str(sesion_id),
@@ -129,19 +136,27 @@ def list_rpe(
     )
 
     if jugador_id:
+        exigir_lectura(supabase, auth, str(jugador_id))
         query = query.eq("jugador_id", str(jugador_id))
 
     if sesion_id:
         query = query.eq("sesion_id", str(sesion_id))
 
-    # Filtrar por equipo (a través de jugadores)
-    if equipo_id:
-        jugadores = supabase.table("jugadores").select("id").eq(
-            "equipo_id", str(equipo_id)
-        ).execute()
-        jugador_ids = [j["id"] for j in jugadores.data]
-        if jugador_ids:
-            query = query.in_("jugador_id", jugador_ids)
+    # Sin jugador concreto: solo jugadores del equipo pedido o, si no hay, de la organización.
+    if not jugador_id:
+        if equipo_id:
+            exigir_equipo_en_org(supabase, auth, str(equipo_id))
+            equipos_ambito = [str(equipo_id)]
+        else:
+            equipos_ambito = equipos_de_org(supabase, auth.organizacion_id)
+        jugadores = (
+            supabase.table("jugadores").select("id").in_("equipo_id", equipos_ambito).execute()
+            if equipos_ambito else None
+        )
+        jugador_ids = [j["id"] for j in ((jugadores.data if jugadores else None) or [])]
+        if not jugador_ids:
+            return RPEListResponse(data=[], total=0, page=page, limit=limit, pages=1)
+        query = query.in_("jugador_id", jugador_ids)
 
     if fecha_desde:
         query = query.gte("fecha", fecha_desde.isoformat())
@@ -258,6 +273,7 @@ def list_rpe_by_jugador(
 ):
     """Lista registros RPE de un jugador, opcionalmente filtrados por tipo."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(jugador_id))
 
     query = supabase.table("registros_rpe").select("*").eq(
         "jugador_id", str(jugador_id)
@@ -282,7 +298,7 @@ def _sesion_rpe_jugadores(supabase, sesion_id: str) -> RPESesionAssignResponse:
         .maybe_single()
         .execute()
     )
-    if not ses.data:
+    if not ses or not ses.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
 
     equipo_id = ses.data.get("equipo_id")
@@ -415,6 +431,7 @@ def get_rpe_sesion_asignacion(
     auth: AuthContext = Depends(require_permission(Permission.RPE_READ)),
 ):
     """Jugadores que participaron + RPE actual (UI móvil de fin de sesión)."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     return _sesion_rpe_jugadores(get_supabase(), str(sesion_id))
 
 
@@ -426,6 +443,7 @@ def put_rpe_sesion_asignacion(
     auth: AuthContext = Depends(require_permission(Permission.RPE_CREATE)),
 ):
     """Upsert RPE de los participantes. Carga interna = RPE × minutos efectivos del jugador."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
     snapshot = _sesion_rpe_jugadores(supabase, str(sesion_id))
     fecha = snapshot.fecha.isoformat() if hasattr(snapshot.fecha, "isoformat") else str(snapshot.fecha)
@@ -465,6 +483,7 @@ def get_rpe(
     auth: AuthContext = Depends(require_permission(Permission.RPE_READ)),
 ):
     """Obtiene un registro RPE por ID."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_rpe", rpe_id, gestion=False)
     supabase = get_supabase()
 
     response = supabase.table("registros_rpe").select("*").eq(
@@ -488,6 +507,7 @@ def create_rpe(
 ):
     """Crea un nuevo registro RPE."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(rpe.jugador_id))
 
     data = rpe.model_dump(mode="json")
     data["jugador_id"] = str(data["jugador_id"])
@@ -581,6 +601,7 @@ def create_rpe_batch(
 
     # Check all players are operatively available before allowing RPE
     jugador_ids = list({str(r.jugador_id) for r in registros})
+    exigir_lectura_lote(supabase, auth, jugador_ids)
     jugadores_check = supabase.table("jugadores").select("id, estado, disponibilidad").in_(
         "id", jugador_ids
     ).execute()
@@ -638,6 +659,7 @@ def update_rpe(
     auth: AuthContext = Depends(require_permission(Permission.RPE_CREATE)),
 ):
     """Actualiza un registro RPE (rpe, duracion, titulo, notas)."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_rpe", rpe_id, gestion=True)
     supabase = get_supabase()
 
     existing = supabase.table("registros_rpe").select("*").eq(
@@ -710,6 +732,7 @@ def delete_rpe(
     auth: AuthContext = Depends(require_permission(Permission.RPE_CREATE)),
 ):
     """Elimina un registro RPE."""
+    exigir_recurso_jugador(get_supabase(), auth, "registro_rpe", rpe_id, gestion=True)
     supabase = get_supabase()
 
     existing = supabase.table("registros_rpe").select("id, jugador_id, sesion_id, tipo").eq(

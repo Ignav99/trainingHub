@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
 from app.database import get_supabase
+from app.services.acceso_jugador import exigir_equipo_en_org, exigir_lectura
 from app.models.nutricion import (
     PerfilNutricionalCreate, PerfilNutricionalUpdate, PerfilNutricionalResponse,
     PlantillaNutricionalCreate, PlantillaNutricionalUpdate, PlantillaNutricionalResponse,
@@ -23,6 +24,8 @@ from app.models.nutricion import (
 )
 from app.security.dependencies import require_permission, require_any_permission, AuthContext
 from app.security.permissions import Permission
+from app.services.acceso_recurso import exigir_recurso, exigir_recurso_jugador
+from app.services.acceso_recurso import exigir_nuevo_jugador
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +44,7 @@ def get_perfil_nutricional(
 ):
     """Obtiene el perfil nutricional de un jugador."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(jugador_id))
     result = (
         supabase.table("perfiles_nutricionales")
         .select("*")
@@ -49,7 +53,7 @@ def get_perfil_nutricional(
         .maybe_single()
         .execute()
     )
-    if not result.data:
+    if not result or not result.data:
         raise HTTPException(status_code=404, detail="Perfil nutricional no encontrado.")
     return PerfilNutricionalResponse(**result.data)
 
@@ -61,6 +65,8 @@ def upsert_perfil_nutricional(
 ):
     """Crea o actualiza el perfil nutricional de un jugador."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(data.jugador_id))
+    exigir_equipo_en_org(supabase, auth, str(data.equipo_id))
     record = data.model_dump(exclude_unset=True)
     record["jugador_id"] = str(record["jugador_id"])
     record["equipo_id"] = str(record["equipo_id"])
@@ -77,7 +83,7 @@ def upsert_perfil_nutricional(
         .execute()
     )
 
-    if existing.data:
+    if existing and existing.data:
         # Update
         update_data = {k: v for k, v in record.items() if k not in ("jugador_id", "equipo_id")}
         result = (
@@ -101,6 +107,7 @@ def update_perfil_nutricional(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Actualiza un perfil nutricional."""
+    exigir_recurso_jugador(get_supabase(), auth, "perfil_nutricional", perfil_id, gestion=True)
     supabase = get_supabase()
     update_data = data.model_dump(exclude_unset=True)
     if update_data.get("objetivo"):
@@ -176,6 +183,7 @@ def update_plantilla(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Actualiza una plantilla de comida."""
+    exigir_recurso(get_supabase(), auth, "plantilla_nutricional", plantilla_id)
     supabase = get_supabase()
     update_data = data.model_dump(exclude_unset=True)
     if update_data.get("tipo_comida"):
@@ -202,6 +210,7 @@ def delete_plantilla(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Elimina una plantilla de comida."""
+    exigir_recurso(get_supabase(), auth, "plantilla_nutricional", plantilla_id)
     supabase = get_supabase()
     supabase.table("plantillas_nutricionales").delete().eq("id", str(plantilla_id)).execute()
     return None
@@ -220,6 +229,8 @@ def list_planes(
 ):
     """Lista planes nutricionales. Filtra por fecha y/o jugador."""
     supabase = get_supabase()
+    if jugador_id:
+        exigir_lectura(supabase, auth, str(jugador_id))
     query = (
         supabase.table("planes_nutricionales_dia")
         .select("*")
@@ -244,6 +255,8 @@ def get_planes_semana(
 ):
     """Obtiene planes de una semana completa."""
     supabase = get_supabase()
+    if jugador_id:
+        exigir_lectura(supabase, auth, str(jugador_id))
     fecha_fin = fecha_inicio + timedelta(days=6)
     query = (
         supabase.table("planes_nutricionales_dia")
@@ -267,6 +280,9 @@ def create_plan(
 ):
     """Crea un plan nutricional diario."""
     supabase = get_supabase()
+    if data.jugador_id:
+        exigir_lectura(supabase, auth, str(data.jugador_id))
+    exigir_equipo_en_org(supabase, auth, str(data.equipo_id))
     record = data.model_dump(exclude_unset=True)
     record["equipo_id"] = str(record["equipo_id"])
     record["fecha"] = record["fecha"].isoformat()
@@ -291,8 +307,11 @@ def update_plan(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Actualiza un plan nutricional diario."""
+    plan = exigir_recurso_jugador(get_supabase(), auth, "plan_nutricional", plan_id, gestion=True)
     supabase = get_supabase()
     update_data = data.model_dump(exclude_unset=True)
+    # Mover el plan a otro jugador exige poder gestionar también al jugador destino.
+    exigir_nuevo_jugador(supabase, auth, plan, update_data)
     if update_data.get("jugador_id"):
         update_data["jugador_id"] = str(update_data["jugador_id"])
     if update_data.get("fecha"):
@@ -319,6 +338,7 @@ def delete_plan(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Elimina un plan nutricional diario."""
+    exigir_recurso_jugador(get_supabase(), auth, "plan_nutricional", plan_id, gestion=True)
     supabase = get_supabase()
     supabase.table("planes_nutricionales_dia").delete().eq("id", str(plan_id)).execute()
     return None
@@ -338,6 +358,9 @@ def copiar_semana(
 ):
     """Copia planes de una semana a otra."""
     supabase = get_supabase()
+    if data.jugador_id:
+        exigir_lectura(supabase, auth, str(data.jugador_id))
+    exigir_equipo_en_org(supabase, auth, str(data.equipo_id))
     fecha_fin_origen = data.fecha_origen + timedelta(days=6)
 
     query = (
@@ -392,6 +415,8 @@ def list_suplementos(
 ):
     """Lista suplementos. Filtra por jugador y/o estado activo."""
     supabase = get_supabase()
+    if jugador_id:
+        exigir_lectura(supabase, auth, str(jugador_id))
     query = (
         supabase.table("suplementacion_jugador")
         .select("*")
@@ -414,6 +439,8 @@ def create_suplemento(
 ):
     """Agrega un suplemento a un jugador."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(data.jugador_id))
+    exigir_equipo_en_org(supabase, auth, str(data.equipo_id))
     record = data.model_dump(exclude_unset=True)
     record["jugador_id"] = str(record["jugador_id"])
     record["equipo_id"] = str(record["equipo_id"])
@@ -435,6 +462,7 @@ def update_suplemento(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Actualiza un suplemento."""
+    exigir_recurso_jugador(get_supabase(), auth, "suplemento", suplemento_id, gestion=True)
     supabase = get_supabase()
     update_data = data.model_dump(exclude_unset=True)
     for date_field in ("fecha_inicio", "fecha_fin"):
@@ -458,6 +486,7 @@ def delete_suplemento(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Elimina un suplemento."""
+    exigir_recurso_jugador(get_supabase(), auth, "suplemento", suplemento_id, gestion=True)
     supabase = get_supabase()
     supabase.table("suplementacion_jugador").delete().eq("id", str(suplemento_id)).execute()
     return None
@@ -475,6 +504,8 @@ def list_composicion(
 ):
     """Historial de composicion corporal."""
     supabase = get_supabase()
+    if jugador_id:
+        exigir_lectura(supabase, auth, str(jugador_id))
     query = (
         supabase.table("composicion_corporal")
         .select("*")
@@ -495,6 +526,8 @@ def create_composicion(
 ):
     """Registra una medicion de composicion corporal."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(data.jugador_id))
+    exigir_equipo_en_org(supabase, auth, str(data.equipo_id))
     record = data.model_dump(exclude_unset=True)
     record["jugador_id"] = str(record["jugador_id"])
     record["equipo_id"] = str(record["equipo_id"])
@@ -512,6 +545,7 @@ def delete_composicion(
     auth: AuthContext = Depends(require_permission(Permission.NUTRITION_UPDATE)),
 ):
     """Elimina una medicion de composicion corporal."""
+    exigir_recurso_jugador(get_supabase(), auth, "composicion", composicion_id, gestion=True)
     supabase = get_supabase()
     supabase.table("composicion_corporal").delete().eq("id", str(composicion_id)).execute()
     return None
@@ -530,6 +564,7 @@ def get_nutricion_overview(
     """Vista completa de nutricion para un jugador. Incluye perfil, plan de hoy,
     suplementos activos, ultima composicion, tendencia de peso y recomendaciones."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(jugador_id))
     hoy = date.today().isoformat()
 
     # Perfil
@@ -541,7 +576,7 @@ def get_nutricion_overview(
         .maybe_single()
         .execute()
     )
-    perfil = PerfilNutricionalResponse(**perfil_result.data) if perfil_result.data else None
+    perfil = PerfilNutricionalResponse(**perfil_result.data) if (perfil_result and perfil_result.data) else None
 
     # Plan de hoy
     plan_result = (
@@ -621,7 +656,7 @@ def get_nutricion_overview(
             .maybe_single()
             .execute()
         )
-        if carga_result.data:
+        if carga_result and carga_result.data:
             acwr = carga_result.data.get("ratio_acwr")
             nivel = carga_result.data.get("nivel_carga")
             if acwr and acwr > 1.3:

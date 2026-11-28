@@ -2,6 +2,8 @@
 TrainingHub Pro - Router de Equipos
 """
 
+from datetime import date
+
 from fastapi import APIRouter, HTTPException, Depends, status
 from typing import Optional
 from uuid import UUID
@@ -14,10 +16,18 @@ from app.models import (
     NuevaTemporadaRequest,
     NuevaTemporadaResponse,
 )
+from app.models.temporada import PlantillaTemporadaResponse
 from app.database import get_supabase
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
 from app.security.license_checker import LicenseChecker
+from app.services.temporadas import (
+    activar_si_mas_reciente,
+    asegurar_temporada,
+    nombre_temporada,
+    plantilla_temporada,
+    traspasar_temporada,
+)
 
 router = APIRouter()
 
@@ -119,32 +129,37 @@ def nueva_temporada(
     """
     Crea la siguiente temporada de un equipo existente.
 
-    No reutiliza el equipo_id: crea un equipo nuevo (mismo club, misma
-    categoria/sistema/config), lo enlaza al anterior via temporada_anterior_id,
-    y reasigna a el (jugadores.equipo_id) solo a los jugadores indicados en
-    jugadores_continuan -- conservando intacto todo su historial (convocatorias,
-    cargas, RPE, fichas medicas), porque nada se borra ni se duplica: solo se
-    mueve el puntero de equipo del jugador que sigue.
-    El equipo anterior queda desactivado (activo=false) pero consultable.
+    Crea un equipo nuevo (mismo club, categoria, sistema y config) enlazado al anterior
+    via temporada_anterior_id. La plantilla de la temporada que acaba se conserva en
+    jugador_equipo_temporada: sus filas se cierran con fecha_baja, no se borran, asi
+    que el equipo anterior sigue mostrando su plantilla (GET /{id}/plantilla-temporada).
+    jugadores_continuan pasan al equipo nuevo; promociones, al equipo del club indicado
+    (p. ej. suben de categoria). jugadores.equipo_id sigue siendo el equipo principal
+    actual. Ningun historial (convocatorias, cargas, RPE, fichas medicas) se toca.
     """
     supabase = get_supabase()
+    hoy = date.today()
 
     anterior = (
         supabase.table("equipos")
         .select("*")
         .eq("id", str(equipo_id))
         .eq("organizacion_id", auth.organizacion_id)
-        .maybe_single()
+        .limit(1)
         .execute()
     )
     if not anterior or not anterior.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Equipo no encontrado")
+    old = anterior.data[0]
+
+    if nombre_temporada(old.get("temporada")) == nombre_temporada(data.temporada):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="La nueva temporada debe ser distinta de la actual")
 
     allowed, msg = LicenseChecker.check_team_limit(auth.organizacion_id)
     if not allowed:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=msg)
 
-    old = anterior.data
+    temporada = asegurar_temporada(supabase, auth.organizacion_id, data.temporada)
 
     nuevo_data = {
         "organizacion_id": auth.organizacion_id,
@@ -156,32 +171,58 @@ def nueva_temporada(
         "config": old.get("config") or {},
         "temporada_anterior_id": str(equipo_id),
     }
-    nuevo_result = supabase.table("equipos").insert(nuevo_data).execute()
+    if temporada:
+        nuevo_data["temporada_id"] = temporada["id"]
+    try:
+        nuevo_result = supabase.table("equipos").insert(nuevo_data).execute()
+    except Exception as exc:
+        # Sin migracion 094 la columna temporada_id no existe todavia. Cualquier otro error
+        # (timeout, red...) se propaga: reintentar podría duplicar el equipo.
+        if "temporada_id" not in nuevo_data or "temporada_id" not in str(exc):
+            raise
+        nuevo_data.pop("temporada_id", None)
+        nuevo_result = supabase.table("equipos").insert(nuevo_data).execute()
     if not nuevo_result.data:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Error al crear la nueva temporada")
     nuevo = nuevo_result.data[0]
 
-    jugadores_movidos = 0
-    if data.jugadores_continuan:
-        ids = [str(jid) for jid in data.jugadores_continuan]
-        # Validar que los jugadores pertenecen realmente al equipo anterior
-        # antes de reasignarlos, para no mover jugadores de otro equipo/club.
-        propios = (
-            supabase.table("jugadores")
-            .select("id")
-            .eq("equipo_id", str(equipo_id))
-            .in_("id", ids)
-            .execute()
-        )
-        ids_validos = [j["id"] for j in (propios.data or [])]
-        if ids_validos:
-            supabase.table("jugadores").update({"equipo_id": nuevo["id"]}).in_("id", ids_validos).execute()
-            jugadores_movidos = len(ids_validos)
+    resultado = traspasar_temporada(
+        supabase,
+        organizacion_id=auth.organizacion_id,
+        equipo_anterior_id=str(equipo_id),
+        equipo_nuevo=nuevo,
+        continuan=data.jugadores_continuan,
+        promociones=[(p.jugador_id, p.equipo_id) for p in data.promociones],
+        hoy=hoy,
+    )
+    if temporada:
+        activar_si_mas_reciente(supabase, auth.organizacion_id, temporada)
 
-    supabase.table("equipos").update({"activo": False}).eq("id", str(equipo_id)).execute()
+    supabase.table("equipos").update({"activo": False}).eq("id", str(equipo_id)).eq(
+        "organizacion_id", auth.organizacion_id
+    ).execute()
 
     return NuevaTemporadaResponse(
         equipo_anterior_id=equipo_id,
         equipo_nuevo=EquipoResponse(**nuevo),
-        jugadores_movidos=jugadores_movidos,
+        jugadores_movidos=resultado["movidos"],
+        jugadores_promocionados=resultado["promocionados"],
+        temporada_id=temporada["id"] if temporada else None,
     )
+
+
+@router.get("/{equipo_id}/plantilla-temporada", response_model=PlantillaTemporadaResponse)
+def get_plantilla_temporada(
+    equipo_id: UUID,
+    auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ, equipo_id_param="equipo_id")),
+):
+    """Plantilla del equipo en su temporada, incluidos los que ya no siguen (fecha_baja)."""
+    supabase = get_supabase()
+    equipo = (
+        supabase.table("equipos").select("id").eq("id", str(equipo_id))
+        .eq("organizacion_id", auth.organizacion_id).limit(1).execute()
+    )
+    if not equipo or not equipo.data:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Equipo no encontrado")
+    data = plantilla_temporada(supabase, str(equipo_id))
+    return PlantillaTemporadaResponse(data=data, total=len(data))

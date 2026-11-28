@@ -12,6 +12,7 @@ from app.models.descanso import DescansoCreate, DescansoResponse, DescansoUpsert
 from app.database import get_supabase
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
+from app.services.acceso_recurso import exigir_recurso
 
 router = APIRouter()
 
@@ -124,6 +125,7 @@ def delete_descanso(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_CREATE)),
 ):
     """Elimina un descanso específico."""
+    exigir_recurso(get_supabase(), auth, "descanso", descanso_id)
     supabase = get_supabase()
 
     existing = supabase.table("descansos").select("id").eq(

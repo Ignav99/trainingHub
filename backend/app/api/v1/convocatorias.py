@@ -22,6 +22,13 @@ from app.models import (
     ResumenEquipoConvocatoriasResponse,
 )
 from app.database import get_supabase
+from app.services.acceso_jugador import (
+    contexto_partido,
+    exigir_convocable,
+    exigir_lectura,
+    fecha_de,
+    filtrar_convocables,
+)
 from app.dependencies import require_permission, AuthContext
 from app.services.partido_ambito import (
     AMBITO_COMPETICION,
@@ -72,6 +79,7 @@ def list_convocatorias_partido(
     auth: AuthContext = Depends(require_permission(Permission.CONVOCATORIA_READ)),
 ):
     """Lista convocatorias de un partido (incluye media y mi nota de rendimiento)."""
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     response = supabase.table("convocatorias").select(
@@ -118,6 +126,7 @@ def list_convocatorias_jugador(
     en competición no entran los amistosos.
     """
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(jugador_id))
     ambito_n = normalize_ambito(ambito)
 
     response = supabase.table("convocatorias").select(
@@ -237,6 +246,7 @@ def get_convocatoria(
     auth: AuthContext = Depends(require_permission(Permission.CONVOCATORIA_READ)),
 ):
     """Obtiene una convocatoria por ID."""
+    exigir_recurso(get_supabase(), auth, "convocatoria", convocatoria_id)
     supabase = get_supabase()
 
     response = supabase.table("convocatorias").select(
@@ -262,6 +272,7 @@ def upsert_rendimiento_nota(
     Upsert de la nota de rendimiento del CT autenticado (1-10).
     Recalcula la media colaborativa de la convocatoria.
     """
+    exigir_recurso(get_supabase(), auth, "convocatoria", convocatoria_id)
     supabase = get_supabase()
     if not auth.user_id:
         raise HTTPException(status_code=401, detail="Usuario no autenticado")
@@ -308,6 +319,7 @@ def delete_rendimiento_nota(
     auth: AuthContext = Depends(require_permission(Permission.CONVOCATORIA_UPDATE)),
 ):
     """Elimina la nota del CT autenticado y recalcula la media."""
+    exigir_recurso(get_supabase(), auth, "convocatoria", convocatoria_id)
     supabase = get_supabase()
     if not auth.user_id:
         raise HTTPException(status_code=401, detail="Usuario no autenticado")
@@ -327,6 +339,7 @@ def delete_rendimiento_nota(
 
 
 from app.services.medical_availability_service import can_convocar
+from app.services.acceso_recurso import exigir_recurso, exigir_recursos
 
 
 def _assert_jugador_convocable(supabase, jugador_id: str):
@@ -357,12 +370,17 @@ def create_convocatoria(
     convocatoria: ConvocatoriaCreate,
     auth: AuthContext = Depends(require_permission(Permission.CONVOCATORIA_CREATE)),
 ):
-    """Crea una convocatoria."""
+    """Crea una convocatoria. Un jugador de otro equipo necesita llamamiento si el club lo exige."""
     supabase = get_supabase()
 
     data = convocatoria.model_dump(mode="json")
     data["partido_id"] = str(data["partido_id"])
     data["jugador_id"] = str(data["jugador_id"])
+    partido = contexto_partido(supabase, data["partido_id"], auth.organizacion_id, auth=auth)
+    exigir_convocable(
+        supabase, auth, data["jugador_id"],
+        equipo_destino_id=partido["equipo_id"], fecha=fecha_de(partido), partido_id=data["partido_id"],
+    )
     _assert_jugador_convocable(supabase, data["jugador_id"])
 
     response = supabase.table("convocatorias").insert(data).execute()
@@ -388,6 +406,11 @@ def create_convocatorias_batch(
         return {"created": 0, "skipped": 0, "rejected": 0, "data": []}
 
     partido_id = str(convocatorias[0].partido_id)
+    partido = contexto_partido(supabase, partido_id, auth.organizacion_id, auth=auth)
+    permitidos, _ = filtrar_convocables(
+        supabase, auth, [str(c.jugador_id) for c in convocatorias],
+        equipo_destino_id=partido["equipo_id"], fecha=fecha_de(partido), partido_id=partido_id,
+    )
 
     # Query existing convocatorias for this partido to avoid duplicate key errors
     existing = supabase.table("convocatorias").select("jugador_id").eq(
@@ -402,6 +425,10 @@ def create_convocatorias_batch(
         data = c.model_dump(mode="json")
         data["partido_id"] = str(data["partido_id"])
         data["jugador_id"] = str(data["jugador_id"])
+        # Todo el lote es de un solo partido; fuera del club o sin llamamiento: rechazado.
+        if data["partido_id"] != partido_id or data["jugador_id"] not in permitidos:
+            rejected += 1
+            continue
         if data["jugador_id"] in existing_ids:
             skipped += 1
             continue
@@ -446,6 +473,9 @@ def batch_update_convocatorias(
     }
     results = []
     load_ids: set[str] = set()
+
+    # Todo el lote debe ser del club antes de escribir nada (404 si alguna no lo es).
+    exigir_recursos(supabase, auth, "convocatoria", [item.get("id") for item in updates if isinstance(item, dict)])
 
     for item in updates:
         conv_id = item.get("id")
@@ -509,6 +539,7 @@ def update_convocatoria(
     auth: AuthContext = Depends(require_permission(Permission.CONVOCATORIA_UPDATE)),
 ):
     """Actualiza una convocatoria (ej: registrar estadísticas post-partido)."""
+    exigir_recurso(get_supabase(), auth, "convocatoria", convocatoria_id)
     supabase = get_supabase()
 
     existing = supabase.table("convocatorias").select("*").eq(
@@ -558,6 +589,7 @@ def delete_convocatoria(
     auth: AuthContext = Depends(require_permission(Permission.CONVOCATORIA_CREATE)),
 ):
     """Elimina una convocatoria."""
+    exigir_recurso(get_supabase(), auth, "convocatoria", convocatoria_id)
     supabase = get_supabase()
 
     supabase.table("convocatorias").delete().eq(
@@ -573,6 +605,7 @@ async def generate_convocatoria_pdf(
     auth: AuthContext = Depends(require_permission(Permission.EXPORT_DATA)),
 ):
     """Genera un PDF de la convocatoria del partido."""
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     from app.services.pdf_service import generate_convocatoria_pdf as gen_pdf
 
     supabase = get_supabase()

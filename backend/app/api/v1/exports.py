@@ -20,6 +20,7 @@ from app.services.export_service import (
     export_partidos_csv,
     export_convocatoria_csv,
 )
+from app.services.acceso_recurso import exigir_recurso
 
 router = APIRouter()
 
@@ -154,6 +155,7 @@ def export_convocatoria(
     auth: AuthContext = Depends(require_permission(Permission.EXPORT_DATA)),
 ):
     """Exporta la convocatoria de un partido en CSV."""
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     response = supabase.table("convocatorias").select(
