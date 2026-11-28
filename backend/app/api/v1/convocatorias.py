@@ -22,7 +22,13 @@ from app.models import (
     ResumenEquipoConvocatoriasResponse,
 )
 from app.database import get_supabase
-from app.services.acceso_jugador import exigir_lectura
+from app.services.acceso_jugador import (
+    contexto_partido,
+    exigir_convocable,
+    exigir_lectura,
+    fecha_de,
+    filtrar_convocables,
+)
 from app.dependencies import require_permission, AuthContext
 from app.services.partido_ambito import (
     AMBITO_COMPETICION,
@@ -359,12 +365,17 @@ def create_convocatoria(
     convocatoria: ConvocatoriaCreate,
     auth: AuthContext = Depends(require_permission(Permission.CONVOCATORIA_CREATE)),
 ):
-    """Crea una convocatoria."""
+    """Crea una convocatoria. Un jugador de otro equipo necesita llamamiento si el club lo exige."""
     supabase = get_supabase()
 
     data = convocatoria.model_dump(mode="json")
     data["partido_id"] = str(data["partido_id"])
     data["jugador_id"] = str(data["jugador_id"])
+    partido = contexto_partido(supabase, data["partido_id"], auth.organizacion_id)
+    exigir_convocable(
+        supabase, auth, data["jugador_id"],
+        equipo_destino_id=partido["equipo_id"], fecha=fecha_de(partido), partido_id=data["partido_id"],
+    )
     _assert_jugador_convocable(supabase, data["jugador_id"])
 
     response = supabase.table("convocatorias").insert(data).execute()
@@ -390,6 +401,11 @@ def create_convocatorias_batch(
         return {"created": 0, "skipped": 0, "rejected": 0, "data": []}
 
     partido_id = str(convocatorias[0].partido_id)
+    partido = contexto_partido(supabase, partido_id, auth.organizacion_id)
+    permitidos, _ = filtrar_convocables(
+        supabase, auth, [str(c.jugador_id) for c in convocatorias],
+        equipo_destino_id=partido["equipo_id"], fecha=fecha_de(partido), partido_id=partido_id,
+    )
 
     # Query existing convocatorias for this partido to avoid duplicate key errors
     existing = supabase.table("convocatorias").select("jugador_id").eq(
@@ -404,6 +420,10 @@ def create_convocatorias_batch(
         data = c.model_dump(mode="json")
         data["partido_id"] = str(data["partido_id"])
         data["jugador_id"] = str(data["jugador_id"])
+        # Todo el lote es de un solo partido; fuera del club o sin llamamiento: rechazado.
+        if data["partido_id"] != partido_id or data["jugador_id"] not in permitidos:
+            rejected += 1
+            continue
         if data["jugador_id"] in existing_ids:
             skipped += 1
             continue

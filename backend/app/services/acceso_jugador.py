@@ -384,10 +384,13 @@ def filtrar_convocables(supabase, auth, jugador_ids: Iterable, *, equipo_destino
     permitidos: set[str] = set()
     rechazados: dict[str, str] = {}
     pendientes: list[str] = []
+    otra_org: list[str] = []
     for jid in ids:
         jugador = jugadores.get(jid)
         if not jugador or org_de.get(str(jugador.get("equipo_id"))) != str(auth.organizacion_id):
             rechazados[jid] = MOTIVO_NO_EXISTE
+            if jugador:
+                otra_org.append(jid)
         elif str(jugador.get("equipo_id")) == destino or directiva:
             permitidos.add(jid)
         else:
@@ -406,6 +409,22 @@ def filtrar_convocables(supabase, auth, jugador_ids: Iterable, *, equipo_destino
                     permitidos.add(jid)
                 else:
                     rechazados[jid] = MOTIVO_SIN_ACCESO
+    if rechazados:
+        # Siempre auditado, con el flag encendido o apagado (el aislamiento entre clubes no depende de él).
+        auditar(
+            supabase, auth, accion="acceso_denegado", entidad_tipo="convocatoria",
+            entidad_id=partido_id or sesion_id,
+            datos={
+                "equipo_destino_id": destino,
+                "sesion_id": str(sesion_id) if sesion_id else None,
+                "partido_id": str(partido_id) if partido_id else None,
+                "rechazados": {
+                    jid: (MOTIVO_OTRA_ORGANIZACION if jid in otra_org else motivo)
+                    for jid, motivo in rechazados.items()
+                },
+            },
+            severidad="warning", resultado="denegado", equipo_id=destino,
+        )
     return permitidos, rechazados
 
 

@@ -253,7 +253,13 @@ from app.services.rpe_sync import (
     should_rewrite_session_rpe,
 )
 from app.services.jugador_tipo import is_filial
-from app.services.acceso_jugador import contexto_sesion
+from app.services.acceso_jugador import (
+    MOTIVO_NO_EXISTE,
+    contexto_sesion,
+    exigir_convocable,
+    fecha_de,
+    filtrar_convocables,
+)
 from app.config import get_settings
 
 
@@ -1341,12 +1347,19 @@ def batch_save_asistencias(
     """Guarda asistencias en batch (upsert: delete existing + insert new)."""
     supabase = get_supabase()
 
-    # Verify session exists
-    existing = supabase.table("sesiones").select("id").eq(
-        "id", str(sesion_id)
-    ).maybe_single().execute()
-    if not existing or not existing.data:
-        raise HTTPException(status_code=404, detail="Sesion no encontrada")
+    # Sesion del club y, antes de borrar nada, todos los jugadores convocables.
+    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id)
+    _, rechazados = filtrar_convocables(
+        supabase, auth, [str(a.jugador_id) for a in batch.asistencias],
+        equipo_destino_id=sesion["equipo_id"], fecha=fecha_de(sesion), sesion_id=str(sesion_id),
+    )
+    if any(m == MOTIVO_NO_EXISTE for m in rechazados.values()):
+        raise HTTPException(status_code=404, detail="Jugador no encontrado")
+    if rechazados:
+        raise HTTPException(
+            status_code=403,
+            detail=f"{len(rechazados)} jugador(es) de otro equipo necesitan un llamamiento aceptado para esta sesión",
+        )
 
     # Delete existing
     supabase.table("asistencias_sesion").delete().eq("sesion_id", str(sesion_id)).execute()
@@ -1380,11 +1393,11 @@ def upsert_asistencia_jugador(
 ):
     """Añade o actualiza un jugador en la convocatoria sin reescribir el resto."""
     supabase = get_supabase()
-    existing_sesion = supabase.table("sesiones").select("id").eq(
-        "id", str(sesion_id)
-    ).maybe_single().execute()
-    if not existing_sesion or not existing_sesion.data:
-        raise HTTPException(status_code=404, detail="Sesion no encontrada")
+    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id)
+    exigir_convocable(
+        supabase, auth, str(payload.jugador_id),
+        equipo_destino_id=sesion["equipo_id"], fecha=fecha_de(sesion), sesion_id=str(sesion_id),
+    )
 
     row = {
         "sesion_id": str(sesion_id),
@@ -2716,29 +2729,20 @@ def add_invitado_from_org(
     request: InvitadoFromOrgRequest,
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
-    """Anade un jugador de otro equipo de la misma organizacion a la sesion."""
+    """Anade un jugador de otro equipo del club a la sesion (con llamamiento si el club lo exige)."""
     supabase = get_supabase()
 
-    # Get session to know the equipo_id
-    sesion = supabase.table("sesiones").select("id, equipo_id").eq(
-        "id", str(sesion_id)
-    ).maybe_single().execute()
+    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id)
+    exigir_convocable(
+        supabase, auth, str(request.jugador_id),
+        equipo_destino_id=sesion["equipo_id"], fecha=fecha_de(sesion), sesion_id=str(sesion_id),
+    )
 
-    if not sesion or not sesion.data:
-        raise HTTPException(status_code=404, detail="Sesion no encontrada")
-
-    # Verify jugador belongs to same organization
     jugador = supabase.table("jugadores").select(
-        "id, nombre, apellidos, dorsal, posicion_principal, equipos(organizacion_id)"
+        "id, nombre, apellidos, dorsal, posicion_principal"
     ).eq("id", str(request.jugador_id)).maybe_single().execute()
-
     if not jugador or not jugador.data:
         raise HTTPException(status_code=404, detail="Jugador no encontrado")
-
-    jugador_org_id = jugador.data.get("equipos", {}).get("organizacion_id") if jugador.data.get("equipos") else None
-
-    if jugador_org_id != auth.organizacion_id:
-        raise HTTPException(status_code=403, detail="El jugador no pertenece a tu organizacion")
 
     # Check not already in asistencias
     existing = supabase.table("asistencias_sesion").select("id").match({
@@ -2784,18 +2788,11 @@ def quick_add_invitado(
     data: JugadorInvitadoCreate,
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
-    """Crea un jugador temporal invitado y lo anade a la sesion."""
+    """Crea un jugador temporal invitado y lo anade a la sesion (solo sesiones del club)."""
     supabase = get_supabase()
 
-    # Get session
-    sesion = supabase.table("sesiones").select("id, equipo_id").eq(
-        "id", str(sesion_id)
-    ).maybe_single().execute()
-
-    if not sesion or not sesion.data:
-        raise HTTPException(status_code=404, detail="Sesion no encontrada")
-
-    equipo_id = sesion.data["equipo_id"]
+    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id)
+    equipo_id = sesion["equipo_id"]
 
     # Create the guest jugador (tipología: invitado / prueba / juvenil)
     tipo = getattr(data.tipo_jugador, "value", None) or str(data.tipo_jugador or "invitado")
