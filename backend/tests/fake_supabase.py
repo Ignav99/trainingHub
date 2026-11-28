@@ -14,12 +14,30 @@ class _Query:
         self._single = False
         self._order = None
         self._limit = None
+        self._offset = 0
 
     def select(self, *_a, **_k):
         return self
 
     def eq(self, col, val):
         self.filters.append(lambda r: r.get(col) == val)
+        return self
+
+    def neq(self, col, val):
+        self.filters.append(lambda r: r.get(col) != val)
+        return self
+
+    def match(self, criterios):
+        for col, val in criterios.items():
+            self.eq(col, val)
+        return self
+
+    def maybe_single(self):
+        return self.single()
+
+    def range(self, desde, hasta):
+        self._offset = desde
+        self._limit = hasta - desde + 1
         return self
 
     def in_(self, col, vals):
@@ -139,14 +157,17 @@ class _Query:
             self.db.tables[self.name] = [r for r in rows if r not in hit]
             return SimpleNamespace(data=hit)
         hit = [dict(r) for r in self._rows()]
+        total = len(hit)
         if self._order:
             col, desc = self._order
             hit.sort(key=lambda r: (r.get(col) is None, r.get(col)), reverse=desc)
+        if self._offset:
+            hit = hit[self._offset:]
         if self._limit is not None:
             hit = hit[: self._limit]
         if self._single:
-            return SimpleNamespace(data=hit[0] if hit else None)
-        return SimpleNamespace(data=hit)
+            return SimpleNamespace(data=hit[0] if hit else None, count=total)
+        return SimpleNamespace(data=hit, count=total)
 
 
 class FakeSupabase:
