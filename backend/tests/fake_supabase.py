@@ -1,4 +1,8 @@
-"""Cliente Supabase en memoria para tests de servicios (select/eq/in_/order/insert/update/delete)."""
+"""Cliente Supabase en memoria para tests de servicios (select/eq/in_/order/insert/update/delete).
+
+Imita postgrest 0.18 donde importa: maybe_single() devuelve None con 0 filas, count
+solo con count="exact" y neq excluye NULL como ``<>`` en SQL.
+"""
 
 import uuid
 from types import SimpleNamespace
@@ -12,11 +16,14 @@ class _Query:
         self.op = "select"
         self.body = None
         self._single = False
+        self._maybe = False
+        self._count = None
         self._order = None
         self._limit = None
         self._offset = 0
 
-    def select(self, *_a, **_k):
+    def select(self, *_a, count=None, **_k):
+        self._count = count
         return self
 
     def eq(self, col, val):
@@ -24,7 +31,8 @@ class _Query:
         return self
 
     def neq(self, col, val):
-        self.filters.append(lambda r: r.get(col) != val)
+        # SQL ``<>``: NULL nunca cumple la comparación.
+        self.filters.append(lambda r: r.get(col) is not None and r.get(col) != val)
         return self
 
     def match(self, criterios):
@@ -33,7 +41,9 @@ class _Query:
         return self
 
     def maybe_single(self):
-        return self.single()
+        """postgrest 0.18: execute() devuelve None con 0 filas y lanza con más de 1."""
+        self._maybe = True
+        return self
 
     def range(self, desde, hasta):
         self._offset = desde
@@ -165,9 +175,16 @@ class _Query:
             hit = hit[self._offset:]
         if self._limit is not None:
             hit = hit[: self._limit]
+        count = total if self._count == "exact" else None
+        if self._maybe:
+            if not hit:
+                return None
+            if len(hit) > 1:
+                raise RuntimeError("maybe_single: la consulta devolvió más de una fila")
+            return SimpleNamespace(data=hit[0], count=count)
         if self._single:
-            return SimpleNamespace(data=hit[0] if hit else None, count=total)
-        return SimpleNamespace(data=hit, count=total)
+            return SimpleNamespace(data=hit[0] if hit else None, count=count)
+        return SimpleNamespace(data=hit, count=count)
 
 
 class FakeSupabase:
