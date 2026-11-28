@@ -5,6 +5,7 @@ de otra organización (X). ``cliente(fake, usuario)`` parchea el Supabase global
 sustituye solo la validación del token: ``require_permission`` se ejecuta de verdad.
 """
 
+import itertools
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
@@ -45,6 +46,15 @@ ROL_GLOBAL = {
     JUG_USER: "jugador", DIR: "presidente", ENT_X: "entrenador_principal",
 }
 ORG_DE = {ENT_X: OTRA_ORG}
+
+# Cada cliente simula su propia IP: el rate limit anónimo (300/min por IP) es global al
+# proceso y, con toda la suite en la misma IP "testclient", acababa devolviendo 429.
+_IPS = itertools.count(1)
+
+
+def ip_de_prueba() -> dict:
+    n = next(_IPS)
+    return {"X-Forwarded-For": f"10.{(n >> 16) & 255}.{(n >> 8) & 255}.{n & 255}"}
 
 
 def _equipo(eid, org, nombre, categoria, temporada_id):
@@ -186,7 +196,7 @@ def cliente(fake: FakeSupabase, user):
     app.dependency_overrides[get_current_user] = _usuario
     try:
         with patch.object(db_module, "supabase", fake):
-            yield TestClient(app, raise_server_exceptions=True)
+            yield TestClient(app, raise_server_exceptions=True, headers=ip_de_prueba())
     finally:
         app.dependency_overrides.pop(get_current_user_from_token, None)
         app.dependency_overrides.pop(get_current_user, None)
