@@ -98,6 +98,19 @@ class _Query:
         self.filters.append(lambda r: r.get(col) is not None and r.get(col) <= val)
         return self
 
+    def or_(self, expresion):
+        """Solo ``col.eq.valor`` y ``col.is.null`` separados por comas (OR)."""
+        def condicion(parte):
+            col, op, val = parte.split(".", 2)
+            if op == "eq":
+                return lambda r: r.get(col) is not None and str(r.get(col)) == val
+            if op == "is" and val == "null":
+                return lambda r: r.get(col) is None
+            raise NotImplementedError(f"or_ no soporta {parte}")
+        condiciones = [condicion(p) for p in expresion.split(",")]
+        self.filters.append(lambda r: any(c(r) for c in condiciones))
+        return self
+
     def is_(self, col, val):
         self.filters.append(lambda r: r.get(col) is None if val == "null" else r.get(col) == val)
         return self

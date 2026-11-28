@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
 from app.database import get_supabase
+from app.services.acceso_jugador import exigir_equipo_en_org, exigir_lectura
 from app.models.nutricion import (
     PerfilNutricionalCreate, PerfilNutricionalUpdate, PerfilNutricionalResponse,
     PlantillaNutricionalCreate, PlantillaNutricionalUpdate, PlantillaNutricionalResponse,
@@ -41,6 +42,7 @@ def get_perfil_nutricional(
 ):
     """Obtiene el perfil nutricional de un jugador."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(jugador_id))
     result = (
         supabase.table("perfiles_nutricionales")
         .select("*")
@@ -61,6 +63,8 @@ def upsert_perfil_nutricional(
 ):
     """Crea o actualiza el perfil nutricional de un jugador."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(data.jugador_id))
+    exigir_equipo_en_org(supabase, auth, str(data.equipo_id))
     record = data.model_dump(exclude_unset=True)
     record["jugador_id"] = str(record["jugador_id"])
     record["equipo_id"] = str(record["equipo_id"])
@@ -220,6 +224,8 @@ def list_planes(
 ):
     """Lista planes nutricionales. Filtra por fecha y/o jugador."""
     supabase = get_supabase()
+    if jugador_id:
+        exigir_lectura(supabase, auth, str(jugador_id))
     query = (
         supabase.table("planes_nutricionales_dia")
         .select("*")
@@ -244,6 +250,8 @@ def get_planes_semana(
 ):
     """Obtiene planes de una semana completa."""
     supabase = get_supabase()
+    if jugador_id:
+        exigir_lectura(supabase, auth, str(jugador_id))
     fecha_fin = fecha_inicio + timedelta(days=6)
     query = (
         supabase.table("planes_nutricionales_dia")
@@ -267,6 +275,9 @@ def create_plan(
 ):
     """Crea un plan nutricional diario."""
     supabase = get_supabase()
+    if data.jugador_id:
+        exigir_lectura(supabase, auth, str(data.jugador_id))
+    exigir_equipo_en_org(supabase, auth, str(data.equipo_id))
     record = data.model_dump(exclude_unset=True)
     record["equipo_id"] = str(record["equipo_id"])
     record["fecha"] = record["fecha"].isoformat()
@@ -338,6 +349,9 @@ def copiar_semana(
 ):
     """Copia planes de una semana a otra."""
     supabase = get_supabase()
+    if data.jugador_id:
+        exigir_lectura(supabase, auth, str(data.jugador_id))
+    exigir_equipo_en_org(supabase, auth, str(data.equipo_id))
     fecha_fin_origen = data.fecha_origen + timedelta(days=6)
 
     query = (
@@ -392,6 +406,8 @@ def list_suplementos(
 ):
     """Lista suplementos. Filtra por jugador y/o estado activo."""
     supabase = get_supabase()
+    if jugador_id:
+        exigir_lectura(supabase, auth, str(jugador_id))
     query = (
         supabase.table("suplementacion_jugador")
         .select("*")
@@ -414,6 +430,8 @@ def create_suplemento(
 ):
     """Agrega un suplemento a un jugador."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(data.jugador_id))
+    exigir_equipo_en_org(supabase, auth, str(data.equipo_id))
     record = data.model_dump(exclude_unset=True)
     record["jugador_id"] = str(record["jugador_id"])
     record["equipo_id"] = str(record["equipo_id"])
@@ -475,6 +493,8 @@ def list_composicion(
 ):
     """Historial de composicion corporal."""
     supabase = get_supabase()
+    if jugador_id:
+        exigir_lectura(supabase, auth, str(jugador_id))
     query = (
         supabase.table("composicion_corporal")
         .select("*")
@@ -495,6 +515,8 @@ def create_composicion(
 ):
     """Registra una medicion de composicion corporal."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(data.jugador_id))
+    exigir_equipo_en_org(supabase, auth, str(data.equipo_id))
     record = data.model_dump(exclude_unset=True)
     record["jugador_id"] = str(record["jugador_id"])
     record["equipo_id"] = str(record["equipo_id"])
@@ -530,6 +552,7 @@ def get_nutricion_overview(
     """Vista completa de nutricion para un jugador. Incluye perfil, plan de hoy,
     suplementos activos, ultima composicion, tendencia de peso y recomendaciones."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(jugador_id))
     hoy = date.today().isoformat()
 
     # Perfil

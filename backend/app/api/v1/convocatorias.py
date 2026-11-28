@@ -22,6 +22,7 @@ from app.models import (
     ResumenEquipoConvocatoriasResponse,
 )
 from app.database import get_supabase
+from app.services.acceso_jugador import exigir_lectura
 from app.dependencies import require_permission, AuthContext
 from app.services.partido_ambito import (
     AMBITO_COMPETICION,
@@ -118,6 +119,7 @@ def list_convocatorias_jugador(
     en competición no entran los amistosos.
     """
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(jugador_id))
     ambito_n = normalize_ambito(ambito)
 
     response = supabase.table("convocatorias").select(

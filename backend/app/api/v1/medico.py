@@ -12,6 +12,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File, status
 
 from app.database import get_supabase
+from app.services.acceso_jugador import exigir_equipo_en_org, exigir_lectura
 from app.models import (
     RegistroMedicoCreate,
     RegistroMedicoUpdate,
@@ -119,6 +120,8 @@ def create_registro_medico(
 ):
     """Crea un nuevo registro medico (solo fisio/medico)."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(data.jugador_id))
+    exigir_equipo_en_org(supabase, auth, str(data.equipo_id))
 
     record = data.model_dump(exclude_unset=True)
     record["creado_por"] = auth.user_id
@@ -198,6 +201,10 @@ def list_registros_medicos(
         raise HTTPException(status_code=400, detail="Indica equipo_id o jugador_id")
 
     supabase = get_supabase()
+    if jugador_id:
+        exigir_lectura(supabase, auth, str(jugador_id))
+    else:
+        exigir_equipo_en_org(supabase, auth, str(equipo_id))
 
     query = (
         supabase.table("registros_medicos")

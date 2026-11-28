@@ -233,11 +233,40 @@ def _denegar(supabase, auth, jugador_id, motivo: str, detalle: str):
     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detalle)
 
 
+def _no_encontrado(supabase, auth, jugador_id, motivo: str):
+    """404 sin revelar si existe; el intento contra otro club queda auditado."""
+    if motivo == MOTIVO_OTRA_ORGANIZACION:
+        auditar(
+            supabase, auth, accion="acceso_denegado", entidad_tipo="jugador", entidad_id=jugador_id,
+            datos={"motivo": motivo}, severidad="warning", resultado="denegado",
+        )
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=DETALLE_NO_ENCONTRADO)
+
+
+def exigir_equipo_en_org(supabase, auth, equipo_id) -> dict:
+    """El equipo es de la organización del usuario o 404 (auditado)."""
+    equipo = equipo_en_org(supabase, equipo_id, auth.organizacion_id)
+    if equipo is None:
+        auditar(
+            supabase, auth, accion="acceso_denegado", entidad_tipo="equipo", entidad_id=equipo_id,
+            datos={"motivo": MOTIVO_OTRA_ORGANIZACION}, severidad="warning", resultado="denegado",
+        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Equipo no encontrado")
+    return equipo
+
+
+def equipos_de_org(supabase, organizacion_id) -> list[str]:
+    if not organizacion_id:
+        return []
+    rows = filas(supabase.table("equipos").select("id").eq("organizacion_id", str(organizacion_id)).execute())
+    return [str(r["id"]) for r in rows if r.get("id")]
+
+
 def exigir_lectura(supabase, auth, jugador_id, *, fecha: Optional[date] = None) -> dict:
     """Devuelve la fila del jugador o lanza 404 (otro club) / 403 (otro equipo sin llamamiento)."""
     acceso = resolver_acceso(supabase, auth, str(jugador_id), fecha=fecha)
     if acceso.motivo in _MOTIVOS_404:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=DETALLE_NO_ENCONTRADO)
+        _no_encontrado(supabase, auth, str(jugador_id), acceso.motivo)
     if not acceso.permitido:
         _denegar(supabase, auth, str(jugador_id), acceso.motivo, DETALLE_SIN_LECTURA)
     if acceso.es_llamamiento:
@@ -252,10 +281,59 @@ def exigir_gestion(supabase, auth, jugador_id) -> dict:
     """Modificar o borrar: equipo principal actual, directiva o modo heredado. Un llamamiento no basta."""
     acceso = resolver_acceso(supabase, auth, str(jugador_id))
     if acceso.motivo in _MOTIVOS_404:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=DETALLE_NO_ENCONTRADO)
+        _no_encontrado(supabase, auth, str(jugador_id), acceso.motivo)
     if acceso.motivo not in _MOTIVOS_GESTION:
         _denegar(supabase, auth, str(jugador_id), acceso.motivo, DETALLE_SIN_GESTION)
     return acceso.jugador
+
+
+def exigir_lectura_lote(supabase, auth, jugador_ids: Iterable, *, fecha: Optional[date] = None) -> dict[str, dict]:
+    """Versión por lotes de ``exigir_lectura`` (pocas consultas para toda una plantilla).
+
+    Si alguno es de otro club o no existe: 404. Si alguno es de otro equipo sin acceso: 403.
+    """
+    ids = list(dict.fromkeys(str(j) for j in jugador_ids if j))
+    if not ids:
+        return {}
+    jugadores = {str(j["id"]): j for j in filas(supabase.table("jugadores").select("*").in_("id", ids).execute())}
+    equipos_ids = sorted({str(j["equipo_id"]) for j in jugadores.values() if j.get("equipo_id")})
+    org_de = {}
+    if equipos_ids:
+        org_de = {
+            str(e["id"]): str(e.get("organizacion_id"))
+            for e in filas(supabase.table("equipos").select("id, organizacion_id").in_("id", equipos_ids).execute())
+        }
+    for jid in ids:
+        jugador = jugadores.get(jid)
+        if jugador is None:
+            _no_encontrado(supabase, auth, jid, MOTIVO_NO_EXISTE)
+        if org_de.get(str(jugador.get("equipo_id"))) != str(auth.organizacion_id):
+            _no_encontrado(supabase, auth, jid, MOTIVO_OTRA_ORGANIZACION)
+    if es_directiva(auth) or not llamamientos_obligatorios(supabase, auth.organizacion_id):
+        return jugadores
+    mis_equipos = equipos_staff(supabase, auth.user_id)
+    pendientes = [jid for jid in ids if str(jugadores[jid].get("equipo_id")) not in mis_equipos]
+    if not pendientes:
+        return jugadores
+    historicos: dict[str, set[str]] = {}
+    try:
+        for fila in filas(
+            supabase.table("jugador_equipo_temporada").select("jugador_id, equipo_id")
+            .in_("jugador_id", pendientes).execute()
+        ):
+            historicos.setdefault(str(fila["jugador_id"]), set()).add(str(fila.get("equipo_id")))
+    except Exception:
+        logger.warning("jugador_equipo_temporada no disponible (¿migración 094?)", exc_info=True)
+    cedidos = {
+        str(f["jugador_id"])
+        for f in llamamientos_aceptados(
+            supabase, equipos_destino=mis_equipos, fecha=fecha or date.today(), jugador_ids=pendientes,
+        )
+    }
+    for jid in pendientes:
+        if not (historicos.get(jid, set()) & mis_equipos) and jid not in cedidos:
+            _denegar(supabase, auth, jid, MOTIVO_SIN_ACCESO, DETALLE_SIN_LECTURA)
+    return jugadores
 
 
 def filtrar_legibles(supabase, auth, jugadores: list[dict], *, hoy: Optional[date] = None) -> list[dict]:

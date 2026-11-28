@@ -11,6 +11,7 @@ import logging
 
 from app.models.rpe import WellnessCreate, WellnessResponse, WellnessBulkItem
 from app.database import get_supabase
+from app.services.acceso_jugador import exigir_lectura, exigir_lectura_lote
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
 from app.services.load_calculation_service import recalculate_player_load
@@ -67,6 +68,7 @@ def create_wellness(
 ):
     """Create a wellness-only record (tipo='wellness', rpe=null)."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(data.jugador_id))
 
     row = build_wellness_row(
         jugador_id=str(data.jugador_id),
@@ -199,6 +201,7 @@ def get_player_wellness_history(
     """Get wellness history for a specific player."""
     supabase = get_supabase()
     jid = str(jugador_id)
+    exigir_lectura(supabase, auth, jid)
 
     def _hist(cols: str):
         query = supabase.table("registros_rpe").select(cols).eq(
@@ -376,6 +379,7 @@ def bulk_import_wellness(
         )
 
     supabase = get_supabase()
+    exigir_lectura_lote(supabase, auth, [str(item.jugador_id) for item in items])
 
     rows = [
         build_wellness_row(

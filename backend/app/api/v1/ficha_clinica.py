@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.database import get_supabase
+from app.services.acceso_jugador import exigir_equipo_en_org, exigir_lectura
 from app.dependencies import require_any_permission, AuthContext
 from app.models.ficha_clinica import (
     BloqueEvaluacion,
@@ -48,6 +49,7 @@ def list_evaluaciones(
     ),
 ):
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(jugador_id))
     query = (
         supabase.table("jugador_evaluaciones")
         .select("*")
@@ -76,6 +78,8 @@ def create_evaluacion(
     ),
 ):
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(data.jugador_id))
+    exigir_equipo_en_org(supabase, auth, str(data.equipo_id))
     payload = {
         "jugador_id": str(data.jugador_id),
         "equipo_id": str(data.equipo_id),
@@ -124,6 +128,7 @@ def get_habitos(
     ),
 ):
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(jugador_id))
     try:
         res = (
             supabase.table("jugador_habitos")
@@ -150,6 +155,7 @@ def upsert_habitos(
     ),
 ):
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(jugador_id))
     payload = {k: v for k, v in data.model_dump(exclude_unset=True).items()}
     payload["jugador_id"] = str(jugador_id)
     payload["actualizado_por"] = str(auth.user_id)

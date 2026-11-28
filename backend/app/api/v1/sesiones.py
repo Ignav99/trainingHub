@@ -253,6 +253,7 @@ from app.services.rpe_sync import (
     should_rewrite_session_rpe,
 )
 from app.services.jugador_tipo import is_filial
+from app.services.acceso_jugador import contexto_sesion
 from app.config import get_settings
 
 
@@ -1417,8 +1418,9 @@ def delete_asistencia_jugador(
     jugador_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
-    """Quita un jugador de la convocatoria (idempotente)."""
+    """Quita un jugador de la convocatoria (idempotente). Solo en sesiones del club."""
     supabase = get_supabase()
+    contexto_sesion(supabase, str(sesion_id), auth.organizacion_id)
     supabase.table("asistencias_sesion").delete().eq(
         "sesion_id", str(sesion_id)
     ).eq("jugador_id", str(jugador_id)).execute()

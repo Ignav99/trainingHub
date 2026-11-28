@@ -20,6 +20,12 @@ from app.models import (
     RPESesionJugador,
 )
 from app.database import get_supabase
+from app.services.acceso_jugador import (
+    equipos_de_org,
+    exigir_equipo_en_org,
+    exigir_lectura,
+    exigir_lectura_lote,
+)
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
 from app.services.notification_service import notify_rpe_alerta
@@ -129,19 +135,27 @@ def list_rpe(
     )
 
     if jugador_id:
+        exigir_lectura(supabase, auth, str(jugador_id))
         query = query.eq("jugador_id", str(jugador_id))
 
     if sesion_id:
         query = query.eq("sesion_id", str(sesion_id))
 
-    # Filtrar por equipo (a través de jugadores)
-    if equipo_id:
-        jugadores = supabase.table("jugadores").select("id").eq(
-            "equipo_id", str(equipo_id)
-        ).execute()
-        jugador_ids = [j["id"] for j in jugadores.data]
-        if jugador_ids:
-            query = query.in_("jugador_id", jugador_ids)
+    # Sin jugador concreto: solo jugadores del equipo pedido o, si no hay, de la organización.
+    if not jugador_id:
+        if equipo_id:
+            exigir_equipo_en_org(supabase, auth, str(equipo_id))
+            equipos_ambito = [str(equipo_id)]
+        else:
+            equipos_ambito = equipos_de_org(supabase, auth.organizacion_id)
+        jugadores = (
+            supabase.table("jugadores").select("id").in_("equipo_id", equipos_ambito).execute()
+            if equipos_ambito else None
+        )
+        jugador_ids = [j["id"] for j in ((jugadores.data if jugadores else None) or [])]
+        if not jugador_ids:
+            return RPEListResponse(data=[], total=0, page=page, limit=limit, pages=1)
+        query = query.in_("jugador_id", jugador_ids)
 
     if fecha_desde:
         query = query.gte("fecha", fecha_desde.isoformat())
@@ -258,6 +272,7 @@ def list_rpe_by_jugador(
 ):
     """Lista registros RPE de un jugador, opcionalmente filtrados por tipo."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(jugador_id))
 
     query = supabase.table("registros_rpe").select("*").eq(
         "jugador_id", str(jugador_id)
@@ -488,6 +503,7 @@ def create_rpe(
 ):
     """Crea un nuevo registro RPE."""
     supabase = get_supabase()
+    exigir_lectura(supabase, auth, str(rpe.jugador_id))
 
     data = rpe.model_dump(mode="json")
     data["jugador_id"] = str(data["jugador_id"])
@@ -581,6 +597,7 @@ def create_rpe_batch(
 
     # Check all players are operatively available before allowing RPE
     jugador_ids = list({str(r.jugador_id) for r in registros})
+    exigir_lectura_lote(supabase, auth, jugador_ids)
     jugadores_check = supabase.table("jugadores").select("id, estado, disponibilidad").in_(
         "id", jugador_ids
     ).execute()

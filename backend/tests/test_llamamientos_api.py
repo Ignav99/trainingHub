@@ -2,8 +2,6 @@
 
 from datetime import timedelta
 
-import pytest
-
 from tests.api_harness import (
     ANA_A, DIR, EQ_B, ENT_A, ENT_B, ENT_X, HOY, JUG_A, JUG_B, JUG_USER, JUG_X, club, cliente, con_marcas,
     usuario,
@@ -44,7 +42,6 @@ def test_flujo_completo_pedir_aceptar_cancelar():
         assert b.post(f"/v1/llamamientos/{ll_id}/cancelar").status_code == 409
 
 
-@pytest.mark.xfail(strict=True, reason="El guard de lectura de GET /jugadores/{id} llega en la Task 10: quitar esta marca ahi")
 def test_flujo_da_y_quita_acceso_a_la_ficha():
     fake = con_marcas(club(), "llamamientos_jugador")
     with cliente(fake, usuario(ENT_B)) as b:
