@@ -79,6 +79,7 @@ def list_convocatorias_partido(
     auth: AuthContext = Depends(require_permission(Permission.CONVOCATORIA_READ)),
 ):
     """Lista convocatorias de un partido (incluye media y mi nota de rendimiento)."""
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     response = supabase.table("convocatorias").select(
@@ -245,6 +246,7 @@ def get_convocatoria(
     auth: AuthContext = Depends(require_permission(Permission.CONVOCATORIA_READ)),
 ):
     """Obtiene una convocatoria por ID."""
+    exigir_recurso(get_supabase(), auth, "convocatoria", convocatoria_id)
     supabase = get_supabase()
 
     response = supabase.table("convocatorias").select(
@@ -270,6 +272,7 @@ def upsert_rendimiento_nota(
     Upsert de la nota de rendimiento del CT autenticado (1-10).
     Recalcula la media colaborativa de la convocatoria.
     """
+    exigir_recurso(get_supabase(), auth, "convocatoria", convocatoria_id)
     supabase = get_supabase()
     if not auth.user_id:
         raise HTTPException(status_code=401, detail="Usuario no autenticado")
@@ -316,6 +319,7 @@ def delete_rendimiento_nota(
     auth: AuthContext = Depends(require_permission(Permission.CONVOCATORIA_UPDATE)),
 ):
     """Elimina la nota del CT autenticado y recalcula la media."""
+    exigir_recurso(get_supabase(), auth, "convocatoria", convocatoria_id)
     supabase = get_supabase()
     if not auth.user_id:
         raise HTTPException(status_code=401, detail="Usuario no autenticado")
@@ -335,6 +339,7 @@ def delete_rendimiento_nota(
 
 
 from app.services.medical_availability_service import can_convocar
+from app.services.acceso_recurso import exigir_recurso
 
 
 def _assert_jugador_convocable(supabase, jugador_id: str):
@@ -531,6 +536,7 @@ def update_convocatoria(
     auth: AuthContext = Depends(require_permission(Permission.CONVOCATORIA_UPDATE)),
 ):
     """Actualiza una convocatoria (ej: registrar estadísticas post-partido)."""
+    exigir_recurso(get_supabase(), auth, "convocatoria", convocatoria_id)
     supabase = get_supabase()
 
     existing = supabase.table("convocatorias").select("*").eq(
@@ -580,6 +586,7 @@ def delete_convocatoria(
     auth: AuthContext = Depends(require_permission(Permission.CONVOCATORIA_CREATE)),
 ):
     """Elimina una convocatoria."""
+    exigir_recurso(get_supabase(), auth, "convocatoria", convocatoria_id)
     supabase = get_supabase()
 
     supabase.table("convocatorias").delete().eq(
@@ -595,6 +602,7 @@ async def generate_convocatoria_pdf(
     auth: AuthContext = Depends(require_permission(Permission.EXPORT_DATA)),
 ):
     """Genera un PDF de la convocatoria del partido."""
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     from app.services.pdf_service import generate_convocatoria_pdf as gen_pdf
 
     supabase = get_supabase()

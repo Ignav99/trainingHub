@@ -7,7 +7,7 @@ import logging
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
 from uuid import UUID
 
 from app.models.carga import (
@@ -387,6 +387,10 @@ def trigger_daily_job(
     2. Recalculate training loads for all teams
     """
     from app.services.rfef_scheduler_service import _auto_complete_sessions
+
+    # Recorre TODOS los clubes (como el scheduler): solo la plataforma puede lanzarlo a mano.
+    if getattr(auth.user, "rol", None) != "superadmin_plataforma":
+        raise HTTPException(status_code=403, detail="Solo la plataforma puede lanzar el job diario.")
 
     # Step 1: auto-complete
     completed = _auto_complete_sessions()

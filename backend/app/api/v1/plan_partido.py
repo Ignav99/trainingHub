@@ -17,6 +17,7 @@ from app.models.plan_partido import (
 from app.database import get_supabase
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
+from app.services.acceso_recurso import exigir_recurso, exigir_referencias
 
 router = APIRouter()
 
@@ -28,6 +29,8 @@ def create_plan_partido(
     auth: AuthContext = Depends(require_permission(Permission.MICROCICLO_CREATE)),
 ):
     """Crea un plan de partido para un microciclo."""
+    exigir_recurso(get_supabase(), auth, "microciclo", microciclo_id)
+    exigir_referencias(get_supabase(), auth, partido=plan.partido_id, microciclo=plan.microciclo_id, game_model=plan.game_model_id)
     supabase = get_supabase()
 
     # Verificar que el microciclo existe
@@ -52,6 +55,7 @@ def get_plan_partido(
     auth: AuthContext = Depends(require_permission(Permission.MICROCICLO_READ)),
 ):
     """Obtiene el plan de partido de un microciclo."""
+    exigir_recurso(get_supabase(), auth, "microciclo", microciclo_id)
     supabase = get_supabase()
 
     response = supabase.table("planes_partido").select("*").eq("microciclo_id", str(microciclo_id)).limit(1).single().execute()
@@ -67,6 +71,7 @@ def get_plan_partido_by_id(
     auth: AuthContext = Depends(require_permission(Permission.MICROCICLO_READ)),
 ):
     """Obtiene un plan de partido por su ID."""
+    exigir_recurso(get_supabase(), auth, "plan_partido", plan_id)
     supabase = get_supabase()
 
     response = supabase.table("planes_partido").select("*").eq("id", str(plan_id)).limit(1).single().execute()
@@ -83,6 +88,8 @@ def update_plan_partido(
     auth: AuthContext = Depends(require_permission(Permission.MICROCICLO_UPDATE)),
 ):
     """Actualiza un plan de partido."""
+    exigir_recurso(get_supabase(), auth, "plan_partido", plan_id)
+    exigir_referencias(get_supabase(), auth, game_model=getattr(plan, "game_model_id", None))
     supabase = get_supabase()
 
     existing = supabase.table("planes_partido").select("id").eq("id", str(plan_id)).single().execute()
@@ -105,6 +112,7 @@ def vincular_video_clips(
     auth: AuthContext = Depends(require_permission(Permission.MICROCICLO_UPDATE)),
 ):
     """Vincula video clips a una fase del plan de partido."""
+    exigir_recurso(get_supabase(), auth, "plan_partido", plan_id)
     supabase = get_supabase()
 
     existing = supabase.table("planes_partido").select("id").eq("id", str(plan_id)).single().execute()
@@ -129,6 +137,7 @@ def delete_plan_partido(
     auth: AuthContext = Depends(require_permission(Permission.MICROCICLO_DELETE)),
 ):
     """Elimina un plan de partido."""
+    exigir_recurso(get_supabase(), auth, "plan_partido", plan_id)
     supabase = get_supabase()
     existing = supabase.table("planes_partido").select("id").eq("id", str(plan_id)).single().execute()
     if not existing.data:

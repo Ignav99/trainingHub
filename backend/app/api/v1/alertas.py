@@ -18,6 +18,7 @@ from app.models.plan_partido import (
 from app.database import get_supabase
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
+from app.services.acceso_recurso import exigir_recurso
 
 router = APIRouter()
 
@@ -172,6 +173,7 @@ def update_alerta(
     auth: AuthContext = Depends(require_permission(Permission.MICROCICLO_UPDATE)),
 ):
     """Resuelve o actualiza una alerta."""
+    exigir_recurso(get_supabase(), auth, "alerta", alerta_id)
     supabase = get_supabase()
 
     existing = supabase.table("alertas").select("id").eq("id", str(alerta_id)).single().execute()
@@ -193,6 +195,7 @@ def delete_alerta(
     auth: AuthContext = Depends(require_permission(Permission.MICROCICLO_DELETE)),
 ):
     """Elimina una alerta."""
+    exigir_recurso(get_supabase(), auth, "alerta", alerta_id)
     supabase = get_supabase()
     existing = supabase.table("alertas").select("id").eq("id", str(alerta_id)).single().execute()
     if not existing.data:

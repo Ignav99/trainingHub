@@ -22,6 +22,7 @@ from app.database import get_supabase
 from app.services.abp_delete import release_jugada
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
+from app.services.acceso_recurso import exigir_recurso
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -147,6 +148,7 @@ def get_jugada(
     jugada_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.ABP_READ)),
 ):
+    exigir_recurso(get_supabase(), auth, "abp_jugada", jugada_id)
     supabase = get_supabase()
     response = supabase.table("abp_jugadas").select("*").eq(
         "id", str(jugada_id)
@@ -163,6 +165,7 @@ def update_jugada(
     data: ABPJugadaUpdate,
     auth: AuthContext = Depends(require_permission(Permission.ABP_UPDATE)),
 ):
+    exigir_recurso(get_supabase(), auth, "abp_jugada", jugada_id)
     supabase = get_supabase()
 
     existing = supabase.table("abp_jugadas").select("id").eq(
@@ -192,6 +195,7 @@ def delete_jugada(
     jugada_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.ABP_DELETE)),
 ):
+    exigir_recurso(get_supabase(), auth, "abp_jugada", jugada_id)
     supabase = get_supabase()
     existing = supabase.table("abp_jugadas").select("id").eq(
         "id", str(jugada_id)
@@ -217,6 +221,7 @@ def duplicate_jugada(
     jugada_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.ABP_CREATE)),
 ):
+    exigir_recurso(get_supabase(), auth, "abp_jugada", jugada_id)
     supabase = get_supabase()
     original = supabase.table("abp_jugadas").select("*").eq(
         "id", str(jugada_id)
@@ -243,6 +248,7 @@ def list_partido_jugadas(
     partido_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.ABP_READ)),
 ):
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
     response = supabase.table("abp_partido_jugadas").select(
         "*, abp_jugadas(*)"
@@ -262,6 +268,7 @@ def assign_jugada_to_partido(
     data: ABPPartidoJugadaCreate,
     auth: AuthContext = Depends(require_permission(Permission.ABP_CREATE)),
 ):
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
     row = {
         "partido_id": str(partido_id),
@@ -287,6 +294,7 @@ def unassign_jugada_from_partido(
     jugada_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.ABP_DELETE)),
 ):
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
     supabase.table("abp_partido_jugadas").delete().eq(
         "partido_id", str(partido_id)
@@ -303,6 +311,7 @@ def list_rival_jugadas(
     lado: Optional[str] = None,
     auth: AuthContext = Depends(require_permission(Permission.ABP_READ)),
 ):
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
     query = supabase.table("abp_rival_jugadas").select("*").eq(
         "rival_id", str(rival_id)
@@ -323,6 +332,7 @@ def create_rival_jugada(
     data: ABPRivalJugadaCreate,
     auth: AuthContext = Depends(require_permission(Permission.ABP_CREATE)),
 ):
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
     supabase = get_supabase()
     row = data.model_dump(exclude_none=True)
     row["rival_id"] = str(rival_id)
@@ -343,6 +353,8 @@ def update_rival_jugada(
     data: ABPRivalJugadaUpdate,
     auth: AuthContext = Depends(require_permission(Permission.ABP_UPDATE)),
 ):
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
+    exigir_recurso(get_supabase(), auth, "abp_rival_jugada", jugada_id)
     supabase = get_supabase()
     updates = data.model_dump(exclude_none=True)
     if "fases" in updates:
@@ -364,6 +376,8 @@ def delete_rival_jugada(
     jugada_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.ABP_DELETE)),
 ):
+    exigir_recurso(get_supabase(), auth, "rival", rival_id)
+    exigir_recurso(get_supabase(), auth, "abp_rival_jugada", jugada_id)
     supabase = get_supabase()
     supabase.table("abp_rival_jugadas").delete().eq(
         "id", str(jugada_id)
@@ -378,6 +392,7 @@ def list_sesion_jugadas(
     sesion_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.ABP_READ)),
 ):
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
     response = supabase.table("abp_sesion_jugadas").select(
         "*, abp_jugadas(*)"
@@ -397,6 +412,7 @@ def link_jugada_to_sesion(
     data: ABPSesionJugadaCreate,
     auth: AuthContext = Depends(require_permission(Permission.ABP_CREATE)),
 ):
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
     row = {
         "sesion_id": str(sesion_id),
@@ -416,6 +432,7 @@ def unlink_jugada_from_sesion(
     jugada_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.ABP_DELETE)),
 ):
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
     supabase.table("abp_sesion_jugadas").delete().eq(
         "sesion_id", str(sesion_id)
@@ -431,6 +448,7 @@ def get_partido_plan(
     auth: AuthContext = Depends(require_permission(Permission.ABP_READ)),
 ):
     """Get ABP match plan: comments + assigned plays with jugada data."""
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     # Get plan (comments)
@@ -460,6 +478,7 @@ def save_partido_plan(
     auth: AuthContext = Depends(require_permission(Permission.ABP_CREATE)),
 ):
     """Atomic save: upsert plan comments + replace all jugadas."""
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
     org_id = str(auth.organizacion_id)
     pid = str(partido_id)
@@ -522,6 +541,7 @@ async def get_partido_abp_pdf(
     partido_id: UUID,
     auth: AuthContext = Depends(require_permission(Permission.EXPORT_DATA)),
 ):
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     from app.services.pdf_service import generate_abp_partido_pdf
 
     supabase = get_supabase()

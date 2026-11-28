@@ -14,6 +14,7 @@ from app.database import get_supabase
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
 from app.services.supabase_schema import MISSING_COL_RE, is_missing_column_error
+from app.services.acceso_recurso import exigir_recurso
 
 OPTIONAL_ESTADISTICA_COLS = ("reflexion_entrenador", "stats_periodos")
 
@@ -66,6 +67,7 @@ def get_estadisticas_partido(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_READ)),
 ):
     """Obtiene las estadísticas de un partido. Devuelve objeto vacío si no existe."""
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     response = supabase.table("estadisticas_partido").select("*").eq(
@@ -103,6 +105,7 @@ def upsert_estadisticas_partido(
     auth: AuthContext = Depends(require_permission(Permission.PARTIDO_UPDATE)),
 ):
     """Crea o actualiza las estadísticas de un partido (upsert)."""
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
     supabase = get_supabase()
 
     update_data = data.model_dump(exclude_unset=True, mode="json")

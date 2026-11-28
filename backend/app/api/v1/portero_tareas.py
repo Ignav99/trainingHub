@@ -19,6 +19,7 @@ from app.models.portero_tarea import (
 from app.database import get_supabase
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
+from app.services.acceso_recurso import exigir_recurso
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,7 @@ def list_portero_tareas(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_READ)),
 ):
     """Lista tareas de portero de una sesión."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
     response = (
         supabase.table("portero_tareas")
@@ -52,6 +54,7 @@ def create_portero_tarea(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_CREATE)),
 ):
     """Crea una tarea de portero."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
     row = {
@@ -86,6 +89,8 @@ def update_portero_tarea(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_CREATE)),
 ):
     """Actualiza una tarea de portero."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
+    exigir_recurso(get_supabase(), auth, "portero_tarea", tarea_id)
     supabase = get_supabase()
 
     payload = data.model_dump(exclude_none=True)
@@ -122,6 +127,8 @@ def delete_portero_tarea(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_CREATE)),
 ):
     """Elimina una tarea de portero."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
+    exigir_recurso(get_supabase(), auth, "portero_tarea", tarea_id)
     supabase = get_supabase()
 
     existing = (
@@ -154,6 +161,7 @@ def reorder_portero_tareas(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_CREATE)),
 ):
     """Reordena tareas de portero (batch update de orden)."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
     for item in items:
@@ -181,6 +189,7 @@ def save_portero_tarea_to_library(
     auth: AuthContext = Depends(require_permission(Permission.TASK_CREATE)),
 ):
     """Saves a GK exercise to the main tarea library with POR category."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
     # Find POR category ID
@@ -222,6 +231,7 @@ async def ai_design_portero_tarea(
     auth: AuthContext = Depends(require_permission(Permission.SESSION_CREATE)),
 ):
     """Diseña una tarea de portero con IA."""
+    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     from app.services.ai_factory import call_ai_with_fallback
     from app.services.ai_errors import AIError
 
