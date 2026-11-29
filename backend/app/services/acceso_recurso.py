@@ -56,7 +56,8 @@ RECURSOS: dict[str, Recurso] = {
     "partido": _r("partidos", "Partido no encontrado", (EQUIPO, "equipo_id")),
     "microciclo": _r("microciclos", "Microciclo no encontrado", (EQUIPO, "equipo_id")),
     "alerta": _r("alertas", "Alerta no encontrada", (EQUIPO, "equipo_id")),
-    "conversacion": _r("conversaciones", "Conversación no encontrada", (EQUIPO, "equipo_id")),
+    # Canal del club (sin equipo) por organización; conversaciones de equipo por su equipo.
+    "conversacion": _r("conversaciones", "Conversación no encontrada", (ORGANIZACION, "organizacion_id"), (EQUIPO, "equipo_id")),
     "competicion": _r("rfef_competiciones", "Competición no encontrada", (EQUIPO, "equipo_id")),
     "descanso": _r("descansos", "Descanso no encontrado", (EQUIPO, "equipo_id")),
     "portero_tarea": _r("portero_tareas", "Tarea de portero no encontrada", (EQUIPO, "equipo_id")),
