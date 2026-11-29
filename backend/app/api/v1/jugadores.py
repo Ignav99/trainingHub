@@ -33,6 +33,7 @@ from app.services.acceso_jugador import (
     org_de_equipo,
 )
 from app.services.auditoria_clinica import auditar_lectura_clinica, es_directiva_deportiva
+from app.services.busqueda import limpiar_busqueda
 from app.services.historial_club import historial_club
 from app.services.temporadas import sincronizar_pertenencia
 from app.models.historial_club import HistorialClubResponse
@@ -190,8 +191,9 @@ def list_jugadores(
         # Compat: es_invitado=false ≡ plantilla (tras sync de tipología)
         query = query.eq("es_invitado", False)
 
-    if busqueda:
-        query = query.or_(f"nombre.ilike.%{busqueda}%,apellidos.ilike.%{busqueda}%")
+    termino = limpiar_busqueda(busqueda)
+    if termino:
+        query = query.or_(f"nombre.ilike.%{termino}%,apellidos.ilike.%{termino}%")
 
     query = query.order("apellidos", desc=False)
 
