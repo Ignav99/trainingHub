@@ -31,9 +31,9 @@ export const ICONO_TIPO: Record<string, { icon: typeof Bell; tono: string }> = {
   sesion_creada: { icon: Calendar, tono: 'bg-muted text-muted-foreground' },
   partido_resultado: { icon: Swords, tono: 'bg-muted text-muted-foreground' },
   jugador_lesion: { icon: HeartPulse, tono: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300' },
-  llamamiento_solicitado: { icon: ArrowLeftRight, tono: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' },
-  llamamiento_aceptado: { icon: CheckCircle2, tono: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' },
-  llamamiento_rechazado: { icon: XCircle, tono: 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300' },
+  llamamiento_solicitado: { icon: ArrowLeftRight, tono: 'bg-warning/15 text-foreground' },
+  llamamiento_aceptado: { icon: CheckCircle2, tono: 'bg-success/15 text-success' },
+  llamamiento_rechazado: { icon: XCircle, tono: 'bg-destructive/10 text-destructive' },
   llamamiento_cancelado: { icon: XCircle, tono: 'bg-muted text-muted-foreground' },
   rpe_alerta: { icon: Activity, tono: 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300' },
 }
