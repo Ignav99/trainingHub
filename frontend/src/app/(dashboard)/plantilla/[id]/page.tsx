@@ -25,6 +25,7 @@ import {
   UtensilsCrossed,
   CalendarDays,
   Film,
+  History,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { DetailPageSkeleton } from '@/components/ui/page-skeletons'
@@ -63,6 +64,7 @@ import { isClubAdminRole, isSuperadminRole } from '@/lib/roles'
 import { equipoParaPermisos } from '@/lib/llamamientos'
 import { ProcedenciaBanner } from '@/components/llamamientos/ProcedenciaBanner'
 import { FichaSinAcceso } from '@/components/llamamientos/FichaSinAcceso'
+import { TrayectoriaClub } from '@/components/plantilla/TrayectoriaClub'
 import type { RegistroMedico, CargaDiaria, CargaJugador, WellnessEntry, Convocatoria, ConvocatoriasJugadorStats, NutricionOverview, SuplementacionJugador, EntrenamientoMargenHistory } from '@/types'
 import { FASES_RECUPERACION } from '@/types'
 import {
@@ -87,7 +89,7 @@ export default function JugadorDetailPage() {
   const cal = useAppearance() === 'cal'
   const [saving, setSaving] = useState(false)
   const [isEditing, setIsEditing] = useState(searchParams.get('edit') === 'true')
-  const [activeTab, setActiveTab] = useState<'datos' | 'estadisticas' | 'carga' | 'trabajo' | 'videos'>(
+  const [activeTab, setActiveTab] = useState<'datos' | 'estadisticas' | 'carga' | 'trabajo' | 'videos' | 'trayectoria'>(
     () => tabDesdeUrl(searchParams.get('tab'))
   )
   const [seccionTrabajo, setSeccionTrabajo] = useState<SeccionTrabajo>(
@@ -395,6 +397,7 @@ export default function JugadorDetailPage() {
               ) : null}
             </TabsTrigger>
             <TabsTrigger value="videos">Vídeos</TabsTrigger>
+            <TabsTrigger value="trayectoria">Trayectoria</TabsTrigger>
           </TabsList>
         </Tabs>
       ) : (
@@ -458,8 +461,22 @@ export default function JugadorDetailPage() {
           <Film className="h-4 w-4" />
           Vídeos
         </button>
+        <button
+          onClick={() => setActiveTab('trayectoria')}
+          aria-pressed={activeTab === 'trayectoria'}
+          className={`shrink-0 px-4 py-2 rounded-md text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
+            activeTab === 'trayectoria'
+              ? 'bg-card text-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <History className="h-4 w-4" aria-hidden="true" />
+          Trayectoria
+        </button>
       </div>
       )}
+
+      {activeTab === 'trayectoria' && jugador && <TrayectoriaClub jugadorId={String(jugador.id)} />}
 
       {activeTab === 'videos' && jugador?.equipo_id && (
         <BibliotecaCortesPanel equipoId={jugador.equipo_id} jugadorId={String(jugador.id)} compact />
@@ -921,8 +938,9 @@ const DIETA_LABELS: Record<string, string> = {
   sin_lactosa: 'Sin lactosa',
 }
 
-function tabDesdeUrl(tab: string | null): 'datos' | 'videos' | 'trabajo' {
+function tabDesdeUrl(tab: string | null): 'datos' | 'videos' | 'trabajo' | 'trayectoria' {
   if (tab === 'videos') return 'videos'
+  if (tab === 'trayectoria') return 'trayectoria'
   if (tab === 'trabajo' || tab === 'plan' || tab === 'ficha_clinica' || tab === 'nutricion') return 'trabajo'
   return 'datos'
 }
