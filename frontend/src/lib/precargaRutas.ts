@@ -58,6 +58,9 @@ export function clavesDeRuta(
     case '/partidos':
       if (!equipoId) return []
       return [clave('/partidos', { equipo_id: equipoId, orden: 'fecha', direccion: 'desc', limit: 50 })]
+    case '/llamamientos':
+      // llamamientos/page.tsx: useSWR('/llamamientos') sin parámetros
+      return ['/llamamientos']
     default:
       return []
   }
