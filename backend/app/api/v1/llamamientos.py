@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.database import get_supabase
 from app.dependencies import AuthContext, require_permission
+from app.models.canal_club import CanalDetalleResponse
 from app.models.llamamiento import (
     EstadoLlamamiento,
     LlamamientoCreate,
@@ -19,6 +20,7 @@ from app.models.llamamiento import (
     LlamamientosBandejaResponse,
 )
 from app.security.permissions import Permission
+from app.services import canal_club
 from app.services import llamamientos as servicio
 
 router = APIRouter()
@@ -105,3 +107,12 @@ def cancelar_llamamiento(
         motivo=payload.motivo if payload else None, hoy=date.today(),
     )
     return LlamamientoResponse(**fila)
+
+
+@router.post("/{llamamiento_id}/conversacion", response_model=CanalDetalleResponse)
+def abrir_conversacion_llamamiento(llamamiento_id: UUID, auth: AuthContext = Depends(_LEER)):
+    """Conversación previa entre quien pide y el equipo de origen (se crea la primera vez).
+
+    El servicio filtra por la organización del usuario (otro club: 404) y exige ser parte.
+    """
+    return canal_club.abrir_hilo_llamamiento(get_supabase(), auth, str(llamamiento_id))
