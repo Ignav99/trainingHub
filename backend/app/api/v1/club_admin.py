@@ -22,6 +22,7 @@ from app.models.usuario import EquipoDetalleResponse
 from app.security.permissions import Permission
 from app.services.base_jugadores import base_jugadores
 from app.services.audit_service import log_action
+from app.services.busqueda import limpiar_busqueda
 from app.services.temporadas import nombre_temporada
 
 logger = logging.getLogger(__name__)
@@ -964,18 +965,37 @@ def club_list_jugadores(
     equipo_id: Optional[str] = None,
     search: Optional[str] = None,
     categoria: Optional[str] = Query(None, max_length=50),
-    temporada: Optional[str] = Query(None, max_length=20),
+    temporada: Optional[str] = Query(None, max_length=20, description="Solo clubes sin migración 094 (sin ids de temporada)"),
+    temporada_id: Optional[UUID] = None,
     estado: Optional[str] = Query(None, max_length=30),
     page: int = Query(1, ge=1),
     limit: int = Query(50, ge=1, le=200),
     user: UsuarioResponse = Depends(require_club_admin),
 ):
-    """Base de jugadores de todos los equipos del club con filtros (equipo, categoría, temporada, estado)."""
+    """Base de jugadores de todos los equipos del club con filtros (equipo, categoría, temporada, estado).
+
+    ``temporada_id`` filtra por ``equipos.temporada_id`` (la temporada debe ser del club: si no, 404).
+    Sin ``temporada_id`` ni ``temporada``: todas las temporadas.
+    """
     supabase = get_supabase()
     org_id = str(user.organizacion_id)
 
+    if temporada_id is not None:
+        try:
+            propia = (
+                supabase.table("temporadas").select("id").eq("id", str(temporada_id))
+                .eq("organizacion_id", org_id).limit(1).execute()
+            ).data or []
+        except Exception:
+            logger.warning("club/jugadores: tabla temporadas no disponible (¿migración 094?)", exc_info=True)
+            propia = []
+        if not propia:
+            raise HTTPException(status_code=404, detail="Temporada no encontrada")
+
+    # temporada_id solo existe tras la migración 094 (si se pidió, la temporada ya se resolvió).
+    columnas = "id, categoria, temporada, activo" + (", temporada_id" if temporada_id is not None else "")
     equipos = (
-        supabase.table("equipos").select("id, categoria, temporada, activo").eq("organizacion_id", org_id).execute()
+        supabase.table("equipos").select(columnas).eq("organizacion_id", org_id).execute()
     ).data or []
     team_ids = [str(t["id"]) for t in equipos]
     if not team_ids:
@@ -988,7 +1008,8 @@ def club_list_jugadores(
         str(t["id"]) for t in equipos
         if (not equipo_id or str(t["id"]) == equipo_id)
         and (not categoria or (t.get("categoria") or "") == categoria)
-        and (objetivo is None or nombre_temporada(t.get("temporada")) == objetivo)
+        and (temporada_id is None or str(t.get("temporada_id") or "") == str(temporada_id))
+        and (temporada_id is not None or objetivo is None or nombre_temporada(t.get("temporada")) == objetivo)
     ]
     if not candidatos:
         return {"data": [], "total": 0}
@@ -1005,8 +1026,9 @@ def club_list_jugadores(
     )
     if estado:
         query = query.eq("estado", estado)
-    if search:
-        query = query.or_(f"nombre.ilike.%{search}%,apellidos.ilike.%{search}%")
+    termino = limpiar_busqueda(search)
+    if termino:
+        query = query.or_(f"nombre.ilike.%{termino}%,apellidos.ilike.%{termino}%")
     query = query.order("apellidos")
 
     offset = (page - 1) * limit

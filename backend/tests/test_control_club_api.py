@@ -159,3 +159,32 @@ def test_directiva_uuid_mal_formado_en_cierre_422():
     with cliente(club(), usuario(DIR)) as http:
         assert http.post("/v1/equipos/no-es-uuid/nueva-temporada", json={"temporada": "2027/28"}).status_code == 422
         assert http.get("/v1/equipos/no-es-uuid/plantilla-temporada").status_code == 422
+
+
+TEMP_VIEJA = "07000000-0000-4000-8000-0000000000c1"
+
+
+def test_jugadores_filtra_por_temporada_id_y_no_por_texto():
+    fake = club()
+    fake.tables["temporadas"].append({"id": TEMP_VIEJA, "organizacion_id": ORG, "nombre": "2025/26",
+                                      "fecha_inicio": "2025-07-01", "fecha_fin": "2026-06-30", "activa": False})
+    # Texto de equipos.temporada desalineado con su temporada_id: manda el id.
+    for e in fake.tables["equipos"]:
+        if e["id"] == EQ_B:
+            e["temporada"] = "Temporada 26-27"
+    with cliente(fake, usuario(DIR)) as http:
+        actual = http.get("/v1/club/jugadores", params={"temporada_id": TEMP_1}).json()
+        vieja = http.get("/v1/club/jugadores", params={"temporada_id": TEMP_VIEJA}).json()
+        todas = http.get("/v1/club/jugadores").json()
+    assert actual["total"] == 4
+    assert vieja["total"] == 0
+    assert todas["total"] == 4
+
+
+def test_jugadores_temporada_id_ajena_404_y_mal_formada_422():
+    from tests.api_harness import TEMP_X
+
+    with cliente(club(), usuario(DIR)) as http:
+        assert http.get("/v1/club/jugadores", params={"temporada_id": TEMP_X}).status_code == 404
+        assert http.get("/v1/club/jugadores", params={"temporada_id": "no-es-uuid"}).status_code == 422
+
