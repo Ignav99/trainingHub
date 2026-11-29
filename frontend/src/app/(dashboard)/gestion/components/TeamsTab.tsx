@@ -5,7 +5,9 @@ import Link from 'next/link'
 import { Plus, Loader2, Trophy } from 'lucide-react'
 import { toast } from 'sonner'
 import { clubAdminApi } from '@/lib/api/clubAdmin'
+import { Button } from '@/components/ui/button'
 import type { ClubEquipo } from './types'
+import { CierreTemporadaWizard } from './CierreTemporadaWizard'
 
 export default function TeamsTab() {
   const [equipos, setEquipos] = useState<ClubEquipo[]>([])
@@ -17,6 +19,9 @@ export default function TeamsTab() {
   const [newCat, setNewCat] = useState('')
   const [newTemp, setNewTemp] = useState('')
   const [creating, setCreating] = useState(false)
+
+  // Cierre de temporada (asistente)
+  const [cerrando, setCerrando] = useState<ClubEquipo | null>(null)
 
   useEffect(() => { loadData() }, [])
 
@@ -120,40 +125,33 @@ export default function TeamsTab() {
       {/* Team cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {equipos.map((eq) => (
-          <Link
-            key={eq.id}
-            href={`/gestion/equipos/${eq.id}`}
-            className="block bg-white rounded-xl border p-4 hover:shadow-sm transition-shadow"
-          >
-            <div className="flex items-start justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center">
-                  <Trophy className="h-4 w-4 text-blue-600" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-semibold text-gray-900">{eq.nombre}</h4>
-                  {eq.categoria && <p className="text-xs text-gray-500">{eq.categoria}</p>}
+          <div key={eq.id} className="cal-linea flex flex-col bg-card">
+            <Link href={`/gestion/equipos/${eq.id}`} className="block flex-1 p-4 hover:bg-accent/40 transition-colors">
+              <div className="mb-3 flex items-center gap-2">
+                <Trophy className="h-4 w-4 flex-none text-muted-foreground" aria-hidden="true" />
+                <div className="min-w-0">
+                  <h4 className="truncate text-sm font-semibold text-foreground">{eq.nombre}</h4>
+                  {eq.categoria && <p className="text-xs text-muted-foreground">{eq.categoria}</p>}
                 </div>
               </div>
-            </div>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="bg-gray-50 rounded-lg p-2">
-                <p className="text-lg font-bold text-gray-900 tabular-nums">{eq.num_jugadores}</p>
-                <p className="text-[10px] text-gray-500">Jugadores</p>
+              <dl className="grid grid-cols-3 gap-2 text-center">
+                <div><dt className="cal-rotulo text-muted-foreground">Jugadores</dt><dd className="text-lg font-bold tabular-nums text-foreground">{eq.num_jugadores}</dd></div>
+                <div><dt className="cal-rotulo text-muted-foreground">Staff</dt><dd className="text-lg font-bold tabular-nums text-foreground">{eq.num_staff}</dd></div>
+                <div><dt className="cal-rotulo text-muted-foreground">Sesiones</dt><dd className="text-lg font-bold tabular-nums text-foreground">{eq.total_sesiones}</dd></div>
+              </dl>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {eq.temporada ? `Temporada ${eq.temporada}` : 'Sin temporada'}
+                {eq.activo ? '' : ' · cerrado'}
+              </p>
+            </Link>
+            {eq.activo && (
+              <div className="border-t border-border p-2">
+                <Button variant="ghost" className="min-h-10 w-full" onClick={() => setCerrando(eq)}>
+                  Cerrar temporada…
+                </Button>
               </div>
-              <div className="bg-gray-50 rounded-lg p-2">
-                <p className="text-lg font-bold text-gray-900 tabular-nums">{eq.num_staff}</p>
-                <p className="text-[10px] text-gray-500">Staff</p>
-              </div>
-              <div className="bg-gray-50 rounded-lg p-2">
-                <p className="text-lg font-bold text-gray-900 tabular-nums">{eq.total_sesiones}</p>
-                <p className="text-[10px] text-gray-500">Sesiones</p>
-              </div>
-            </div>
-            {eq.temporada && (
-              <p className="text-xs text-gray-400 mt-2">Temporada: {eq.temporada}</p>
             )}
-          </Link>
+          </div>
         ))}
       </div>
 
@@ -163,6 +161,15 @@ export default function TeamsTab() {
           <p className="text-sm">No hay equipos. Crea el primero.</p>
         </div>
       )}
+
+      <CierreTemporadaWizard
+        equipo={cerrando}
+        onCerrar={() => setCerrando(null)}
+        onHecho={() => {
+          setCerrando(null)
+          loadData()
+        }}
+      />
     </div>
   )
 }

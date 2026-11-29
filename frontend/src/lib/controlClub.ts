@@ -221,11 +221,96 @@ export function resumenCierre(jugadorIds: string[], decisiones: Record<string, D
 
 export function validarCierre(actual: string | null | undefined, nueva: string, decisiones: Record<string, DecisionCierre>): string | null {
   if (!nueva.trim()) return 'Indica la nueva temporada.'
+  // Espejo de NuevaTemporadaRequest.temporada (min_length=2, max_length=20).
+  if (nueva.trim().length < 2 || nueva.trim().length > 20) return 'La temporada debe tener entre 2 y 20 caracteres (por ejemplo 2027/28).'
   if (normalizarTemporada(nueva) === normalizarTemporada(actual)) return 'La nueva temporada debe ser distinta de la actual.'
   if (Object.values(decisiones).some((d) => d.tipo === 'promociona' && !d.equipoId)) {
     return 'Elige a qué equipo sube cada jugador promocionado.'
   }
   return null
+}
+
+/**
+ * Solo se promociona a equipos activos del propio club (los de /club/equipos) y nunca al
+ * equipo que se cierra. El backend descarta en silencio un destino ajeno: aquí se bloquea antes.
+ */
+export function validarDestinos(
+  jugadorIds: string[],
+  decisiones: Record<string, DecisionCierre>,
+  destinosValidos: string[],
+  equipoActualId: string,
+): string | null {
+  for (const id of jugadorIds) {
+    const d = decisiones[id]
+    if (d?.tipo !== 'promociona') continue
+    if (!d.equipoId) return 'Elige a qué equipo sube cada jugador promocionado.'
+    if (d.equipoId === equipoActualId || destinosValidos.indexOf(d.equipoId) === -1) {
+      return 'Solo puedes mover jugadores a otro equipo activo de tu club. Revisa los destinos.'
+    }
+  }
+  return null
+}
+
+export interface ErrorCierre {
+  mensaje: string
+  /** Sin respuesta o fallo del servidor: el cierre pudo aplicarse en parte. Hay que comprobar antes de reintentar. */
+  incierto: boolean
+}
+
+/** status undefined = sin respuesta (red o timeout). */
+export function errorCierre(status: number | undefined, mensaje?: string): ErrorCierre {
+  const m = (mensaje ?? '').trim()
+  if (status === undefined) {
+    return { mensaje: 'Se perdió la conexión mientras se cerraba la temporada.', incierto: true }
+  }
+  if (status === 400 || status === 422) {
+    return { mensaje: m && m !== 'Bad Request' ? m : 'Revisa los datos de la nueva temporada.', incierto: false }
+  }
+  if (status === 403) {
+    const generico = !m || m.startsWith('Permisos insuficientes') || m.startsWith('No tenés permiso') || m.startsWith('Acceso restringido')
+    return { mensaje: generico ? 'No tienes permiso para cerrar la temporada de este equipo.' : m, incierto: false }
+  }
+  if (status === 404) {
+    return { mensaje: 'Este equipo ya no existe o no es de tu club. Recarga Equipos.', incierto: false }
+  }
+  if (status >= 500) {
+    return { mensaje: 'El servidor falló mientras se cerraba la temporada.', incierto: true }
+  }
+  return { mensaje: m || 'No se pudo cerrar la temporada. Inténtalo de nuevo.', incierto: false }
+}
+
+export type EstadoTrasFallo = 'cerrado' | 'a_medias' | 'sin_cambios'
+
+/**
+ * Tras un fallo incierto, mira los equipos activos del club (/club/equipos solo devuelve activos).
+ * El backend desactiva el equipo antiguo en el último paso: si ya no está activo, el cierre terminó.
+ * Si apareció un equipo nuevo de la temporada pedida pero el antiguo sigue activo, quedó a medias
+ * y reintentar duplicaría el equipo.
+ */
+export function estadoTrasFallo(
+  activos: Array<{ id: string; temporada?: string | null }>,
+  equipoId: string,
+  idsAntes: string[],
+  nueva: string,
+): EstadoTrasFallo {
+  if (!activos.some((e) => e.id === equipoId)) return 'cerrado'
+  const objetivo = normalizarTemporada(nueva)
+  const creado = activos.some((e) => idsAntes.indexOf(e.id) === -1 && normalizarTemporada(e.temporada) === objetivo)
+  return creado ? 'a_medias' : 'sin_cambios'
+}
+
+/** Aviso si el backend movió menos jugadores de los pedidos (p. ej. alguien cambió de equipo entretanto). */
+export function avisoMovimientos(
+  plan: { jugadores_continuan: string[]; promociones: unknown[] },
+  r: { jugadores_movidos: number; jugadores_promocionados: number },
+): string | null {
+  const faltanSiguen = plan.jugadores_continuan.length - r.jugadores_movidos
+  const faltanSuben = plan.promociones.length - r.jugadores_promocionados
+  if (faltanSiguen <= 0 && faltanSuben <= 0) return null
+  const partes: string[] = []
+  if (faltanSiguen > 0) partes.push(`${faltanSiguen} de los que seguían`)
+  if (faltanSuben > 0) partes.push(`${faltanSuben} de los que cambiaban de equipo`)
+  return `No se movieron ${partes.join(' ni ')}: ya no estaban en el equipo. Revísalos en Jugadores.`
 }
 
 // ─── Línea de tiempo ─────────────────────────────────────────────────────────

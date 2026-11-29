@@ -12,6 +12,10 @@ import {
   siguienteTemporada,
   temporadaPorFecha,
   validarCierre,
+  validarDestinos,
+  errorCierre,
+  estadoTrasFallo,
+  avisoMovimientos,
   type ClubJugadorControl,
   type HistorialClub,
 } from './controlClub.ts'
@@ -88,6 +92,42 @@ describe('cierre de temporada', () => {
     assert.equal(validarCierre('2026/27', '2026-2027', {}), 'La nueva temporada debe ser distinta de la actual.')
     assert.equal(validarCierre('2026/27', '2027/28', { a: { tipo: 'promociona', equipoId: '' } }), 'Elige a qué equipo sube cada jugador promocionado.')
     assert.equal(validarCierre('2026/27', '2027/28', {}), null)
+    assert.match(validarCierre('2026/27', 'x', {}) ?? '', /entre 2 y 20/)
+    assert.match(validarCierre('2026/27', '2027/28 temporada larga', {}) ?? '', /entre 2 y 20/)
+  })
+  it('solo promociona a equipos activos del club y nunca al que se cierra', () => {
+    const dest = ['eB', 'eC']
+    assert.equal(validarDestinos(ids, { b: { tipo: 'promociona', equipoId: 'eB' } }, dest, 'eA'), null)
+    assert.match(validarDestinos(ids, { b: { tipo: 'promociona', equipoId: 'eX' } }, dest, 'eA') ?? '', /de tu club/)
+    assert.match(validarDestinos(ids, { b: { tipo: 'promociona', equipoId: 'eA' } }, ['eA', 'eB'], 'eA') ?? '', /de tu club/)
+    assert.match(validarDestinos(ids, { b: { tipo: 'promociona', equipoId: '' } }, dest, 'eA') ?? '', /Elige/)
+    // Decisiones de jugadores que ya no están en la lista no bloquean.
+    assert.equal(validarDestinos(ids, { z: { tipo: 'promociona', equipoId: 'eX' } }, dest, 'eA'), null)
+  })
+  it('errores en castellano; sin respuesta y 5xx son inciertos', () => {
+    assert.deepEqual(errorCierre(undefined), { mensaje: 'Se perdió la conexión mientras se cerraba la temporada.', incierto: true })
+    assert.equal(errorCierre(503).incierto, true)
+    assert.equal(errorCierre(500).incierto, true)
+    assert.deepEqual(errorCierre(400, 'La nueva temporada debe ser distinta de la actual'), {
+      mensaje: 'La nueva temporada debe ser distinta de la actual', incierto: false,
+    })
+    assert.equal(errorCierre(403, 'Permisos insuficientes: config_team').mensaje, 'No tienes permiso para cerrar la temporada de este equipo.')
+    assert.equal(errorCierre(403, 'Has alcanzado el límite de equipos de tu plan').mensaje, 'Has alcanzado el límite de equipos de tu plan')
+    assert.deepEqual(errorCierre(404, 'Equipo no encontrado'), { mensaje: 'Este equipo ya no existe o no es de tu club. Recarga Equipos.', incierto: false })
+  })
+  it('tras un fallo incierto distingue cerrado, a medias y sin cambios', () => {
+    const antes = ['eA', 'eB']
+    assert.equal(estadoTrasFallo([{ id: 'eB' }, { id: 'eN', temporada: '2027/28' }], 'eA', antes, '2027-28'), 'cerrado')
+    assert.equal(estadoTrasFallo([{ id: 'eA' }, { id: 'eB' }, { id: 'eN', temporada: '2027-2028' }], 'eA', antes, '2027/28'), 'a_medias')
+    assert.equal(estadoTrasFallo([{ id: 'eA' }, { id: 'eB', temporada: '2027/28' }], 'eA', antes, '2027/28'), 'sin_cambios')
+  })
+  it('avisa si se movieron menos jugadores de los pedidos', () => {
+    const plan = { jugadores_continuan: ['a', 'b'], promociones: [{}] }
+    assert.equal(avisoMovimientos(plan, { jugadores_movidos: 2, jugadores_promocionados: 1 }), null)
+    assert.equal(
+      avisoMovimientos(plan, { jugadores_movidos: 1, jugadores_promocionados: 0 }),
+      'No se movieron 1 de los que seguían ni 1 de los que cambiaban de equipo: ya no estaban en el equipo. Revísalos en Jugadores.',
+    )
   })
 })
 
