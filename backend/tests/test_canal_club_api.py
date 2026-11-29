@@ -350,3 +350,71 @@ def test_chat_heredado_sigue_igual_para_conversaciones_sin_ambito(fake):
                 {"conversacion_id": conv, "contenido": "otro"}).status_code == 201
     assert _req(fake, H.ENT_A, "put", f"/comunicacion/mensajes/{msg}", params={"contenido": "editado"}).status_code == 200
     assert _req(fake, H.ENT_A, "delete", f"/comunicacion/mensajes/{msg}").status_code == 204
+
+
+# ------------------------------------------------- revisión adversarial Fase 4 --
+
+def _texto_de_avisos(fake) -> str:
+    return " | ".join(
+        f"{n.get('titulo') or ''} {n.get('contenido') or ''}" for n in fake.tables["notificaciones"]
+    )
+
+
+def test_los_avisos_no_copian_el_texto_del_mensaje_ni_tras_borrar_o_editar(fake):
+    canales = _canales(fake, H.DIR)
+    aviso = _enviar(fake, H.DIR, canales["avisos"]["id"], "Cese del entrenador del juvenil").json()
+    mencion = _enviar(fake, H.ENT_A, canales["general"]["id"], f"@[Usuario b1]({H.ENT_B}) lesión grave de Ana").json()
+    ll = H.llamamiento(fake, estado="pendiente")
+    hilo = _req(fake, H.ENT_B, "post", f"/llamamientos/{ll['id']}/conversacion").json()
+    _req(fake, H.ENT_A, "post", f"/llamamientos/{ll['id']}/conversacion")
+    _enviar(fake, H.ENT_B, hilo["id"], "La familia pide discreción")
+    tipos = {n["tipo"] for n in fake.tables["notificaciones"]}
+    assert {"aviso_club", "mencion_canal", "mensaje_llamamiento"} <= tipos
+    assert _req(fake, H.DIR, "delete", _url_mensaje(canales["avisos"], aviso)).status_code == 200
+    assert _req(fake, H.ENT_A, "patch", _url_mensaje(canales["general"], mencion),
+                {"contenido": "corregido"}).status_code == 200
+    texto = _texto_de_avisos(fake)
+    for secreto in ("Cese", "lesión", "discreción"):
+        assert secreto not in texto, texto
+    avisos = [n for n in fake.tables["notificaciones"] if n["tipo"] == "aviso_club"]
+    assert avisos and all(n["titulo"] == "Aviso del club" for n in avisos)
+    assert all(n.get("url") and n["entidad_id"] for n in fake.tables["notificaciones"])
+
+
+def test_quien_deja_de_ser_parte_del_llamamiento_no_ve_el_hilo_ni_recibe_avisos(fake):
+    # ANA_A resuelve en el equipo de origen mientras es segunda entrenadora.
+    fila = next(r for r in fake.tables["usuarios_equipos"] if r["usuario_id"] == H.ANA_A)
+    fila["rol_en_equipo"] = "segundo_entrenador"
+    ll = H.llamamiento(fake, estado="pendiente")
+    url = f"/llamamientos/{ll['id']}/conversacion"
+    hilo = _req(fake, H.ENT_B, "post", url).json()
+    assert _req(fake, H.ANA_A, "post", url).status_code == 200
+    assert _req(fake, H.DIR, "post", url).status_code == 200
+    assert [h["id"] for h in _req(fake, H.ANA_A, "get", "/comunicacion/canales").json()["hilos"]] == [hilo["id"]]
+    # Deja de resolver en el origen: sigue en el club, pero ya no es parte del llamamiento.
+    fila["rol_en_equipo"] = "analista"
+    assert _req(fake, H.ANA_A, "get", "/comunicacion/canales").json()["hilos"] == []
+    assert _enviar(fake, H.ENT_B, hilo["id"], "¿Y el jueves?").status_code == 201
+    avisados = {n["usuario_id"] for n in fake.tables["notificaciones"] if n["tipo"] == "mensaje_llamamiento"}
+    assert avisados == {H.ENT_A, H.DIR}
+    assert [h["id"] for h in _req(fake, H.ENT_A, "get", "/comunicacion/canales").json()["hilos"]] == [hilo["id"]]
+    assert [h["id"] for h in _req(fake, H.DIR, "get", "/comunicacion/canales").json()["hilos"]] == [hilo["id"]]
+    assert [h["id"] for h in _req(fake, H.ENT_B, "get", "/comunicacion/canales").json()["hilos"]] == [hilo["id"]]
+
+
+def test_listar_carga_los_llamamientos_de_una_vez(fake, monkeypatch):
+    for jugador in (H.JUG_A, H.JUG_A2, H.JUG_A3):
+        ll = H.llamamiento(fake, estado="pendiente", jugador=jugador)
+        assert _req(fake, H.ENT_B, "post", f"/llamamientos/{ll['id']}/conversacion").status_code == 200
+    original = fake.table
+    lecturas = []
+
+    def contar(nombre):
+        if nombre == "llamamientos_jugador":
+            lecturas.append(nombre)
+        return original(nombre)
+
+    monkeypatch.setattr(fake, "table", contar)
+    resultado = canal.listar(fake, H.auth_de(H.ENT_B))
+    assert len(resultado["hilos"]) == 3
+    assert len(lecturas) == 1

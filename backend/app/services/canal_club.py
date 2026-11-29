@@ -31,6 +31,7 @@ from app.services.acceso_jugador import (
     filas,
 )
 from app.services.acceso_recurso import exigir_recurso
+from app.services.sesion_create import is_unique_violation
 from app.services.supabase_schema import is_missing_column_error
 
 logger = logging.getLogger(__name__)
@@ -211,9 +212,15 @@ def canales_del_club(supabase, auth) -> list[dict]:
                 "creado_por": str(auth.user_id),
                 "activa": True,
             }).execute()
-        except Exception:
-            # Otra petición lo creó a la vez (índice único por club y ámbito): se relee.
-            logger.info("Canal %s del club %s creado por otra petición", ambito, org)
+        except Exception as exc:
+            if is_unique_violation(exc):
+                # Otra petición lo creó a la vez (índice único por club y ámbito): se relee.
+                logger.info("Canal %s del club %s creado por otra petición", ambito, org)
+                continue
+            if is_missing_column_error(exc):
+                raise CanalError(503, MSG_SIN_MIGRACION) from exc
+            logger.error("No se pudo crear el canal %s del club %s", ambito, org, exc_info=True)
+            raise
     if faltan:
         rows = _leer_canales(supabase, org)
     orden = {a: i for i, a in enumerate(AMBITOS_CLUB)}
@@ -237,15 +244,50 @@ def _llamamiento_de(supabase, auth, conversacion: dict) -> dict:
     return rows[0]
 
 
-def es_parte_llamamiento(supabase, auth, llamamiento: dict) -> bool:
-    """Directiva, quien lo pidió, staff del equipo que llama o resolutores del equipo de origen."""
-    if es_directiva(auth):
+def _roles_por_equipo(supabase, user_id) -> dict[str, set[str]]:
+    """Roles del usuario en cada equipo (una consulta, para juzgar varios llamamientos)."""
+    roles: dict[str, set[str]] = {}
+    for r in filas(
+        supabase.table("usuarios_equipos").select("equipo_id, rol_en_equipo").eq("usuario_id", str(user_id)).execute()
+    ):
+        if r.get("equipo_id") and r.get("rol_en_equipo"):
+            roles.setdefault(str(r["equipo_id"]), set()).add(r["rol_en_equipo"])
+    return roles
+
+
+def _es_parte(auth, llamamiento: dict, roles: dict[str, set[str]]) -> bool:
+    if es_directiva(auth) or llamamientos_srv.directiva_resolutora(auth):
         return True
     if str(llamamiento.get("solicitado_por")) == str(auth.user_id):
         return True
-    if llamamientos_srv.es_staff_de(supabase, auth.user_id, llamamiento["equipo_destino_id"]):
+    if roles.get(str(llamamiento.get("equipo_destino_id")), set()) - ROLES_NO_STAFF:
         return True
-    return llamamientos_srv.puede_resolver(supabase, auth, llamamiento["equipo_origen_id"])
+    return bool(roles.get(str(llamamiento.get("equipo_origen_id")), set()) & llamamientos_srv.roles_resolutores())
+
+
+def es_parte_llamamiento(supabase, auth, llamamiento: dict) -> bool:
+    """Directiva, quien lo pidió, staff del equipo que llama o resolutores del equipo de origen.
+
+    Se juzga con los roles de HOY: quien dejó el equipo deja de ser parte aunque siga en
+    ``conversacion_participantes``."""
+    return _es_parte(auth, llamamiento, _roles_por_equipo(supabase, auth.user_id))
+
+
+def partes_llamamiento(supabase, llamamiento: dict, organizacion_id) -> set[str]:
+    """Quien lo pidió, resolutores del origen, staff del destino y directiva del club."""
+    staff_destino = {
+        str(r["usuario_id"]) for r in filas(
+            supabase.table("usuarios_equipos").select("usuario_id, rol_en_equipo")
+            .eq("equipo_id", str(llamamiento["equipo_destino_id"])).execute()
+        )
+        if r.get("usuario_id") and r.get("rol_en_equipo") not in ROLES_NO_STAFF
+    }
+    return (
+        {str(llamamiento.get("solicitado_por"))}
+        | set(llamamientos_srv.resolutores_de(supabase, llamamiento["equipo_origen_id"]))
+        | staff_destino
+        | set(llamamientos_srv._directiva_de(supabase, organizacion_id))
+    )
 
 
 def exigir_conversacion(supabase, auth, conversacion_id) -> dict:
@@ -282,10 +324,6 @@ def puede_fijar(auth, conversacion: dict) -> bool:
 def menciones(contenido: str) -> list[str]:
     """Ids mencionados (``@[Nombre](uuid)``) en orden, sin repetir, en minúsculas."""
     return list(dict.fromkeys(uid.lower() for _, uid in MENCION_RE.findall(contenido or "")))
-
-
-def _texto_plano(contenido: str) -> str:
-    return MENCION_RE.sub(lambda m: "@" + m.group(1), contenido or "")
 
 
 def _entidades(supabase, mensajes: list[dict]) -> dict[tuple[str, str], dict]:
@@ -387,6 +425,33 @@ def _resumen(conversacion: dict, auth, no_leidos: int) -> dict:
     }
 
 
+def _hilos_vigentes(supabase, auth, hilos: list[dict]) -> list[dict]:
+    """Solo los hilos de llamamientos de los que el usuario sigue siendo parte (máx. 20).
+
+    Los llamamientos se cargan de una vez y los roles del usuario también: sin N+1."""
+    refs = sorted({str(h["referencia_id"]) for h in hilos if h.get("referencia_id")})
+    if not refs:
+        return []
+    try:
+        llamamientos = {
+            str(ll["id"]): ll for ll in filas(
+                supabase.table("llamamientos_jugador").select("*")
+                .in_("id", refs).eq("organizacion_id", _org(auth)).execute()
+            )
+        }
+    except Exception as exc:
+        if is_missing_column_error(exc):
+            return []  # sin la 094 no hay llamamientos de los que ser parte
+        raise
+    roles = _roles_por_equipo(supabase, auth.user_id)
+    vigentes = [
+        h for h in hilos
+        if str(h.get("referencia_id")) in llamamientos
+        and _es_parte(auth, llamamientos[str(h["referencia_id"])], roles)
+    ]
+    return vigentes[:MAX_HILOS]
+
+
 def listar(supabase, auth) -> dict:
     """#general, #avisos y mis hilos de llamamiento (los 20 más recientes) con no leídos."""
     org = _org(auth)
@@ -405,10 +470,10 @@ def listar(supabase, auth) -> dict:
             leido[cid] = ahora
     ids_canales = {str(c["id"]) for c in canales}
     otros = [cid for cid in leido if cid not in ids_canales]
-    hilos = filas(
+    hilos = _hilos_vigentes(supabase, auth, filas(
         supabase.table("conversaciones").select("*").in_("id", otros).eq("organizacion_id", org)
-        .eq("ambito", "llamamiento").order("updated_at", desc=True).limit(MAX_HILOS).execute()
-    ) if otros and org else []
+        .eq("ambito", "llamamiento").order("updated_at", desc=True).limit(MAX_PAGINA).execute()
+    )) if otros and org else []
 
     def resumen(c: dict) -> dict:
         ultimo = leido.get(str(c["id"]))
@@ -514,14 +579,20 @@ def _notificar(supabase, usuario_ids: Iterable, *, actor_id, tipo: str, titulo: 
 
 
 def _avisar(supabase, auth, conversacion: dict, contenido: str) -> None:
+    """Notificaciones SIN el texto del mensaje: borrar o editar no puede dejar copias fuera.
+
+    Solo el aviso de que hay algo nuevo y el enlace a la conversación."""
     autor = getattr(auth.user, "nombre", None) or "Alguien"
-    texto = _texto_plano(contenido)
     ambito = conversacion.get("ambito")
     if ambito == "llamamiento":
+        llamamiento = _llamamiento_de(supabase, auth, conversacion)
+        partes = partes_llamamiento(supabase, llamamiento, _org(auth))
         _notificar(
-            supabase, [p.get("usuario_id") for p in _participantes(supabase, conversacion["id"])],
+            supabase,
+            [p.get("usuario_id") for p in _participantes(supabase, conversacion["id"])
+             if str(p.get("usuario_id")) in partes],
             actor_id=auth.user_id, tipo="mensaje_llamamiento", titulo=f"{autor} escribió en el llamamiento",
-            contenido=texto, conversacion_id=conversacion["id"],
+            contenido=None, conversacion_id=conversacion["id"],
             url=f"/llamamientos?id={conversacion.get('referencia_id')}&hilo=1",
         )
         return
@@ -529,7 +600,7 @@ def _avisar(supabase, auth, conversacion: dict, contenido: str) -> None:
     if ambito == "avisos":
         _notificar(
             supabase, miembros_club(supabase, _org(auth)), actor_id=auth.user_id, tipo="aviso_club",
-            titulo=f"Aviso de la directiva: {texto[:120]}", contenido=texto,
+            titulo="Aviso del club", contenido=None,
             conversacion_id=conversacion["id"], url=url, prioridad="alta",
         )
         return
@@ -539,8 +610,8 @@ def _avisar(supabase, auth, conversacion: dict, contenido: str) -> None:
     miembros = set(miembros_club(supabase, _org(auth)))
     _notificar(
         supabase, [u for u in ids if u in miembros], actor_id=auth.user_id, tipo="mencion_canal",
-        titulo=f"{autor} te mencionó en {conversacion.get('nombre') or 'el canal del club'}",
-        contenido=texto, conversacion_id=conversacion["id"], url=url,
+        titulo=f"{autor} te mencionó en #{conversacion.get('ambito') or 'general'}",
+        contenido=None, conversacion_id=conversacion["id"], url=url,
     )
 
 
@@ -595,17 +666,24 @@ def editar_mensaje(supabase, auth, conversacion: dict, mensaje_id, contenido: st
     if nuevo == (m.get("contenido") or ""):
         return _serializar(supabase, [m])[0]
     ahora = _ahora()
-    supabase.table("mensajes_ediciones").insert({
+    # La versión anterior se guarda ANTES de cambiar el texto (constancia aunque falle el
+    # update); si el update condicional no encuentra el mensaje, se retira esa versión.
+    version = filas(supabase.table("mensajes_ediciones").insert({
         "mensaje_id": str(m["id"]),
         "contenido_anterior": m.get("contenido") or "",
         "editado_por": str(auth.user_id),
         "editado_en": ahora,
-    }).execute()
+    }).execute())
     hechas = filas(
         supabase.table("mensajes").update({"contenido": nuevo, "editado": True, "editado_en": ahora})
         .eq("id", str(m["id"])).eq("autor_id", str(auth.user_id)).is_("borrado_en", "null").execute()
     )
     if not hechas:
+        if version and version[0].get("id"):
+            try:
+                supabase.table("mensajes_ediciones").delete().eq("id", str(version[0]["id"])).execute()
+            except Exception:
+                logger.warning("No se pudo retirar la versión huérfana del mensaje %s", m["id"], exc_info=True)
         raise CanalError(409, "El mensaje cambió mientras lo editabas")
     auditar(
         supabase, auth, accion="actualizar", entidad_tipo="mensaje", entidad_id=m["id"],
