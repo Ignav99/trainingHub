@@ -194,3 +194,28 @@ def test_permisos_de_directiva_son_de_lectura_y_sin_secretaria():
     assert "secretario" not in ROLES_DIRECTIVA_DEPORTIVA
     assert set(ROLES) == set(ROLES_DIRECTIVA_DEPORTIVA)
     assert all(p.value.endswith(".read") for p in DIRECTIVA_LECTURA_FICHA)
+
+
+SEMICLINICAS = [
+    "/v1/wellness/jugador/{j}/historial",
+    "/v1/rpe/jugador/{j}",
+    "/v1/carga/jugador/{j}/historial",
+    "/v1/jugadores/{j}",
+]
+
+
+@pytest.mark.parametrize("ruta", SEMICLINICAS)
+def test_lecturas_semiclinicas_de_la_directiva_dejan_una_sola_auditoria(ruta):
+    fake = _club()
+    with cliente(fake, usuario(DIR, rol="presidente")) as http:
+        assert http.get(_ruta(ruta)).status_code == 200
+    [audit] = _auditorias(fake)
+    assert audit["entidad_tipo"] == "jugador" and audit["datos_nuevos"]["jugador_id"] == JUG_A
+
+
+@pytest.mark.parametrize("ruta", SEMICLINICAS)
+def test_lecturas_semiclinicas_del_cuerpo_tecnico_no_se_auditan(ruta):
+    fake = _club()
+    with cliente(fake, usuario(ENT_A)) as http:
+        assert http.get(_ruta(ruta)).status_code == 200
+    assert _auditorias(fake) == []

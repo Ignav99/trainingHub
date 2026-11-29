@@ -234,6 +234,9 @@ def get_jugador(
     """Obtiene un jugador por ID (su equipo, la directiva o un llamamiento aceptado)."""
     supabase = get_supabase()
     row = exigir_lectura(supabase, auth, str(jugador_id))
+    # Estado, fecha de lesión y motivo de baja: la lectura de la directiva queda auditada (una vez).
+    auditar_lectura_clinica(supabase, auth, entidad_tipo="jugador", entidad_id=str(jugador_id),
+                            jugador_id=str(jugador_id), equipo_id=row.get("equipo_id"))
     # Recalcula si parece de baja: molestias antiguas no deben dejarlo lesionado.
     estado = row.get("estado")
     disp = row.get("disponibilidad")

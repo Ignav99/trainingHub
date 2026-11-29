@@ -20,6 +20,7 @@ from app.models import (
     RPESesionJugador,
 )
 from app.database import get_supabase
+from app.services.auditoria_clinica import auditar_lectura_clinica
 from app.services.acceso_jugador import (
     equipos_de_org,
     exigir_equipo_en_org,
@@ -273,7 +274,9 @@ def list_rpe_by_jugador(
 ):
     """Lista registros RPE de un jugador, opcionalmente filtrados por tipo."""
     supabase = get_supabase()
-    exigir_lectura(supabase, auth, str(jugador_id))
+    jugador = exigir_lectura(supabase, auth, str(jugador_id))
+    auditar_lectura_clinica(supabase, auth, entidad_tipo="jugador", entidad_id=str(jugador_id),
+                            jugador_id=str(jugador_id), equipo_id=jugador.get("equipo_id"))
 
     query = supabase.table("registros_rpe").select("*").eq(
         "jugador_id", str(jugador_id)

@@ -20,6 +20,7 @@ from app.models.carga import (
     WellnessUpdate,
 )
 from app.database import get_supabase
+from app.services.auditoria_clinica import auditar_lectura_clinica
 from app.services.acceso_jugador import exigir_lectura
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import DIRECTIVA_LECTURA_FICHA, Permission
@@ -231,7 +232,9 @@ def get_historial_jugador(
     """Get daily load history for a player."""
     supabase = get_supabase()
     jid = str(jugador_id)
-    exigir_lectura(supabase, auth, jid)
+    jugador = exigir_lectura(supabase, auth, jid)
+    auditar_lectura_clinica(supabase, auth, entidad_tipo="jugador", entidad_id=jid, jugador_id=jid,
+                            equipo_id=jugador.get("equipo_id"))
     since = (date.today() - timedelta(days=dias)).isoformat()
 
     # Fetch player info
