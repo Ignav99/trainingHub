@@ -37,6 +37,34 @@ export interface ClubTemporada {
   activa: boolean
 }
 
+/** Valor del selector: el id de la temporada o, si el club no tiene ids (sin migración 094), su nombre. */
+export function valorTemporada(t: ClubTemporada): string {
+  return t.id ?? t.nombre
+}
+
+/** Selección inicial: la temporada activa; si no se puede resolver, 'todas' (no se esconde a nadie). */
+export function temporadaPorDefecto(temporadas: ClubTemporada[] | undefined): string {
+  const activa = (temporadas ?? []).find((t) => t.activa && (t.id || t.nombre))
+  return activa ? valorTemporada(activa) : 'todas'
+}
+
+export interface TemporadaResuelta {
+  filtro: { temporada_id?: string; temporada?: string }
+  nombre?: string
+}
+
+/**
+ * Valor guardado → filtro para /club/jugadores. Con id se filtra por temporada_id; el nombre
+ * solo se usa en clubes sin ids. Un valor que no está entre las temporadas del club ('todas',
+ * de otra organización o ya borrada) no filtra.
+ */
+export function resolverTemporada(valor: string | null, temporadas: ClubTemporada[] | undefined): TemporadaResuelta {
+  if (!valor || valor === 'todas' || !temporadas) return { filtro: {} }
+  const t = temporadas.find((x) => valorTemporada(x) === valor)
+  if (!t) return { filtro: {} }
+  return t.id ? { filtro: { temporada_id: t.id }, nombre: t.nombre } : { filtro: { temporada: t.nombre }, nombre: t.nombre }
+}
+
 export interface ControlClub {
   llamamientos_pendientes: number
   jugadores_sin_equipo_activo: number

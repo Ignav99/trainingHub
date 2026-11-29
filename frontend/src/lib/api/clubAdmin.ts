@@ -229,7 +229,9 @@ export const clubAdminApi = {
     equipo_id?: string
     search?: string
     categoria?: string
+    /** Solo clubes sin ids de temporada (sin migración 094). */
     temporada?: string
+    temporada_id?: string
     estado?: string
     page?: number
     limit?: number

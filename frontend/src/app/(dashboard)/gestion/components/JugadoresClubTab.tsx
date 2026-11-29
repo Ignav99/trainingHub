@@ -13,8 +13,16 @@ import { Procedencia } from '@/components/llamamientos/Procedencia'
 import { apiKey } from '@/lib/swr'
 import { clubAdminApi, type ClubEquipo } from '@/lib/api/clubAdmin'
 import { ApiError } from '@/lib/api/client'
+import { useAuthStore } from '@/stores/authStore'
 import { useTemporadaClub } from '@/stores/temporadaClubStore'
-import { ESTADO_JUGADOR_TEXTO, csvJugadoresClub, marcaJugador, type ClubJugadorControl } from '@/lib/controlClub'
+import {
+  ESTADO_JUGADOR_TEXTO,
+  csvJugadoresClub,
+  marcaJugador,
+  resolverTemporada,
+  type ClubJugadorControl,
+  type ClubTemporada,
+} from '@/lib/controlClub'
 
 const LIMIT = 50
 const campo = 'min-h-10 rounded-md border border-input bg-card px-3 text-sm'
@@ -46,8 +54,11 @@ function EquipoCelda({ j }: { j: ClubJugadorControl }) {
 }
 
 export default function JugadoresClubTab() {
-  const temporadaClub = useTemporadaClub((s) => s.temporada)
-  const temporada = temporadaClub && temporadaClub !== 'todas' ? temporadaClub : undefined
+  const organizacionId = useAuthStore((s) => s.user?.organizacion_id)
+  const { temporada: temporadaClub } = useTemporadaClub(organizacionId)
+  const { data: temporadas, error: errorTemporadas } = useSWR<ClubTemporada[]>('/club/temporadas')
+  // Filtro por temporada_id; un valor que no es de este club no filtra (nadie desaparece).
+  const { filtro: filtroTemporada, nombre: temporada } = resolverTemporada(temporadaClub, temporadas)
   const [texto, setTexto] = useState('')
   const [search, setSearch] = useState('')
   const [equipoId, setEquipoId] = useState('')
@@ -63,7 +74,7 @@ export default function JugadoresClubTab() {
     }, 300)
     return () => clearTimeout(t)
   }, [texto])
-  useEffect(() => setPage(1), [temporada, equipoId, categoria, estado])
+  useEffect(() => setPage(1), [temporadaClub, equipoId, categoria, estado])
 
   const { data: equipos } = useSWR<ClubEquipo[]>('/club/equipos')
   const categorias = useMemo(
@@ -74,12 +85,13 @@ export default function JugadoresClubTab() {
     search: search || undefined,
     equipo_id: equipoId || undefined,
     categoria: categoria || undefined,
-    temporada,
+    temporada_id: filtroTemporada.temporada_id,
+    temporada: filtroTemporada.temporada,
     estado: estado || undefined,
   }
   // Espera a que el selector resuelva la temporada para no pedir dos veces.
   const { data, error, isLoading, mutate } = useSWR<{ data: ClubJugadorControl[]; total: number }>(
-    temporadaClub === null ? null : apiKey('/club/jugadores', { ...filtros, page, limit: LIMIT }),
+    temporadaClub === null || (temporadaClub !== 'todas' && !temporadas && !errorTemporadas) ? null : apiKey('/club/jugadores', { ...filtros, page, limit: LIMIT }),
   )
   useEffect(() => {
     if (error) toast.error(mensajeError(error, 'ver los jugadores del club'))

@@ -16,6 +16,9 @@ import {
   errorCierre,
   estadoTrasFallo,
   avisoMovimientos,
+  temporadaPorDefecto,
+  resolverTemporada,
+  valorTemporada,
   type ClubJugadorControl,
   type HistorialClub,
 } from './controlClub.ts'
@@ -164,5 +167,33 @@ describe('línea de tiempo', () => {
     assert.equal(ev[2].detalle, 'Periodo · 1 mar – 15 mar · desde Juvenil A')
     assert.equal(ev[2].estadoLlamamiento, 'aceptado')
     assert.equal(ev[3].detalle, 'Alta médica 1 feb 2026')
+  })
+})
+
+describe('selector de temporada del club', () => {
+  const T = [
+    { id: 't27', nombre: '2026/27', fecha_inicio: null, fecha_fin: null, activa: true },
+    { id: 't26', nombre: '2025/26', fecha_inicio: null, fecha_fin: null, activa: false },
+  ]
+  const LEGADO = [{ id: null, nombre: '2026/27', fecha_inicio: null, fecha_fin: null, activa: true }]
+  it('el valor es el id, o el nombre si el club no tiene ids (sin migración 094)', () => {
+    assert.equal(valorTemporada(T[0]), 't27')
+    assert.equal(valorTemporada(LEGADO[0]), '2026/27')
+  })
+  it('por defecto la activa; si no se resuelve, todas', () => {
+    assert.equal(temporadaPorDefecto(T), 't27')
+    assert.equal(temporadaPorDefecto(T.map((t) => ({ ...t, activa: false }))), 'todas')
+    assert.equal(temporadaPorDefecto([]), 'todas')
+    assert.equal(temporadaPorDefecto(undefined), 'todas')
+  })
+  it('filtra por temporada_id; nombre solo en clubes sin ids', () => {
+    assert.deepEqual(resolverTemporada('t26', T), { filtro: { temporada_id: 't26' }, nombre: '2025/26' })
+    assert.deepEqual(resolverTemporada('2026/27', LEGADO), { filtro: { temporada: '2026/27' }, nombre: '2026/27' })
+    assert.deepEqual(resolverTemporada('todas', T), { filtro: {} })
+  })
+  it('un valor que no es de este club (otra organización, temporada borrada) cae a todas', () => {
+    assert.deepEqual(resolverTemporada('otro-club', T), { filtro: {} })
+    assert.deepEqual(resolverTemporada('2025/26', T), { filtro: {} })
+    assert.deepEqual(resolverTemporada('t27', undefined), { filtro: {} })
   })
 })

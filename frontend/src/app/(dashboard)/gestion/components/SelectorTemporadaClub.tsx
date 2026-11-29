@@ -2,20 +2,29 @@
 
 import { useEffect } from 'react'
 import useSWR from 'swr'
+import { useAuthStore } from '@/stores/authStore'
 import { useTemporadaClub } from '@/stores/temporadaClubStore'
-import type { ClubTemporada } from '@/lib/controlClub'
+import { resolverTemporada, temporadaPorDefecto, valorTemporada, type ClubTemporada } from '@/lib/controlClub'
 
 export function SelectorTemporadaClub() {
-  const { temporada, setTemporada } = useTemporadaClub()
+  const organizacionId = useAuthStore((s) => s.user?.organizacion_id)
+  const { temporada, setTemporada } = useTemporadaClub(organizacionId)
   const { data, error } = useSWR<ClubTemporada[]>('/club/temporadas')
 
   useEffect(() => {
-    if (temporada !== null) return
-    if (data) setTemporada(data.find((t) => t.activa && t.nombre)?.nombre ?? 'todas')
-    else if (error) setTemporada('todas')
-  }, [temporada, data, error, setTemporada])
+    if (!organizacionId) return
+    if (temporada === null) {
+      if (data) setTemporada(temporadaPorDefecto(data))
+      else if (error) setTemporada('todas')
+      return
+    }
+    // Guardado que ya no es de este club (temporada borrada, valor antiguo): vuelve al defecto.
+    if (data && temporada !== 'todas' && !resolverTemporada(temporada, data).nombre) {
+      setTemporada(temporadaPorDefecto(data))
+    }
+  }, [organizacionId, temporada, data, error, setTemporada])
 
-  const opciones = (data ?? []).filter((t): t is ClubTemporada & { nombre: string } => !!t.nombre)
+  const opciones = (data ?? []).filter((t) => !!t.nombre)
 
   return (
     <label className="flex items-center gap-2 text-sm">
@@ -28,7 +37,7 @@ export function SelectorTemporadaClub() {
       >
         <option value="todas">Todas</option>
         {opciones.map((t) => (
-          <option key={t.nombre} value={t.nombre}>
+          <option key={valorTemporada(t)} value={valorTemporada(t)}>
             {t.nombre}
             {t.activa ? ' (en curso)' : ''}
           </option>
