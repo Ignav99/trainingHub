@@ -30,8 +30,10 @@ import {
   ArrowLeftRight,
   Building2,
   Crown,
+  MessagesSquare,
 } from 'lucide-react'
 import { LlamamientosBadge } from '@/components/llamamientos/LlamamientosBadge'
+import { ComunicacionBadge } from '@/components/comunicacion/ComunicacionBadge'
 import { NotificationBell } from '@/components/notificaciones/NotificationBell'
 import { StaffPanel } from '@/components/tablero/StaffPanel'
 import { PinsHost } from '@/components/pins/PinsHost'
@@ -96,6 +98,7 @@ const navigation: NavItem[] = [
   { name: 'Plantilla', href: '/plantilla', icon: Users },
   { name: 'Base del club', href: '/base-club', icon: Building2 },
   { name: 'Llamamientos', href: '/llamamientos', icon: ArrowLeftRight },
+  { name: 'Comunicación', href: '/comunicacion', icon: MessagesSquare },
   { name: 'Partidos', href: '/partidos', icon: Swords },
   { name: 'Rivales', href: '/rivales', icon: Shield },
   { name: 'Balón Parado', href: '/abp', icon: Flag },
@@ -106,6 +109,7 @@ const navigation: NavItem[] = [
 const clubNavigation: NavItem[] = [
   { name: 'Gestión del club', href: '/gestion', icon: Crown },
   { name: 'Llamamientos', href: '/llamamientos', icon: ArrowLeftRight },
+  { name: 'Comunicación', href: '/comunicacion', icon: MessagesSquare },
   { name: 'Base del club', href: '/base-club', icon: Building2 },
 ]
 
@@ -433,6 +437,7 @@ function NavLink({
       <item.icon className="h-5 w-5 shrink-0" />
       {!collapsed && <span className="truncate">{nombre}</span>}
       {item.href === '/llamamientos' && <LlamamientosBadge compacto={collapsed} />}
+      {item.href === '/comunicacion' && <ComunicacionBadge compacto={collapsed} />}
     </Link>
   )
 }
@@ -556,7 +561,7 @@ const SidebarContent = memo(function SidebarContent({
           {!isClubOnlyRole && (
           <li>
             <ul role="list" className="space-y-0.5">
-              {navigation.map((item) => (
+              {navigation.filter((item) => item.href !== '/comunicacion' || (user?.rol !== 'jugador' && user?.rol !== 'tutor')).map((item) => (
                 <li key={item.name}>
                   <NavLink item={item} pathname={pathname} collapsed={collapsed} onClose={onClose} />
                 </li>
