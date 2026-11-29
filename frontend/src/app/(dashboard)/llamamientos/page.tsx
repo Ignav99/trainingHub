@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -19,6 +19,7 @@ import { isClubAdminRole } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { BandejaFila } from '@/components/llamamientos/BandejaFila'
 import { RespuestaDialog } from '@/components/llamamientos/RespuestaDialog'
+import { HiloLlamamientoDialog } from '@/components/llamamientos/HiloLlamamientoDialog'
 import { textoErrorLlamamiento } from '@/components/llamamientos/avisos'
 
 const VACIO: Record<LadoBandeja, string> = {
@@ -30,12 +31,15 @@ const VACIO: Record<LadoBandeja, string> = {
 function Bandeja() {
   const params = useSearchParams()
   const idEnlace = params.get('id')
+  const abrirHilo = params.get('hilo') === '1'
   const rol = useAuthStore((s) => s.user?.rol)
   const directiva = isClubAdminRole(rol)
   const directivaResolutora = esDirectivaResolutora(rol)
   const { data, error, isLoading, mutate } = useBandejaLlamamientos()
   const [lado, setLado] = useState<LadoBandeja>(directiva ? 'club' : 'recibidos')
   const [respuesta, setRespuesta] = useState<{ accion: AccionLlamamiento; llamamiento: Llamamiento } | null>(null)
+  const [hilo, setHilo] = useState<Llamamiento | null>(null)
+  const hiloAbiertoPara = useRef<string | null>(null)
 
   // Enlace de la notificación: abre la pestaña donde está y lo marca.
   useEffect(() => {
@@ -43,8 +47,13 @@ function Bandeja() {
     const sitio = localizar(data, idEnlace)
     if (!sitio) return
     setLado(sitio.lado)
+    // El hilo se abre una sola vez por enlace: los refrescos de la bandeja no lo reabren al cerrarlo.
+    if (abrirHilo && hiloAbiertoPara.current !== idEnlace) {
+      hiloAbiertoPara.current = idEnlace
+      setHilo(sitio.llamamiento)
+    }
     requestAnimationFrame(() => document.getElementById(`llamamiento-${idEnlace}`)?.scrollIntoView({ block: 'center' }))
-  }, [idEnlace, data])
+  }, [idEnlace, data, abrirHilo])
 
   const pestañas = useMemo(() => {
     const base: Array<{ id: LadoBandeja; label: string; n?: number }> = [
@@ -107,12 +116,14 @@ function Bandeja() {
               destacado={l.id === idEnlace}
               directivaResolutora={directivaResolutora}
               onAccion={(accion, llamamiento) => setRespuesta({ accion, llamamiento })}
+              onConversacion={setHilo}
             />
           ))}
         </ul>
       )}
 
       <RespuestaDialog accion={respuesta?.accion ?? null} llamamiento={respuesta?.llamamiento ?? null} onCerrar={() => setRespuesta(null)} />
+      <HiloLlamamientoDialog llamamiento={hilo} onCerrar={() => setHilo(null)} />
     </div>
   )
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, MessageSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PlayerAvatar } from '@/components/player/PlayerAvatar'
 import {
@@ -23,9 +23,11 @@ interface Props {
   destacado: boolean
   directivaResolutora: boolean
   onAccion: (accion: AccionLlamamiento, llamamiento: Llamamiento) => void
+  /** Abre la conversación previa entre las partes. */
+  onConversacion?: (llamamiento: Llamamiento) => void
 }
 
-export function BandejaFila({ llamamiento: l, lado, destacado, directivaResolutora, onAccion }: Props) {
+export function BandejaFila({ llamamiento: l, lado, destacado, directivaResolutora, onAccion, onConversacion }: Props) {
   const acciones = accionesDisponibles(l, lado, { directivaResolutora })
   const jugador = l.jugador ?? { id: l.jugador_id, nombre: null, apellidos: null, foto_url: null }
   return (
@@ -51,6 +53,12 @@ export function BandejaFila({ llamamiento: l, lado, destacado, directivaResoluto
       </div>
       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
         <EstadoLlamamiento estado={l.estado} className="text-sm" />
+        {onConversacion && (
+          <Button size="sm" variant="ghost" className="min-h-10" onClick={() => onConversacion(l)}>
+            <MessageSquare className="mr-1 h-4 w-4" aria-hidden />
+            Conversación
+          </Button>
+        )}
         {acciones.map((a) => (
           <Button
             key={a}
