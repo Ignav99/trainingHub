@@ -1,4 +1,5 @@
 import { api } from './client'
+import type { HistorialClub } from '../controlClub'
 import { canonicalPosicion, posicionMeta } from '../posiciones'
 
 export interface Jugador {
@@ -173,6 +174,10 @@ export const jugadoresApi = {
     data?: { dorsal?: number; es_convocable?: boolean; notas?: string }
   ): Promise<Jugador> {
     return api.post<Jugador>(`/jugadores/${id}/promover-plantilla`, data ?? {})
+  },
+
+  async historialClub(id: string): Promise<HistorialClub> {
+    return api.get(`/jugadores/${id}/historial-club`)
   },
 }
 

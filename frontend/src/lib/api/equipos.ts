@@ -29,8 +29,19 @@ export const equiposApi = {
 
   async nuevaTemporada(
     id: string,
-    data: { temporada: string; nombre?: string; jugadores_continuan: string[] }
-  ): Promise<{ equipo_anterior_id: string; equipo_nuevo: Equipo; jugadores_movidos: number }> {
+    data: {
+      temporada: string
+      nombre?: string
+      jugadores_continuan: string[]
+      promociones?: Array<{ jugador_id: string; equipo_id: string }>
+    }
+  ): Promise<{
+    equipo_anterior_id: string
+    equipo_nuevo: Equipo
+    jugadores_movidos: number
+    jugadores_promocionados: number
+    temporada_id: string | null
+  }> {
     return api.post(`/equipos/${id}/nueva-temporada`, data)
   },
 }
