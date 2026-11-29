@@ -60,6 +60,9 @@ import { SesionDefinirForm } from '@/components/sesiones/SesionDefinirForm'
 import { SesionMaterialMinimo } from '@/components/sesiones/SesionMaterialMinimo'
 import { SesionBloquesPanel } from '@/components/sesiones/SesionBloquesPanel'
 import { ConvocatoriaSesionCal } from '@/components/sesiones/ConvocatoriaSesionCal'
+import { OtrosEquiposPicker, baseDesdeJugador } from '@/components/llamamientos/OtrosEquiposPicker'
+import { useBaseClub } from '@/lib/hooks/useLlamamientos'
+import type { BaseJugadorItem } from '@/lib/llamamientos'
 import { sesionesApi, SesionUpdateData } from '@/lib/api/sesiones'
 import { isPartialParticipation } from '@/lib/participacionSesion'
 import { microciclosApi } from '@/lib/api/microciclos'
@@ -306,6 +309,38 @@ export default function SesionDetailPage() {
     apellidos: '',
     posicion_principal: 'MC',
   })
+
+  // Jugadores de otros equipos del club: procedencia en la lista y selector con llamamientos.
+  type ConEquipos = { equipos?: { nombre?: string | null; categoria?: string | null } | null }
+  const hayAjenosEnSesion = !!sesion?.equipo_id && jugadores.some((j) => !!j.equipo_id && j.equipo_id !== sesion.equipo_id)
+  const baseClubSesion = useBaseClub(hayAjenosEnSesion)
+  const equiposClub = useMemo(() => {
+    const m = new Map<string, { nombre: string | null; categoria?: string | null }>()
+    for (const j of orgJugadores) {
+      const e = (j as unknown as ConEquipos).equipos
+      if (j.equipo_id && e?.nombre) m.set(j.equipo_id, { nombre: e.nombre, categoria: e.categoria ?? null })
+    }
+    for (const b of baseClubSesion.data ?? []) m.set(b.equipo.id, b.equipo)
+    return m
+  }, [orgJugadores, baseClubSesion.data])
+  const procedenciaDe = useCallback(
+    (j: Jugador) => {
+      const propio = (j as unknown as ConEquipos).equipos
+      if (propio?.nombre) return { nombre: propio.nombre, categoria: propio.categoria ?? null }
+      return (j.equipo_id ? equiposClub.get(j.equipo_id) : undefined) ?? null
+    },
+    [equiposClub]
+  )
+  const excluirOtrosEquipos = useMemo(() => new Set(jugadores.map((j) => j.id)), [jugadores])
+  const respaldoOtrosEquipos = useMemo(() => orgJugadores.map((j) => baseDesdeJugador(j as unknown as Parameters<typeof baseDesdeJugador>[0])), [orgJugadores])
+  // Invitados/pruebas de este mismo equipo (de otras sesiones): la base del club no los ofrece aquí.
+  const invitadosPropios = useMemo(
+    () =>
+      orgJugadores.filter(
+        (j) => j.equipo_id === sesion?.equipo_id && !isPlantilla(j) && !isFilial(j) && !excluirOtrosEquipos.has(j.id)
+      ),
+    [orgJugadores, sesion?.equipo_id, excluirOtrosEquipos]
+  )
 
   // Task creation state
   const [creatorOpen, setCreatorOpen] = useState(false)
@@ -1046,7 +1081,7 @@ export default function SesionDetailPage() {
     }
   }
 
-  const handleAddCrossTeamPlayer = async (jugadorId: string) => {
+  const handleAddCrossTeamPlayer = async (jugadorId: string, desdeBase?: BaseJugadorItem) => {
     setAddingInvitado(true)
     try {
       // Check if already in local list — just make visible
@@ -1075,8 +1110,27 @@ export default function SesionDetailPage() {
         }
       }
 
-      // Add to local jugadores list
-      const orgJug = orgJugadores.find((j) => j.id === jugadorId)
+      // Add to local jugadores list. Si no está en la lista de la organización (base del club),
+      // la ficha llega por /jugadores/{id} (llamamiento aceptado o modo heredado) o, en último
+      // caso, con los datos mínimos de la base del club.
+      const orgJug =
+        orgJugadores.find((j) => j.id === jugadorId) ??
+        (await jugadoresApi.get(jugadorId).catch(() => null)) ??
+        (desdeBase
+          ? {
+              id: desdeBase.id,
+              nombre: desdeBase.nombre ?? '',
+              apellidos: desdeBase.apellidos ?? '',
+              apodo: desdeBase.apodo ?? undefined,
+              foto_url: desdeBase.foto_url ?? undefined,
+              dorsal: desdeBase.dorsal ?? undefined,
+              posicion_principal: desdeBase.posicion_principal ?? undefined,
+              tipo_jugador: desdeBase.tipo_jugador,
+              es_invitado: desdeBase.tipo_jugador !== 'plantilla',
+              equipo_id: desdeBase.equipo.id,
+              equipos: { nombre: desdeBase.equipo.nombre, categoria: desdeBase.equipo.categoria },
+            }
+          : null)
       if (orgJug) {
         setJugadores((prev) => [...prev, orgJug as unknown as Jugador])
         setAsistencias((prev) => {
@@ -1778,6 +1832,7 @@ export default function SesionDetailPage() {
                         loadOrgJugadores()
                       }}
                       onManual={() => setQuickAddDialogOpen(true)}
+                      procedenciaDe={procedenciaDe}
                     />
                   }
                   resto={
@@ -2161,82 +2216,45 @@ export default function SesionDetailPage() {
 
       {/* ==================== CROSS-TEAM PLAYER DIALOG ==================== */}
       <Dialog open={crossTeamDialogOpen} onOpenChange={setCrossTeamDialogOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[70vh] flex flex-col">
+        <DialogContent className="sm:max-w-lg max-h-[80vh] flex flex-col">
           <DialogHeader>
-            <DialogTitle>Anadir jugador de otro equipo</DialogTitle>
-            <DialogDescription>Selecciona un jugador de otro equipo de tu organizacion.</DialogDescription>
+            <DialogTitle>Jugadores de otros equipos</DialogTitle>
+            <DialogDescription>Con llamamiento aceptado entran directos. Al resto, pídeselos a su míster.</DialogDescription>
           </DialogHeader>
 
-          <div className="relative mb-3">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              className="pl-9"
-              placeholder="Buscar por nombre..."
-              value={orgSearchQuery}
-              onChange={(e) => setOrgSearchQuery(e.target.value)}
-            />
-          </div>
-
-          <div className="flex-1 overflow-y-auto space-y-1 min-h-[150px]">
-            {orgJugadoresLoading ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin text-primary" />
-              </div>
-            ) : (() => {
-              const currentTeamPlayerIds = new Set(jugadores.map((j) => j.id))
-              const filtered = orgJugadores.filter((j) => {
-                // Exclude players already in the session's team
-                if (j.equipo_id === sesion?.equipo_id && (isPlantilla(j) || isFilial(j))) return false
-                // Exclude players already added
-                if (currentTeamPlayerIds.has(j.id)) return false
-                // Search filter
-                if (orgSearchQuery) {
-                  const q = orgSearchQuery.toLowerCase()
-                  const fullName = `${j.nombre} ${j.apellidos}`.toLowerCase()
-                  if (!fullName.includes(q)) return false
-                }
-                return true
-              })
-
-              // Group by team
-              const byTeam = filtered.reduce((acc, j) => {
-                const teamName = (j as any).equipos?.nombre || 'Sin equipo'
-                if (!acc[teamName]) acc[teamName] = []
-                acc[teamName].push(j)
-                return acc
-              }, {} as Record<string, typeof filtered>)
-
-              if (Object.keys(byTeam).length === 0) {
-                return (
-                  <div className="text-center py-8 text-muted-foreground text-sm">
-                    No se encontraron jugadores disponibles
-                  </div>
-                )
-              }
-
-              return Object.entries(byTeam).map(([teamName, players]) => (
-                <div key={teamName}>
-                  <h5 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider py-2 px-1">
-                    {teamName}
-                  </h5>
-                  {players.map((j) => (
-                    <button
-                      key={j.id}
-                      onClick={() => handleAddCrossTeamPlayer(j.id)}
-                      disabled={addingInvitado}
-                      className="w-full text-left flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors disabled:opacity-50"
-                    >
+          <div className="min-h-[150px] flex-1 space-y-4 overflow-y-auto">
+            {invitadosPropios.length > 0 && (
+              <section aria-label="Invitados de este equipo">
+                <h5 className="cal-rotulo py-1 text-muted-foreground">Invitados de este equipo</h5>
+                <ul className="border-t border-border">
+                  {invitadosPropios.map((j) => (
+                    <li key={j.id} className="flex min-h-11 items-center gap-3 border-b border-border px-1 py-1.5">
                       <PlayerAvatar player={j} size="sm" preferDorsalFallback />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{j.nombre} {j.apellidos}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{j.nombre} {j.apellidos}</p>
                         <p className="text-xs text-muted-foreground">{j.posicion_principal}</p>
                       </div>
-                      <Plus className="h-4 w-4 text-muted-foreground shrink-0" />
-                    </button>
+                      <Button size="sm" variant="outline" className="min-h-10" disabled={addingInvitado} onClick={() => handleAddCrossTeamPlayer(j.id)}>
+                        <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
+                        Añadir
+                      </Button>
+                    </li>
                   ))}
-                </div>
-              ))
-            })()}
+                </ul>
+              </section>
+            )}
+            {sesion?.equipo_id && sesion?.fecha ? (
+              <OtrosEquiposPicker
+                modo="anadir"
+                equipoId={sesion.equipo_id}
+                fecha={sesion.fecha}
+                sesionId={sesionId}
+                excluir={excluirOtrosEquipos}
+                respaldo={orgJugadoresLoading ? undefined : respaldoOtrosEquipos}
+                ocupado={addingInvitado}
+                onElegir={(j) => handleAddCrossTeamPlayer(j.id, j)}
+              />
+            ) : null}
           </div>
         </DialogContent>
       </Dialog>

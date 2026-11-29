@@ -56,7 +56,9 @@ import { PlayerAvatar } from '@/components/player/PlayerAvatar'
 import { FORMATIONS } from '@/lib/formations'
 import { SlotPlayerSelect } from '@/components/sesion/SlotPlayerSelect'
 import { isPortero, jugadorZona, type SlotPlayer } from '@/lib/slotPlayerGroups'
-import { formatDate } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
+import { OtrosEquiposPicker, baseDesdeJugador } from '@/components/llamamientos/OtrosEquiposPicker'
+import type { BaseJugadorItem } from '@/lib/llamamientos'
 import { cleanEstadioNombre, partidoLugarArbitro, splitCampoArbitro } from '@/lib/convocatoriaCartel'
 import {
   isConvocableAmistoso,
@@ -436,6 +438,26 @@ export function MatchDetailPanel({
       ),
     [jugadores, equipoActivo?.id] // eslint-disable-line react-hooks/exhaustive-deps
   )
+
+  // Selector de otros equipos del club (llamamientos). Mismo criterio que antes para quien
+  // está en la lista de la organización (plantilla operativamente convocable); el resto
+  // (no legible sin llamamiento) se ofrece si es plantilla y está disponible.
+  const otrosEquipos = useMemo(() => {
+    const visibles = new Map<string, Jugador>()
+    for (const j of jugadores) visibles.set(j.id, j)
+    const convocables = new Set(crossTeamJugadores.map((j) => j.id))
+    const admite = (b: BaseJugadorItem) =>
+      visibles.has(b.id) ? convocables.has(b.id) : b.tipo_jugador === 'plantilla' && b.disponible
+    const excluir = new Set<string>([
+      ...convocados.map((c) => c.jugador_id),
+      ...ownJugadores.map((j) => j.id),
+      ...filialJugadores.map((j) => j.id),
+      ...extraplantillaJugadores.map((j) => j.id),
+    ])
+    const respaldo = jugadores.map((j) => baseDesdeJugador(j))
+    return { admite, excluir, respaldo }
+  }, [jugadores, crossTeamJugadores, convocados, ownJugadores, filialJugadores, extraplantillaJugadores])
+  const seleccionadosIds = useMemo(() => new Set(Object.keys(selected)), [selected])
 
   const handleQuickAddInvitado = async () => {
     if (!equipoActivo?.id || !quickAddName.trim()) return
@@ -1784,17 +1806,42 @@ export function MatchDetailPanel({
                     ))}
                   </>
                 )}
-                {crossTeamJugadores.filter((j) => !convocados.some((c) => c.jugador_id === j.id)).length > 0 && (
-                  <>
-                    <div className="flex items-center gap-2 pt-3 pb-1">
-                      <div className="h-px flex-1 bg-border" />
-                      <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">Otros equipos</span>
-                      <div className="h-px flex-1 bg-border" />
-                    </div>
-                    {crossTeamJugadores.filter((j) => !convocados.some((c) => c.jugador_id === j.id)).map((jugador) => (
-                      <PlayerSelectRow key={jugador.id} jugador={jugador} selected={selected} onToggle={togglePlayer} onToggleTitular={(id) => setSelected((prev) => ({ ...prev, [id]: { ...prev[id], titular: !prev[id].titular } }))} crossTeam />
-                    ))}
-                  </>
+                {selectedPartido && equipoActivo?.id && (
+                  <div className="pt-3">
+                    <h5 className="cal-rotulo pb-1 text-muted-foreground">Otros equipos del club</h5>
+                    <OtrosEquiposPicker
+                      modo="seleccionar"
+                      equipoId={equipoActivo.id}
+                      fecha={selectedPartido.fecha}
+                      partidoId={selectedPartido.id}
+                      excluir={otrosEquipos.excluir}
+                      admite={otrosEquipos.admite}
+                      respaldo={otrosEquipos.respaldo}
+                      seleccionados={seleccionadosIds}
+                      ocupado={saving}
+                      onElegir={(j) =>
+                        setSelected((prev) => {
+                          const copy = { ...prev }
+                          if (copy[j.id]) delete copy[j.id]
+                          else copy[j.id] = { titular: false, dorsal: j.dorsal ?? undefined, posicion: j.posicion_principal ?? undefined }
+                          return copy
+                        })
+                      }
+                      extraSeleccionado={(j) => (
+                        <button
+                          type="button"
+                          aria-pressed={!!selected[j.id]?.titular}
+                          onClick={() => setSelected((prev) => (prev[j.id] ? { ...prev, [j.id]: { ...prev[j.id], titular: !prev[j.id].titular } } : prev))}
+                          className={cn(
+                            'h-8 flex-none rounded-[2px] border px-2 text-xs font-semibold',
+                            selected[j.id]?.titular ? 'border-primary bg-primary text-primary-foreground' : 'border-input text-muted-foreground'
+                          )}
+                        >
+                          {selected[j.id]?.titular ? 'Titular' : 'Suplente'}
+                        </button>
+                      )}
+                    />
+                  </div>
                 )}
                 <div className="pt-3 border-t mt-2">
                   {showQuickAdd ? (

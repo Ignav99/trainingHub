@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Ficha } from '@/components/ui/ficha'
 import { Estado } from '@/components/ui/estado'
 import { cn } from '@/lib/utils'
+import { Procedencia } from '@/components/llamamientos/Procedencia'
 import { EstadoMarca, esApercibido, estadoDe } from '@/components/plantilla/PlantillaTablaCal'
 import {
   TIPO_JUGADOR_LABELS,
@@ -43,6 +44,8 @@ interface Props {
   onAddFilial: (jugador: Jugador) => void
   onOtroEquipo: () => void
   onManual: () => void
+  /** Equipo de origen de un jugador de otro equipo del club (escudo del club + nombre). */
+  procedenciaDe?: (jugador: Jugador) => { nombre: string | null; categoria?: string | null } | null
 }
 
 const TIPOS: { key: TipoParticipacion; label: string }[] = [
@@ -82,6 +85,7 @@ export function ConvocatoriaSesionCal({
   onAddFilial,
   onOtroEquipo,
   onManual,
+  procedenciaDe,
 }: Props) {
   return (
     <div className="space-y-5">
@@ -104,10 +108,11 @@ export function ConvocatoriaSesionCal({
               const amarillas = carga?.tarjetas_amarillas ?? 0
               const rojas = carga?.tarjetas_rojas ?? 0
               const apercibido = esApercibido(amarillas)
+              const deOtroEquipo = !!equipoId && !!jugador.equipo_id && jugador.equipo_id !== equipoId
               const quitable =
                 isFilial(jugador) ||
                 resolveTipoJugador(jugador) === 'invitado' ||
-                (!!equipoId && !!jugador.equipo_id && jugador.equipo_id !== equipoId)
+                deOtroEquipo
               const alertaCarga =
                 carga?.nivel_carga === 'critico'
                   ? { texto: 'carga crítica', clase: 'text-destructive' }
@@ -148,6 +153,7 @@ export function ConvocatoriaSesionCal({
                         <span className="cal-rotulo">{jugador.posicion_principal}</span>
                         {resolveTipoJugador(jugador) === 'invitado' && <span>invitado</span>}
                         {isFilial(jugador) && <span>filial</span>}
+                        {deOtroEquipo && <Procedencia equipo={procedenciaDe?.(jugador) ?? null} />}
                         {est.tipo !== 'disponible' && <EstadoMarca est={est} className="text-xs" />}
                         {apercibido && (
                           <Estado tipo="apercibido" className="text-xs">
