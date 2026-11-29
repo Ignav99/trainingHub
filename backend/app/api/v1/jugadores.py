@@ -32,6 +32,7 @@ from app.services.acceso_jugador import (
     filtrar_legibles,
     org_de_equipo,
 )
+from app.services.auditoria_clinica import auditar_lectura_clinica, es_directiva_deportiva
 from app.services.historial_club import historial_club
 from app.services.temporadas import sincronizar_pertenencia
 from app.models.historial_club import HistorialClubResponse
@@ -257,7 +258,15 @@ def get_historial_club(
     jugador = exigir_lectura(supabase, auth, str(jugador_id))
     # Organización del jugador (ya comprobada por exigir_lectura; para superadmin, la del club del jugador).
     org = org_de_equipo(supabase, jugador.get("equipo_id")) or auth.organizacion_id
-    return HistorialClubResponse(**historial_club(supabase, org, jugador))
+    # Lesiones y valoraciones: jugador y tutor (PLANTILLA_READ por defecto) no las ven.
+    directiva = es_directiva_deportiva(auth)
+    clinico = directiva or bool(auth.permissions & {Permission.MEDICAL_READ, Permission.MEDICAL_READ_SUMMARY})
+    if directiva:
+        auditar_lectura_clinica(
+            supabase, auth, entidad_tipo="jugador", entidad_id=str(jugador_id),
+            jugador_id=str(jugador_id), equipo_id=jugador.get("equipo_id"),
+        )
+    return HistorialClubResponse(**historial_club(supabase, org, jugador, incluir_clinico=clinico))
 
 
 @router.post("", response_model=JugadorResponse, status_code=status.HTTP_201_CREATED)

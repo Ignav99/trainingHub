@@ -3,7 +3,7 @@
 
 import pytest
 
-from tests.api_harness import DIR, EQ_A, EQ_B, ENT_A, ENT_B, ENT_X, JUG_A, JUG_X, club, cliente, llamamiento, usuario
+from tests.api_harness import DIR, EQ_A, EQ_B, ENT_A, ENT_B, ENT_X, JUG_A, JUG_X, ORG, club, cliente, llamamiento, usuario
 
 RUTA = f"/v1/jugadores/{JUG_A}/historial-club"
 
@@ -104,3 +104,67 @@ def test_sin_tablas_de_la_094_responde_vacio_y_no_500():
         resp = http.get(RUTA)
     assert resp.status_code == 200, resp.text
     assert resp.json()["llamamientos"] == []
+
+
+# --- Privacidad: lesiones y valoraciones solo con permiso clínico (o directiva auditada) ---
+# Decisión: jugador y tutor siguen recibiendo 200 con la trayectoria no clínica (PLANTILLA_READ
+# del rol ya les da la ficha básica del equipo), pero lesiones y evaluaciones salen vacías.
+
+TUTOR = "0c000000-0000-4000-8000-0000000000a9"
+
+
+def _auditorias(fake):
+    return [a for a in fake.tables["audit_log"] if a.get("accion") == "ver_datos_medicos"]
+
+
+def _con_rol_de_equipo(fake, uid, rol):
+    fake.tables["usuarios_equipos"].append({"usuario_id": uid, "equipo_id": EQ_A, "rol_en_equipo": rol})
+    fake.tables["usuarios"].append({"id": uid, "nombre": "U", "apellidos": "T", "rol": rol,
+                                    "organizacion_id": ORG, "activo": True})
+    return fake
+
+
+@pytest.mark.parametrize("rol", ["jugador", "tutor"])
+def test_jugador_y_tutor_con_llamamientos_obligatorios_no_leen(rol):
+    fake = _con_rol_de_equipo(_sembrar(club()), TUTOR, rol)
+    with cliente(fake, usuario(TUTOR, rol=rol)) as http:
+        resp = http.get(RUTA)
+    assert resp.status_code == 403 and "rm-1" not in resp.text
+
+
+@pytest.mark.parametrize("rol", ["jugador", "tutor"])
+def test_jugador_y_tutor_no_ven_lesiones_ni_valoraciones(rol):
+    # Modo heredado (sin llamamientos obligatorios): PLANTILLA_READ basta para la trayectoria.
+    fake = _con_rol_de_equipo(_sembrar(club(estricto=False)), TUTOR, rol)
+    with cliente(fake, usuario(TUTOR, rol=rol)) as http:
+        resp = http.get(RUTA)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["lesiones"] == [] and body["evaluaciones"] == []
+    assert body["pertenencias"]  # la trayectoria no clínica sigue
+    assert _auditorias(fake) == []
+
+
+def test_cuerpo_tecnico_con_medical_read_ve_lesiones_sin_auditoria():
+    fake = _sembrar(club())
+    with cliente(fake, usuario(ENT_A)) as http:
+        body = http.get(RUTA).json()
+    assert len(body["lesiones"]) == 1 and len(body["evaluaciones"]) == 1
+    assert _auditorias(fake) == []
+
+
+def test_directiva_ve_lesiones_y_queda_auditada():
+    fake = _sembrar(club())
+    with cliente(fake, usuario(DIR, rol="director_deportivo")) as http:
+        body = http.get(RUTA).json()
+    assert len(body["lesiones"]) == 1 and len(body["evaluaciones"]) == 1
+    [audit] = _auditorias(fake)
+    assert audit["entidad_tipo"] == "jugador" and audit["datos_nuevos"]["jugador_id"] == JUG_A
+
+
+def test_secretaria_no_recibe_nada_clinico():
+    fake = _sembrar(club())
+    with cliente(fake, usuario(DIR, rol="secretario")) as http:
+        resp = http.get(RUTA)
+    assert resp.status_code == 403
+    assert "rm-1" not in resp.text and _auditorias(fake) == []

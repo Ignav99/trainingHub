@@ -54,7 +54,9 @@ def _resumen(e: Optional[dict]) -> Optional[dict]:
             "temporada": e.get("temporada"), "activo": e.get("activo")}
 
 
-def historial_club(supabase, organizacion_id, jugador: dict) -> dict:
+def historial_club(supabase, organizacion_id, jugador: dict, *, incluir_clinico: bool = False) -> dict:
+    """``incluir_clinico``: lesiones y valoraciones solo si quien llama tiene lectura clínica
+    (MEDICAL_READ / MEDICAL_READ_SUMMARY, directiva deportiva o superadmin). Si no, salen vacías."""
     org = str(organizacion_id)
     jid = str(jugador["id"])
 
@@ -107,7 +109,7 @@ def historial_club(supabase, organizacion_id, jugador: dict) -> dict:
     } for l in llamamientos]
 
     # Resumen médico: nunca diagnóstico, tratamiento ni medicación.
-    registros = _leer(
+    registros = [] if not incluir_clinico else _leer(
         lambda: supabase.table("registros_medicos").select("id, equipo_id, tipo, estado, fecha_inicio, fecha_alta")
         .eq("jugador_id", jid).order("fecha_inicio", desc=True).execute(), "registros_medicos",
     )
@@ -117,7 +119,7 @@ def historial_club(supabase, organizacion_id, jugador: dict) -> dict:
         "equipo": _resumen(equipos.get(str(r.get("equipo_id")))),
     } for r in registros if r.get("fecha_inicio") and (not r.get("equipo_id") or str(r["equipo_id"]) in equipos)]
 
-    evaluaciones = _leer(
+    evaluaciones = [] if not incluir_clinico else _leer(
         lambda: supabase.table("jugador_evaluaciones").select("id, bloque, fecha")
         .eq("jugador_id", jid).order("fecha", desc=True).execute(), "jugador_evaluaciones",
     )
