@@ -284,3 +284,198 @@ export function payloadPeticion(f: FormPeticion, jugadorId: string, equipoDestin
   if (motivo) p.motivo = motivo
   return p
 }
+
+// ─── Bandeja: actualización optimista ────────────────────────────────────────
+
+export const ESTADO_TRAS_ACCION: Record<AccionLlamamiento, EstadoLlamamiento> = {
+  aceptar: 'aceptado',
+  rechazar: 'rechazado',
+  cancelar: 'cancelado',
+}
+
+export function cambiosOptimistas(accion: AccionLlamamiento, motivo?: string): Partial<Llamamiento> {
+  return { estado: ESTADO_TRAS_ACCION[accion], respuesta_motivo: motivo ?? null, puedo_resolver: false }
+}
+
+function mapBandeja(b: BandejaLlamamientos, fn: (l: Llamamiento) => Llamamiento): BandejaLlamamientos {
+  return { enviados: b.enviados.map(fn), recibidos: b.recibidos.map(fn), club: b.club.map(fn) }
+}
+
+export function aplicarEnBandeja(b: BandejaLlamamientos, id: string, cambios: Partial<Llamamiento>): BandejaLlamamientos {
+  return mapBandeja(b, (l) => (l.id === id ? { ...l, ...cambios } : l))
+}
+
+/** Las respuestas de aceptar/rechazar/cancelar NO vienen enriquecidas: solo se copia el estado. */
+export function fusionarEnBandeja(b: BandejaLlamamientos, fila: Llamamiento): BandejaLlamamientos {
+  return mapBandeja(b, (l) =>
+    l.id === fila.id
+      ? {
+          ...l,
+          estado: fila.estado,
+          resuelto_por: fila.resuelto_por,
+          resuelto_en: fila.resuelto_en,
+          respuesta_motivo: fila.respuesta_motivo,
+          updated_at: fila.updated_at,
+          puedo_resolver: fila.estado === 'pendiente' && l.puedo_resolver,
+        }
+      : l,
+  )
+}
+
+export function pendientesDeResponder(b: BandejaLlamamientos | undefined): number {
+  if (!b) return 0
+  const ids = new Set<string>()
+  for (const l of [...b.recibidos, ...b.club]) {
+    if (l.estado === 'pendiente' && l.puedo_resolver) ids.add(l.id)
+  }
+  return ids.size
+}
+
+export function localizar(b: BandejaLlamamientos, id: string): { lado: LadoBandeja; llamamiento: Llamamiento } | null {
+  for (const lado of ['recibidos', 'enviados', 'club'] as const) {
+    const llamamiento = b[lado].find((l) => l.id === id)
+    if (llamamiento) return { lado, llamamiento }
+  }
+  return null
+}
+
+const RANGO_ESTADO: Record<EstadoLlamamiento, number> = { pendiente: 0, aceptado: 1, rechazado: 2, cancelado: 2, expirado: 2 }
+
+export function ordenarBandeja(lista: Llamamiento[]): Llamamiento[] {
+  return [...lista].sort((a, b) => {
+    const r = RANGO_ESTADO[a.estado] - RANGO_ESTADO[b.estado]
+    if (r !== 0) return r
+    return (b.created_at ?? '').localeCompare(a.created_at ?? '')
+  })
+}
+
+// ─── Base del club: filtros ──────────────────────────────────────────────────
+
+export type FiltroLlamamiento = '' | 'sin' | 'pendiente' | 'aceptado'
+
+export interface FiltrosBaseClub {
+  texto: string
+  equipoId: string
+  posicion: string
+  soloDisponibles: boolean
+  llamamiento: FiltroLlamamiento
+}
+
+export const FILTROS_VACIOS: FiltrosBaseClub = {
+  texto: '',
+  equipoId: '',
+  posicion: '',
+  soloDisponibles: false,
+  llamamiento: '',
+}
+
+export function normalizarTexto(texto: string | null | undefined): string {
+  return (texto ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
+}
+
+export function filtrarBaseClub(items: BaseJugadorItem[], f: FiltrosBaseClub): BaseJugadorItem[] {
+  const q = normalizarTexto(f.texto)
+  return items.filter((j) => {
+    if (q && !normalizarTexto(`${j.nombre ?? ''} ${j.apellidos ?? ''} ${j.apodo ?? ''}`).includes(q)) return false
+    if (f.equipoId && j.equipo.id !== f.equipoId) return false
+    if (f.posicion && j.posicion_principal !== f.posicion) return false
+    if (f.soloDisponibles && !j.disponible) return false
+    if (f.llamamiento === 'sin' && j.llamamiento) return false
+    if ((f.llamamiento === 'pendiente' || f.llamamiento === 'aceptado') && j.llamamiento?.estado !== f.llamamiento) return false
+    return true
+  })
+}
+
+export function equiposDeBase(items: BaseJugadorItem[]): ResumenEquipoClub[] {
+  const porId = new Map<string, ResumenEquipoClub>()
+  for (const j of items) if (!porId.has(j.equipo.id)) porId.set(j.equipo.id, j.equipo)
+  return Array.from(porId.values()).sort((a, b) => (a.nombre ?? '').localeCompare(b.nombre ?? '', 'es'))
+}
+
+export function posicionesDeBase(items: BaseJugadorItem[]): string[] {
+  return Array.from(new Set(items.map((j) => j.posicion_principal).filter((p): p is string => !!p))).sort()
+}
+
+export type AccionBase = 'propio' | 'llamado' | 'pedido' | 'pedir'
+
+/** Qué se ofrece en cada fila de la base del club, visto desde mi equipo activo. */
+export function accionBase(j: BaseJugadorItem, equipoActivoId: string | undefined): AccionBase {
+  if (equipoActivoId && j.equipo.id === equipoActivoId) return 'propio'
+  if (j.llamamiento?.estado === 'aceptado') return 'llamado'
+  if (j.llamamiento?.estado === 'pendiente') return 'pedido'
+  return 'pedir'
+}
+
+// ─── Convocatoria: jugadores de otros equipos ────────────────────────────────
+
+export type GrupoOtroEquipo = 'convocable' | 'pendiente' | 'pedir'
+
+export interface OtroEquipoClasificado {
+  jugador: BaseJugadorItem
+  grupo: GrupoOtroEquipo
+  llamamiento: Llamamiento | null
+}
+
+export interface ContextoConvocatoria {
+  equipoId: string
+  fecha: string
+  sesionId?: string | null
+  partidoId?: string | null
+  /** organizaciones.config.llamamientos_obligatorios */
+  obligatorios: boolean
+  /** Ya convocados o ya en la lista. */
+  excluir: ReadonlySet<string>
+}
+
+/**
+ * Usa los ENVIADOS de la bandeja (traen sesion_id/partido_id), no el resumen de la base,
+ * que no distingue de qué sesión es ni hacia cuál de mis equipos va.
+ */
+export function clasificarOtrosEquipos(
+  items: BaseJugadorItem[],
+  enviados: Llamamiento[],
+  ctx: ContextoConvocatoria,
+): Record<GrupoOtroEquipo, OtroEquipoClasificado[]> {
+  const out: Record<GrupoOtroEquipo, OtroEquipoClasificado[]> = { convocable: [], pendiente: [], pedir: [] }
+  const ev = { fecha: ctx.fecha, sesionId: ctx.sesionId, partidoId: ctx.partidoId }
+  for (const jugador of items) {
+    if (jugador.equipo.id === ctx.equipoId || ctx.excluir.has(jugador.id)) continue
+    const mios = enviados.filter((l) => l.jugador_id === jugador.id && l.equipo_destino_id === ctx.equipoId && cubre(l, ev))
+    const aceptado = mios.find((l) => l.estado === 'aceptado') ?? null
+    const pendiente = mios.find((l) => l.estado === 'pendiente') ?? null
+    if (aceptado) out.convocable.push({ jugador, grupo: 'convocable', llamamiento: aceptado })
+    else if (!ctx.obligatorios) out.convocable.push({ jugador, grupo: 'convocable', llamamiento: pendiente })
+    else if (pendiente) out.pendiente.push({ jugador, grupo: 'pendiente', llamamiento: pendiente })
+    else out.pedir.push({ jugador, grupo: 'pedir', llamamiento: null })
+  }
+  return out
+}
+
+// ─── Ficha ───────────────────────────────────────────────────────────────────
+
+/** Llamamiento aceptado de mi equipo para este jugador: el vigente hoy o, si no, el próximo. */
+export function llamamientoParaFicha(
+  enviados: Llamamiento[],
+  jugadorId: string,
+  equipoId: string,
+  hoy: string,
+): Llamamiento | null {
+  const candidatos = enviados
+    .filter((l) => l.jugador_id === jugadorId && l.equipo_destino_id === equipoId && l.estado === 'aceptado')
+    .filter((l) => dia(l.fecha_hasta) >= hoy)
+    .sort((a, b) => a.fecha_desde.localeCompare(b.fecha_desde))
+  return candidatos.find((l) => dia(l.fecha_desde) <= hoy) ?? candidatos[0] ?? null
+}
+
+/**
+ * equipo_id que decide permisos en endpoints por equipo (/medico, /nutricion...).
+ * Para un jugador de otro equipo es el mío: el backend comprueba el llamamiento con jugador_id.
+ */
+export function equipoParaPermisos(
+  jugadorEquipoId: string | null | undefined,
+  equipoActivoId: string | null | undefined,
+): string | undefined {
+  if (!jugadorEquipoId) return undefined
+  if (equipoActivoId && equipoActivoId !== jugadorEquipoId) return equipoActivoId
+  return jugadorEquipoId
+}

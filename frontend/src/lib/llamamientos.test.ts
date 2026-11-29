@@ -17,6 +17,22 @@ import {
   payloadPeticion,
   rangoFechas,
   validarPeticion,
+  accionBase,
+  aplicarEnBandeja,
+  cambiosOptimistas,
+  clasificarOtrosEquipos,
+  equipoParaPermisos,
+  equiposDeBase,
+  filtrarBaseClub,
+  FILTROS_VACIOS,
+  fusionarEnBandeja,
+  llamamientoParaFicha,
+  localizar,
+  ordenarBandeja,
+  pendientesDeResponder,
+  posicionesDeBase,
+  type BandejaLlamamientos,
+  type BaseJugadorItem,
   type FormPeticion,
   type Llamamiento,
 } from './llamamientos.ts'
@@ -195,5 +211,158 @@ describe('petición', () => {
     assert.deepEqual(payloadPeticion({ ...base, fechaHasta: '2026-12-05' }, 'j1', 'eB'), {
       jugador_id: 'j1', equipo_destino_id: 'eB', tipo: 'periodo', fecha_desde: hoy, fecha_hasta: '2026-12-05',
     })
+  })
+})
+
+function base(over: Partial<BaseJugadorItem> = {}): BaseJugadorItem {
+  return {
+    id: 'j1',
+    nombre: 'Ana',
+    apellidos: 'Alonso',
+    apodo: null,
+    foto_url: null,
+    dorsal: 7,
+    posicion_principal: 'MC',
+    anio_nacimiento: 2008,
+    tipo_jugador: 'plantilla',
+    disponible: true,
+    equipo: { id: 'eA', nombre: 'Juvenil A', categoria: 'Juvenil' },
+    es_de_mi_equipo: false,
+    llamamiento: null,
+    ...over,
+  }
+}
+
+function bandeja(over: Partial<BandejaLlamamientos> = {}): BandejaLlamamientos {
+  return { enviados: [], recibidos: [], club: [], ...over }
+}
+
+describe('bandeja: optimista y fusión', () => {
+  it('aplica el cambio en todas las listas donde aparece', () => {
+    const l = ll({ puedo_resolver: true })
+    const b = aplicarEnBandeja(bandeja({ recibidos: [l], club: [l] }), 'l1', cambiosOptimistas('aceptar', 'ok'))
+    assert.equal(b.recibidos[0].estado, 'aceptado')
+    assert.equal(b.club[0].estado, 'aceptado')
+    assert.equal(b.recibidos[0].respuesta_motivo, 'ok')
+    assert.equal(b.recibidos[0].puedo_resolver, false)
+  })
+  it('cambios optimistas por acción', () => {
+    assert.deepEqual(cambiosOptimistas('rechazar'), { estado: 'rechazado', respuesta_motivo: null, puedo_resolver: false })
+    assert.equal(cambiosOptimistas('cancelar').estado, 'cancelado')
+  })
+  it('la fila del servidor (sin enriquecer) no borra jugador ni equipos', () => {
+    const previo = ll({ puedo_resolver: true })
+    const fila = ll({ estado: 'rechazado', jugador: null, equipo_origen: null, equipo_destino: null, respuesta_motivo: 'examen', resuelto_por: 'u9' })
+    const b = fusionarEnBandeja(bandeja({ recibidos: [previo] }), fila)
+    assert.equal(b.recibidos[0].estado, 'rechazado')
+    assert.equal(b.recibidos[0].jugador?.nombre, 'Ana')
+    assert.equal(b.recibidos[0].equipo_origen?.nombre, 'Juvenil A')
+    assert.equal(b.recibidos[0].respuesta_motivo, 'examen')
+    assert.equal(b.recibidos[0].resuelto_por, 'u9')
+    assert.equal(b.recibidos[0].puedo_resolver, false)
+  })
+  it('pendientes por responder sin duplicar recibidos y club', () => {
+    const a = ll({ id: 'a', puedo_resolver: true })
+    const c = ll({ id: 'c', puedo_resolver: true })
+    const noMio = ll({ id: 'x' })
+    const hecho = ll({ id: 'h', estado: 'aceptado', puedo_resolver: false })
+    assert.equal(pendientesDeResponder(bandeja({ recibidos: [a, noMio, hecho], club: [a, c] })), 2)
+    assert.equal(pendientesDeResponder(undefined), 0)
+  })
+  it('localiza un llamamiento para el enlace ?id=', () => {
+    const b = bandeja({ enviados: [ll({ id: 'e' })], club: [ll({ id: 'e' }), ll({ id: 'k' })] })
+    assert.equal(localizar(b, 'e')?.lado, 'enviados')
+    assert.equal(localizar(b, 'k')?.lado, 'club')
+    assert.equal(localizar(b, 'z'), null)
+  })
+  it('ordena: pendientes, aceptados y el resto; más recientes primero', () => {
+    const lista = [
+      ll({ id: 'r', estado: 'rechazado', created_at: '2026-11-29T00:00:00Z' }),
+      ll({ id: 'a1', estado: 'aceptado', created_at: '2026-11-20T00:00:00Z' }),
+      ll({ id: 'p1', estado: 'pendiente', created_at: '2026-11-21T00:00:00Z' }),
+      ll({ id: 'p2', estado: 'pendiente', created_at: '2026-11-25T00:00:00Z' }),
+    ]
+    assert.deepEqual(ordenarBandeja(lista).map((l) => l.id), ['p2', 'p1', 'a1', 'r'])
+  })
+})
+
+describe('base del club: filtros', () => {
+  const items = [
+    base({ id: 'j1', nombre: 'Diana', apellidos: 'Díaz', posicion_principal: 'DC' }),
+    base({ id: 'j2', nombre: 'Bea', apellidos: 'Blanco', equipo: { id: 'eB', nombre: 'Senior', categoria: 'Senior' }, disponible: false }),
+    base({ id: 'j3', nombre: 'Carla', apellidos: 'Cano', apodo: 'Kaka', llamamiento: { id: 'l', estado: 'pendiente', tipo: 'periodo', fecha_desde: '2026-11-28', fecha_hasta: '2026-12-05' } }),
+  ]
+  it('texto sin acentos, también por apodo', () => {
+    assert.deepEqual(filtrarBaseClub(items, { ...FILTROS_VACIOS, texto: 'diaz' }).map((j) => j.id), ['j1'])
+    assert.deepEqual(filtrarBaseClub(items, { ...FILTROS_VACIOS, texto: 'KAKA' }).map((j) => j.id), ['j3'])
+  })
+  it('equipo, posición, disponibles y estado del llamamiento', () => {
+    assert.deepEqual(filtrarBaseClub(items, { ...FILTROS_VACIOS, equipoId: 'eB' }).map((j) => j.id), ['j2'])
+    assert.deepEqual(filtrarBaseClub(items, { ...FILTROS_VACIOS, posicion: 'DC' }).map((j) => j.id), ['j1'])
+    assert.deepEqual(filtrarBaseClub(items, { ...FILTROS_VACIOS, soloDisponibles: true }).map((j) => j.id), ['j1', 'j3'])
+    assert.deepEqual(filtrarBaseClub(items, { ...FILTROS_VACIOS, llamamiento: 'pendiente' }).map((j) => j.id), ['j3'])
+    assert.deepEqual(filtrarBaseClub(items, { ...FILTROS_VACIOS, llamamiento: 'sin' }).map((j) => j.id), ['j1', 'j2'])
+  })
+  it('opciones de equipo y posición sin repetir', () => {
+    assert.deepEqual(equiposDeBase(items).map((e) => e.id), ['eA', 'eB'])
+    assert.deepEqual(posicionesDeBase(items), ['DC', 'MC'])
+  })
+  it('acción de cada fila según mi equipo y el llamamiento', () => {
+    assert.equal(accionBase(base(), 'eA'), 'propio')
+    assert.equal(accionBase(base(), 'eB'), 'pedir')
+    assert.equal(accionBase(base({ llamamiento: { id: 'l', estado: 'aceptado', tipo: 'periodo', fecha_desde: 'x', fecha_hasta: 'y' } }), 'eB'), 'llamado')
+    assert.equal(accionBase(base({ llamamiento: { id: 'l', estado: 'pendiente', tipo: 'periodo', fecha_desde: 'x', fecha_hasta: 'y' } }), undefined), 'pedido')
+  })
+})
+
+describe('convocatoria: jugadores de otros equipos', () => {
+  const items = [
+    base({ id: 'jAcept' }),
+    base({ id: 'jPend' }),
+    base({ id: 'jNada' }),
+    base({ id: 'jPropio', equipo: { id: 'eB', nombre: 'Senior', categoria: 'Senior' } }),
+    base({ id: 'jYa' }),
+    base({ id: 'jOtraSesion' }),
+  ]
+  const enviados = [
+    ll({ id: 'a', jugador_id: 'jAcept', estado: 'aceptado' }),
+    ll({ id: 'p', jugador_id: 'jPend', estado: 'pendiente' }),
+    ll({ id: 'o', jugador_id: 'jOtraSesion', estado: 'aceptado', tipo: 'sesion', sesion_id: 's2', fecha_desde: '2026-12-01', fecha_hasta: '2026-12-01' }),
+    ll({ id: 'z', jugador_id: 'jNada', estado: 'aceptado', equipo_destino_id: 'eC' }),
+  ]
+  const ctx = { equipoId: 'eB', fecha: '2026-12-01', sesionId: 's1', obligatorios: true, excluir: new Set(['jYa']) }
+  it('con llamamientos obligatorios: convocable, pendiente o pedir', () => {
+    const g = clasificarOtrosEquipos(items, enviados, ctx)
+    assert.deepEqual(g.convocable.map((c) => c.jugador.id), ['jAcept'])
+    assert.equal(g.convocable[0].llamamiento?.id, 'a')
+    assert.deepEqual(g.pendiente.map((c) => c.jugador.id), ['jPend'])
+    assert.deepEqual(g.pedir.map((c) => c.jugador.id), ['jNada', 'jOtraSesion'])
+  })
+  it('sin flag: todos entran como hasta ahora, con procedencia y aviso de pendiente', () => {
+    const g = clasificarOtrosEquipos(items, enviados, { ...ctx, obligatorios: false })
+    assert.deepEqual(g.convocable.map((c) => c.jugador.id), ['jAcept', 'jPend', 'jNada', 'jOtraSesion'])
+    assert.equal(g.convocable[1].llamamiento?.estado, 'pendiente')
+    assert.equal(g.pendiente.length + g.pedir.length, 0)
+  })
+})
+
+describe('ficha de un jugador de otro equipo', () => {
+  const enviados = [
+    ll({ id: 'futuro', estado: 'aceptado', fecha_desde: '2026-12-10', fecha_hasta: '2026-12-12' }),
+    ll({ id: 'vigente', estado: 'aceptado', fecha_desde: '2026-11-28', fecha_hasta: '2026-12-05' }),
+    ll({ id: 'otro', estado: 'aceptado', equipo_destino_id: 'eC' }),
+    ll({ id: 'pend', estado: 'pendiente' }),
+  ]
+  it('vigente primero; si no, el próximo aceptado', () => {
+    assert.equal(llamamientoParaFicha(enviados, 'j1', 'eB', '2026-11-29')?.id, 'vigente')
+    assert.equal(llamamientoParaFicha(enviados, 'j1', 'eB', '2026-12-06')?.id, 'futuro')
+    assert.equal(llamamientoParaFicha(enviados, 'j1', 'eB', '2026-12-13'), null)
+    assert.equal(llamamientoParaFicha(enviados, 'j9', 'eB', '2026-11-29'), null)
+  })
+  it('equipo_id para permisos: el mío si el jugador es de otro equipo', () => {
+    assert.equal(equipoParaPermisos('eA', 'eB'), 'eB')
+    assert.equal(equipoParaPermisos('eA', 'eA'), 'eA')
+    assert.equal(equipoParaPermisos('eA', undefined), 'eA')
+    assert.equal(equipoParaPermisos(undefined, 'eB'), undefined)
   })
 })
