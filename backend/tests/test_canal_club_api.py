@@ -305,3 +305,48 @@ def test_hilo_de_llamamiento_doble_apertura_no_duplica_y_directiva_entra(fake):
     assert _req(fake, H.JUG_USER, "post", url).status_code == 403
     otro = "0f000000-0000-4000-8000-00000000dead"
     assert _req(fake, H.ENT_B, "post", f"/llamamientos/{otro}/conversacion").status_code == 404
+
+
+def test_chat_heredado_no_toca_el_canal(fake):
+    general = _canales(fake)["general"]
+    m = _enviar(fake, H.ENT_A, general["id"], "constancia").json()
+    cuerpo = {"conversacion_id": general["id"], "contenido": "por la puerta de atrás"}
+    assert _req(fake, H.ENT_A, "post", "/comunicacion/mensajes", cuerpo).status_code == 409
+    assert _req(fake, H.ENT_A, "get", f"/comunicacion/conversaciones/{general['id']}").status_code == 409
+    assert _req(fake, H.ENT_A, "get", f"/comunicacion/conversaciones/{general['id']}/mensajes").status_code == 409
+    assert _req(fake, H.ENT_A, "put", f"/comunicacion/mensajes/{m['id']}", params={"contenido": "cambiado"}).status_code == 409
+    assert _req(fake, H.ENT_A, "delete", f"/comunicacion/mensajes/{m['id']}").status_code == 409
+    fila = next(x for x in fake.tables["mensajes"] if x["id"] == m["id"])
+    assert fila["contenido"] == "constancia"
+    assert len(fake.tables["mensajes"]) == 1
+
+
+def test_chat_heredado_no_toca_el_hilo_de_llamamiento(fake):
+    ll = H.llamamiento(fake, estado="pendiente")
+    hilo = _req(fake, H.ENT_B, "post", f"/llamamientos/{ll['id']}/conversacion").json()
+    m = _enviar(fake, H.ENT_B, hilo["id"], "¿El martes?").json()
+    cuerpo = {"conversacion_id": hilo["id"], "contenido": "sin constancia"}
+    assert _req(fake, H.ENT_B, "post", "/comunicacion/mensajes", cuerpo).status_code == 409
+    assert _req(fake, H.ENT_B, "put", f"/comunicacion/mensajes/{m['id']}", params={"contenido": "x"}).status_code == 409
+    assert _req(fake, H.ENT_B, "delete", f"/comunicacion/mensajes/{m['id']}").status_code == 409
+    assert next(x for x in fake.tables["mensajes"] if x["id"] == m["id"])["contenido"] == "¿El martes?"
+
+
+def test_chat_heredado_sigue_igual_para_conversaciones_sin_ambito(fake):
+    conv = "0f000000-0000-4000-8000-0000000c0101"
+    msg = "0f000000-0000-4000-8000-0000000c0102"
+    fake.tables.setdefault("conversaciones", []).append({
+        "id": conv, "equipo_id": H.EQ_A, "tipo": "grupo", "nombre": "Staff", "creado_por": H.ENT_A,
+        "activa": True, "created_at": H.MARCA, "updated_at": H.MARCA,
+    })
+    fake.tables.setdefault("conversacion_participantes", []).append({"conversacion_id": conv, "usuario_id": H.ENT_A})
+    fake.tables.setdefault("mensajes", []).append({
+        "id": msg, "conversacion_id": conv, "autor_id": H.ENT_A, "contenido": "hola", "tipo": "texto",
+        "created_at": H.MARCA, "updated_at": H.MARCA,
+    })
+    assert _req(fake, H.ENT_A, "get", f"/comunicacion/conversaciones/{conv}").status_code == 200
+    assert _req(fake, H.ENT_A, "get", f"/comunicacion/conversaciones/{conv}/mensajes").status_code == 200
+    assert _req(fake, H.ENT_A, "post", "/comunicacion/mensajes",
+                {"conversacion_id": conv, "contenido": "otro"}).status_code == 201
+    assert _req(fake, H.ENT_A, "put", f"/comunicacion/mensajes/{msg}", params={"contenido": "editado"}).status_code == 200
+    assert _req(fake, H.ENT_A, "delete", f"/comunicacion/mensajes/{msg}").status_code == 204

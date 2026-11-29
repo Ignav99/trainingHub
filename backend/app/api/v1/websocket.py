@@ -329,6 +329,12 @@ async def websocket_endpoint(
 
     user_id = user["id"]
 
+    if equipo_id:
+        sala_equipo = equipo_de_su_organizacion(get_supabase(), equipo_id, user.get("organizacion_id"))
+        if not sala_equipo:
+            logger.warning("ws: usuario %s pidió la sala de un equipo ajeno o inexistente (%s)", user_id, equipo_id)
+        equipo_id = sala_equipo
+
     await manager.connect_user(websocket, user_id, equipo_id)
 
     # Notify team of user going online
@@ -592,15 +598,67 @@ def sala_sync_payload(data: dict, user_id: str) -> dict:
         payload["seq"] = data.get("seq")
     return payload
 
+def _uuid_o_none(valor) -> Optional[str]:
+    if not isinstance(valor, str):
+        return None
+    try:
+        return str(UUID(valor))
+    except ValueError:
+        return None
+
+
+def equipo_de_su_organizacion(supabase, equipo_id, organizacion_id) -> Optional[str]:
+    """Id normalizado del equipo si existe y es de la organización del usuario; si no, None.
+
+    La sala de equipo del socket (presencia, typing, chat) solo se abre así: un id de un equipo
+    de otro club (o roto) conecta igual, pero sin sala de equipo."""
+    eid = _uuid_o_none(equipo_id)
+    if not eid or not organizacion_id:
+        return None
+    try:
+        equipos = supabase.table("equipos").select("id, organizacion_id").eq("id", eid).limit(1).execute().data or []
+    except Exception:
+        logger.warning("ws: no se pudo comprobar el equipo %s", eid, exc_info=True)
+        return None
+    if not equipos or str(equipos[0].get("organizacion_id")) != str(organizacion_id):
+        return None
+    return eid
+
+
+def _puede_chatear(supabase, user_id: str, equipo_id: str, conversacion_id) -> bool:
+    """Solo participantes de una conversación de SU equipo; nunca el canal del club ni un
+    hilo de llamamiento (esos se escriben por la API REST, que deja constancia)."""
+    cid = _uuid_o_none(conversacion_id)
+    if not cid:
+        return False
+    try:
+        conversaciones = supabase.table("conversaciones").select("*").eq("id", cid).limit(1).execute().data or []
+        if not conversaciones:
+            return False
+        conversacion = conversaciones[0]
+        if conversacion.get("ambito") or str(conversacion.get("equipo_id")) != str(equipo_id):
+            return False
+        participa = supabase.table("conversacion_participantes").select("id").eq(
+            "conversacion_id", cid
+        ).eq("usuario_id", str(user_id)).limit(1).execute().data or []
+        return bool(participa)
+    except Exception:
+        logger.warning("chat_send: no se pudo comprobar la conversación %s", cid, exc_info=True)
+        return False
+
+
 async def _handle_chat_message(user_id: str, user_name: str, equipo_id: str, data: dict):
     """Handle incoming chat message: save to DB and broadcast."""
-    contenido = data.get("contenido", "").strip()
+    contenido = (data.get("contenido") or "").strip() if isinstance(data.get("contenido"), str) else ""
     conversacion_id = data.get("conversacion_id")
 
     if not contenido or not conversacion_id:
         return
 
     supabase = get_supabase()
+    if not _puede_chatear(supabase, user_id, equipo_id, conversacion_id):
+        logger.warning("chat_send rechazado: usuario %s, conversación %s", user_id, conversacion_id)
+        return
 
     # Save message to DB
     msg_data = {
