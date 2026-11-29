@@ -1112,6 +1112,26 @@ def club_temporadas(user: UsuarioResponse = Depends(require_club_admin)):
     ]
 
 
+PAGINA_POSTGREST = 1000  # max-rows por defecto de PostgREST
+MAX_PAGINAS_CONTROL = 200  # tope de seguridad (200.000 filas)
+
+
+def _todas_las_filas(construir, *, pagina: int = PAGINA_POSTGREST, max_paginas: int = MAX_PAGINAS_CONTROL) -> list:
+    """Lee todas las filas de una consulta por páginas con ``.range``.
+
+    ``construir`` devuelve una consulta nueva (con orden estable). PostgREST corta cada
+    respuesta en ``max-rows``: sin paginar, los KPIs se quedaban cortos a partir de 1000 filas.
+    """
+    filas: list = []
+    for n in range(max_paginas):
+        desde = n * pagina
+        lote = construir().range(desde, desde + pagina - 1).execute().data or []
+        filas.extend(lote)
+        if len(lote) < pagina:
+            break
+    return filas
+
+
 @router.get("/control", response_model=ControlClubResponse)
 def club_control(user: UsuarioResponse = Depends(require_club_admin)):
     """KPIs de control: llamamientos pendientes, jugadores sin equipo esta temporada y bajas por equipo."""
@@ -1123,19 +1143,20 @@ def club_control(user: UsuarioResponse = Depends(require_club_admin)):
     por_id = {str(e["id"]): e for e in equipos}
 
     try:
-        pendientes = len((
-            supabase.table("llamamientos_jugador").select("id")
-            .eq("organizacion_id", org_id).eq("estado", "pendiente").execute()
-        ).data or [])
+        pendientes = len(_todas_las_filas(
+            lambda: supabase.table("llamamientos_jugador").select("id")
+            .eq("organizacion_id", org_id).eq("estado", "pendiente").order("id")
+        ))
     except Exception:
         logger.warning("club/control: llamamientos_jugador no disponible (¿migración 094?)", exc_info=True)
         pendientes = 0
 
     jugadores: list[dict] = []
     if por_id:
-        jugadores = (
-            supabase.table("jugadores").select("id, equipo_id, estado, es_invitado").in_("equipo_id", list(por_id)).execute()
-        ).data or []
+        jugadores = _todas_las_filas(
+            lambda: supabase.table("jugadores").select("id, equipo_id, estado, es_invitado")
+            .in_("equipo_id", list(por_id)).order("id")
+        )
 
     # "Sin equipo esta temporada": siguen apuntando a un equipo ya cerrado (activo = false).
     sin_equipo = sum(

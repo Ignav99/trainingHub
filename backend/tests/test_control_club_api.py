@@ -188,3 +188,50 @@ def test_jugadores_temporada_id_ajena_404_y_mal_formada_422():
         assert http.get("/v1/club/jugadores", params={"temporada_id": TEMP_X}).status_code == 404
         assert http.get("/v1/club/jugadores", params={"temporada_id": "no-es-uuid"}).status_code == 422
 
+
+def test_control_no_se_queda_corto_con_mas_de_1000_filas(monkeypatch):
+    """PostgREST corta cada respuesta en 1000 filas (max-rows): los KPIs paginan."""
+    from tests.fake_supabase import _Query
+
+    original = _Query.execute
+
+    def execute_con_tope(self):
+        r = original(self)
+        if self.op == "select" and r is not None and isinstance(getattr(r, "data", None), list):
+            r.data = r.data[:1000]
+        return r
+
+    monkeypatch.setattr(_Query, "execute", execute_con_tope)
+    fake = _con_equipo_viejo(club())
+    fake.tables["jugadores"].extend(
+        {"id": f"viejo-{i:05d}", "equipo_id": EQ_VIEJO, "nombre": "J", "apellidos": str(i),
+         "estado": "activo", "es_invitado": False}
+        for i in range(1204)
+    )
+    fake.tables["llamamientos_jugador"].extend(
+        {"id": f"ll-{i:05d}", "organizacion_id": ORG, "estado": "pendiente"} for i in range(1100)
+    )
+    with cliente(fake, usuario(DIR)) as http:
+        body = http.get("/v1/club/control").json()
+    assert body["jugadores_sin_equipo_activo"] == 1205
+    assert body["llamamientos_pendientes"] == 1100
+
+
+def test_paginar_filas_recorre_paginas_hasta_una_incompleta():
+    from app.api.v1.club_admin import _todas_las_filas
+
+    datos = list(range(2345))
+    rangos = []
+
+    class Q:
+        def range(self, desde, hasta):
+            rangos.append((desde, hasta))
+            self.r = (desde, hasta)
+            return self
+
+        def execute(self):
+            from types import SimpleNamespace
+            return SimpleNamespace(data=datos[self.r[0]: self.r[1] + 1])
+
+    assert _todas_las_filas(lambda: Q(), pagina=1000) == datos
+    assert rangos == [(0, 999), (1000, 1999), (2000, 2999)]
