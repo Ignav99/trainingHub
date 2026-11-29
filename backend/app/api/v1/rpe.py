@@ -27,7 +27,7 @@ from app.services.acceso_jugador import (
     exigir_lectura_lote,
 )
 from app.dependencies import require_permission, AuthContext
-from app.security.permissions import Permission
+from app.security.permissions import DIRECTIVA_LECTURA_FICHA, Permission
 from app.services.notification_service import notify_rpe_alerta
 from app.services.load_calculation_service import recalculate_player_load
 from app.services.rpe_sync import (
@@ -269,7 +269,7 @@ def list_rpe_by_jugador(
     tipo: Optional[str] = Query(None, description="Filtrar por tipo: sesion, manual, wellness"),
     excluir_wellness: bool = Query(False, description="Omitir wellness para las gráficas de carga"),
     limit: int = Query(20, ge=1, le=100),
-    auth: AuthContext = Depends(require_permission(Permission.RPE_READ)),
+    auth: AuthContext = Depends(require_permission(Permission.RPE_READ, directiva=DIRECTIVA_LECTURA_FICHA)),
 ):
     """Lista registros RPE de un jugador, opcionalmente filtrados por tipo."""
     supabase = get_supabase()

@@ -20,6 +20,7 @@ from app.security.permissions import (
     Permission,
     DEFAULT_PERMISSIONS,
     CLUB_ROLE_PERMISSIONS,
+    ROLES_DIRECTIVA_DEPORTIVA,
 )
 
 logger = logging.getLogger(__name__)
@@ -493,9 +494,14 @@ def require_permission(
     equipo_id_param: str = "equipo_id",
     allow_superadmin: bool = True,
     allow_club_roles: bool = False,
+    directiva: frozenset = frozenset(),
 ):
     """
     FastAPI dependency factory for permission-based access control.
+
+    ``directiva``: permisos de equipo que la directiva deportiva (presidente, coordinador,
+    administrador del club, director deportivo; no secretaría) recibe en ESTA ruta aunque no
+    sea del cuerpo técnico. Ver ``app.security.permissions.DIRECTIVA_*``.
 
     Steps:
     1. Get current_user from JWT
@@ -593,6 +599,9 @@ def require_permission(
         elif current_user.rol == "tecnico_asistente" and not rol_en_equipo:
             effective_permissions = DEFAULT_PERMISSIONS.get("segundo_entrenador", set()).copy()
 
+        if directiva and rol_org in ROLES_DIRECTIVA_DEPORTIVA:
+            effective_permissions |= set(directiva)
+
         # 7. Apply custom permission overrides
         if equipo_id:
             override = await _custom_override(user_id, str(equipo_id), rol_en_equipo)
@@ -644,8 +653,13 @@ def require_permission(
 def require_any_permission(
     *permissions: Permission,
     equipo_id_param: str = "equipo_id",
+    directiva: frozenset = frozenset(),
 ):
-    """Like require_permission but passes if the user has ANY of the listed permissions."""
+    """Like require_permission but passes if the user has ANY of the listed permissions.
+
+    ``directiva``: igual que en ``require_permission`` (permisos de equipo para la directiva
+    deportiva solo en esta ruta).
+    """
 
     async def _dependency(
         request: Request,
@@ -693,6 +707,9 @@ def require_any_permission(
             effective = DEFAULT_PERMISSIONS.get("entrenador_principal", set()).copy()
         elif current_user.rol == "tecnico_asistente" and not rol_en_equipo:
             effective = DEFAULT_PERMISSIONS.get("segundo_entrenador", set()).copy()
+
+        if directiva and current_user.rol in ROLES_DIRECTIVA_DEPORTIVA:
+            effective |= set(directiva)
 
         if equipo_id:
             override = await _custom_override(user_id, str(equipo_id), rol_en_equipo)

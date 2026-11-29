@@ -22,7 +22,7 @@ from app.models.carga import (
 from app.database import get_supabase
 from app.services.acceso_jugador import exigir_lectura
 from app.dependencies import require_permission, AuthContext
-from app.security.permissions import Permission
+from app.security.permissions import DIRECTIVA_LECTURA_FICHA, Permission
 from app.services.partido_ambito import AMBITO_COMPETICION, normalize_ambito, tarjetas_por_jugador
 from app.services.load_calculation_service import recalculate_team_load, recalculate_player_load, recalculate_all_teams
 from app.services.rpe_columnas import summarize_rpe_columns
@@ -226,7 +226,7 @@ def get_carga_equipo(
 def get_historial_jugador(
     jugador_id: UUID,
     dias: int = Query(default=28, ge=7, le=56),
-    auth: AuthContext = Depends(require_permission(Permission.RPE_READ)),
+    auth: AuthContext = Depends(require_permission(Permission.RPE_READ, directiva=DIRECTIVA_LECTURA_FICHA)),
 ):
     """Get daily load history for a player."""
     supabase = get_supabase()

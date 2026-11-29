@@ -17,7 +17,8 @@ from app.models.ficha_clinica import (
     HabitosResponse,
     HabitosUpdate,
 )
-from app.security.permissions import Permission
+from app.security.permissions import DIRECTIVA_LECTURA_FICHA, Permission
+from app.services.auditoria_clinica import auditar_lectura_clinica
 from app.services.ficha_clinica_metrics import apply_derived
 from app.services.acceso_recurso import exigir_recurso_jugador
 
@@ -46,11 +47,14 @@ def list_evaluaciones(
     jugador_id: UUID,
     bloque: Optional[BloqueEvaluacion] = None,
     auth: AuthContext = Depends(
-        require_any_permission(Permission.MEDICAL_READ, Permission.PLANTILLA_READ)
+        require_any_permission(Permission.MEDICAL_READ, Permission.PLANTILLA_READ, directiva=DIRECTIVA_LECTURA_FICHA)
     ),
 ):
     supabase = get_supabase()
     exigir_lectura(supabase, auth, str(jugador_id))
+    auditar_lectura_clinica(
+        supabase, auth, entidad_tipo="jugador", entidad_id=str(jugador_id), jugador_id=str(jugador_id),
+    )
     query = (
         supabase.table("jugador_evaluaciones")
         .select("*")
@@ -125,11 +129,14 @@ def _habitos_row(jugador_id: str, row: Optional[dict] = None) -> HabitosResponse
 def get_habitos(
     jugador_id: UUID,
     auth: AuthContext = Depends(
-        require_any_permission(Permission.MEDICAL_READ, Permission.PLANTILLA_READ)
+        require_any_permission(Permission.MEDICAL_READ, Permission.PLANTILLA_READ, directiva=DIRECTIVA_LECTURA_FICHA)
     ),
 ):
     supabase = get_supabase()
     exigir_lectura(supabase, auth, str(jugador_id))
+    auditar_lectura_clinica(
+        supabase, auth, entidad_tipo="jugador", entidad_id=str(jugador_id), jugador_id=str(jugador_id),
+    )
     try:
         res = (
             supabase.table("jugador_habitos")
@@ -191,11 +198,14 @@ def upsert_habitos(
 def get_evaluacion(
     evaluacion_id: UUID,
     auth: AuthContext = Depends(
-        require_any_permission(Permission.MEDICAL_READ, Permission.PLANTILLA_READ)
+        require_any_permission(Permission.MEDICAL_READ, Permission.PLANTILLA_READ, directiva=DIRECTIVA_LECTURA_FICHA)
     ),
 ):
-    exigir_recurso_jugador(get_supabase(), auth, "evaluacion", evaluacion_id, gestion=False)
+    fila = exigir_recurso_jugador(get_supabase(), auth, "evaluacion", evaluacion_id, gestion=False)
     supabase = get_supabase()
+    auditar_lectura_clinica(
+        supabase, auth, entidad_tipo="evaluacion", entidad_id=str(evaluacion_id), jugador_id=fila.get("jugador_id"),
+    )
     response = (
         supabase.table("jugador_evaluaciones")
         .select("*")

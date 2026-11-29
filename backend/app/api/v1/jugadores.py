@@ -18,7 +18,7 @@ from app.models import (
 )
 from app.database import get_supabase
 from app.dependencies import require_permission, require_any_permission, AuthContext
-from app.security.permissions import Permission
+from app.security.permissions import DIRECTIVA_LECTURA_FICHA, Permission
 from app.services.audit_service import log_create, log_update, log_delete
 from app.services.medical_availability_service import sync_jugador_disponibilidad
 from app.services.notification_service import notify_jugador_lesion
@@ -153,7 +153,7 @@ def list_jugadores(
     ficha_estado: Optional[str] = Query(None, description="completa|pre_ficha|minima"),
     solo_plantilla: Optional[bool] = Query(None, description="Solo jugadores de plantilla oficial"),
     busqueda: Optional[str] = Query(None, description="Buscar por nombre"),
-    auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ)),
+    auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ, directiva=DIRECTIVA_LECTURA_FICHA)),
 ):
     """Lista jugadores con filtros opcionales.
 
@@ -223,7 +223,10 @@ def list_posiciones():
 
 
 @router.get("/{jugador_id}", response_model=JugadorResponse)
-def get_jugador(jugador_id: UUID, auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ))):
+def get_jugador(
+    jugador_id: UUID,
+    auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ, directiva=DIRECTIVA_LECTURA_FICHA)),
+):
     """Obtiene un jugador por ID (su equipo, la directiva o un llamamiento aceptado)."""
     supabase = get_supabase()
     row = exigir_lectura(supabase, auth, str(jugador_id))
@@ -575,7 +578,7 @@ def get_estadisticas_equipo(equipo_id: UUID, auth: AuthContext = Depends(require
 @router.get("/{jugador_id}/entrenamientos-margen")
 def get_entrenamientos_margen_jugador(
     jugador_id: UUID,
-    auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ)),
+    auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ, directiva=DIRECTIVA_LECTURA_FICHA)),
 ):
     """Historial de entrenamientos al margen de un jugador."""
     supabase = get_supabase()

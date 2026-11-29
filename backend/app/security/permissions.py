@@ -300,6 +300,32 @@ CLUB_ROLE_PERMISSIONS: dict[str, set[Permission]] = {
     },
 }
 
+# ============ Directiva deportiva: permisos de equipo por ruta ============
+# CLUB_ROLE_PERMISSIONS solo concede permisos ``club.*``. Estos conjuntos son permisos de
+# EQUIPO que la directiva deportiva recibe SOLO en las rutas que los pasan explícitamente
+# (``require_permission(..., directiva=...)``). La organización se comprueba siempre antes
+# (equipo_id del guard o exigir_lectura en la ruta): otro club sigue siendo 404.
+# Secretaría no forma parte de la directiva deportiva.
+
+ROLES_DIRECTIVA_DEPORTIVA: frozenset[str] = frozenset({
+    "presidente", "coordinador_club", "administrador_club", "director_deportivo",
+})
+
+# Ficha completa de un jugador en lectura, clínica incluida (decisión de producto: la
+# directiva ve "todos los datos"; cada lectura clínica queda auditada en la ruta).
+DIRECTIVA_LECTURA_FICHA: frozenset[Permission] = frozenset({
+    Permission.PLANTILLA_READ,
+    Permission.CONVOCATORIA_READ,
+    Permission.RPE_READ,
+    Permission.MEDICAL_READ,
+})
+
+# Cierre de temporada de un equipo del club (nueva-temporada) y plantilla por temporada.
+DIRECTIVA_CIERRE_TEMPORADA: frozenset[Permission] = frozenset({
+    Permission.CONFIG_TEAM,
+    Permission.PLANTILLA_READ,
+})
+
 # ============ Feature Flags mapped to plan features ============
 
 FEATURE_PERMISSIONS: dict[str, str] = {
