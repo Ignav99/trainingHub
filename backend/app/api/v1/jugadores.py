@@ -30,8 +30,11 @@ from app.services.acceso_jugador import (
     exigir_gestion,
     exigir_lectura,
     filtrar_legibles,
+    org_de_equipo,
 )
+from app.services.historial_club import historial_club
 from app.services.temporadas import sincronizar_pertenencia
+from app.models.historial_club import HistorialClubResponse
 
 logger = logging.getLogger(__name__)
 
@@ -242,6 +245,19 @@ def get_jugador(
             logger.exception("Error sync disponibilidad al leer jugador %s", jugador_id)
 
     return JugadorResponse(**enrich_jugador(row))
+
+
+@router.get("/{jugador_id}/historial-club", response_model=HistorialClubResponse)
+def get_historial_club(
+    jugador_id: UUID,
+    auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ, directiva=DIRECTIVA_LECTURA_FICHA)),
+):
+    """Trayectoria fechada en el club (su equipo, la directiva, un equipo de otra temporada o un llamamiento)."""
+    supabase = get_supabase()
+    jugador = exigir_lectura(supabase, auth, str(jugador_id))
+    # Organización del jugador (ya comprobada por exigir_lectura; para superadmin, la del club del jugador).
+    org = org_de_equipo(supabase, jugador.get("equipo_id")) or auth.organizacion_id
+    return HistorialClubResponse(**historial_club(supabase, org, jugador))
 
 
 @router.post("", response_model=JugadorResponse, status_code=status.HTTP_201_CREATED)

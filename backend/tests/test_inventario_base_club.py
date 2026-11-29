@@ -17,6 +17,7 @@ NUEVAS = [
     ("post", "/v1/llamamientos/{llamamiento_id}/cancelar"),
     ("get", "/v1/club/base-jugadores"),
     ("get", "/v1/equipos/{equipo_id}/plantilla-temporada"),
+    ("get", "/v1/jugadores/{jugador_id}/historial-club"),
 ]
 TOCADAS = [
     ("post", "/v1/equipos/{equipo_id}/nueva-temporada"),
@@ -79,6 +80,7 @@ UUID_MAL = [
     ("post", f"/v1/equipos/{MAL}/nueva-temporada", {}),
     ("get", f"/v1/jugadores?equipo_id={MAL}", None),
     ("get", f"/v1/jugadores/{MAL}", None),
+    ("get", f"/v1/jugadores/{MAL}/historial-club", None),
     ("put", f"/v1/jugadores/{MAL}", {"apodo": "x"}),
     ("delete", f"/v1/jugadores/{MAL}", None),
     ("delete", f"/v1/jugadores/{MAL}/foto", None),
