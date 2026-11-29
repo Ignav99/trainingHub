@@ -107,3 +107,61 @@ def test_otro_error_no_reintenta_ni_duplica_el_equipo():
     assert len(intentos) == 1
     assert len(fake.tables["equipos"]) == equipos_antes
     assert next(e for e in fake.tables["equipos"] if e["id"] == EQ_A)["activo"] is True
+
+
+def _cerrar(fake, uid=ENT_A):
+    with patch("app.api.v1.equipos.LicenseChecker.check_team_limit", return_value=(True, None)):
+        with cliente(fake, usuario(uid)) as http:
+            return http.post(f"/v1/equipos/{EQ_A}/nueva-temporada", json={"temporada": "2027/28"})
+
+
+def test_equipo_ya_cerrado_da_409():
+    fake = _fake()
+    next(e for e in fake.tables["equipos"] if e["id"] == EQ_A)["activo"] = False
+    antes = len(fake.tables["equipos"])
+    resp = _cerrar(fake)
+    assert resp.status_code == 409, resp.text
+    assert len(fake.tables["equipos"]) == antes
+
+
+def test_cierre_a_medias_con_sucesor_da_409():
+    # Quedó a medias: el equipo nuevo existe pero el anterior sigue activo.
+    fake = _fake()
+    fake.tables["equipos"].append({"id": "sucesor", "organizacion_id": ORG, "nombre": "Juvenil A",
+                                   "temporada": "2027/28", "temporada_anterior_id": EQ_A, "activo": True})
+    antes = len(fake.tables["equipos"])
+    resp = _cerrar(fake)
+    assert resp.status_code == 409, resp.text
+    assert len(fake.tables["equipos"]) == antes
+
+
+def test_doble_envio_solo_crea_un_equipo():
+    fake = _fake()
+    assert _cerrar(fake).status_code == 201
+    assert _cerrar(fake).status_code == 409
+    assert len([e for e in fake.tables["equipos"] if e.get("temporada_anterior_id") == EQ_A]) == 1
+
+
+def test_cierre_concurrente_pierde_la_carrera_con_409():
+    # Otro cierre desactivó el equipo entre la lectura y la reserva: la reserva condicional no
+    # encuentra fila activa y no se crea nada.
+    fake = _fake()
+    real = fake.table
+
+    def tabla(nombre):
+        q = real(nombre)
+        if nombre == "equipos":
+            original = q.execute
+
+            def execute():
+                if q.op == "update":  # el otro cierre llega justo antes de la reserva
+                    next(e for e in fake.tables["equipos"] if e["id"] == EQ_A)["activo"] = False
+                return original()
+            q.execute = execute
+        return q
+
+    fake.table = tabla
+    antes = len(fake.tables["equipos"])
+    resp = _cerrar(fake)
+    assert resp.status_code == 409, resp.text
+    assert len(fake.tables["equipos"]) == antes
