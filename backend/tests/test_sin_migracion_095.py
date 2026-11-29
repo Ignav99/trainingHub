@@ -139,6 +139,7 @@ FLOWS = [
     (H.ENT_B, "get", "/v1/llamamientos", None),
     (H.ENT_A, "get", "/v1/llamamientos", None),
     (H.ENT_A, "get", "/v1/comunicacion/no-leidos", None),
+    (H.JUG_USER, "get", "/v1/comunicacion/no-leidos", None),
     (H.ENT_A, "get", "/v1/comunicacion/canales", None),
     (H.DIR, "get", "/v1/comunicacion/canales", None),
     (H.ENT_A, "get", f"/v1/comunicacion/canales/{CONV}", None),
@@ -189,6 +190,21 @@ def test_sin_095_responde_igual_que_con_095(uid, metodo, url, cuerpo):
 
 def test_sin_095_el_contador_del_menu_no_falla():
     with H.cliente(build(True), H.usuario(H.ENT_A)) as c:
+        r = c.get("/v1/comunicacion/no-leidos")
+    assert r.status_code == 200
+    assert r.json() == {"total": 0, "disponible": False}
+
+
+def test_sin_095_la_lista_heredada_sigue_trayendo_sus_conversaciones():
+    for sin_095 in (False, True):
+        with H.cliente(build(sin_095), H.usuario(H.ENT_A)) as c:
+            r = c.get("/v1/comunicacion/conversaciones")
+        assert r.status_code == 200, r.text
+        assert [conv["id"] for conv in r.json()["data"]] == [CONV]
+
+
+def test_sin_095_el_contador_de_un_jugador_tampoco_falla():
+    with H.cliente(build(True), H.usuario(H.JUG_USER)) as c:
         r = c.get("/v1/comunicacion/no-leidos")
     assert r.status_code == 200
     assert r.json() == {"total": 0, "disponible": False}

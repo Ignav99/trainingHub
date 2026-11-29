@@ -31,6 +31,8 @@ router = APIRouter()
 
 # Cuerpo técnico (por su rol de equipo) y directiva (por su rol de club). Jugadores: 403.
 _MIEMBRO = require_permission(Permission.CLUB_CANAL, allow_club_roles=True)
+# Mismo cálculo de permisos (suscripción, rol de equipo y de club) pero sin exigir ninguno.
+_SESION = require_permission(allow_club_roles=True)
 
 
 def _exigir_escritura(auth: AuthContext) -> None:
@@ -50,8 +52,13 @@ def listar_canales(auth: AuthContext = Depends(_MIEMBRO)):
 
 
 @router.get("/no-leidos", response_model=NoLeidosResponse)
-def contar_no_leidos(auth: AuthContext = Depends(_MIEMBRO)):
-    """Contador del menú. Nunca 503: sin la 095 responde disponible=false."""
+def contar_no_leidos(auth: AuthContext = Depends(_SESION)):
+    """Contador del menú. Nunca 503: sin la 095 responde disponible=false.
+
+    El menú lo consulta cada minuto: sin club.canal responde vacío (200, sin datos) en vez
+    de un 403 que dejaría una fila 'acceso_denegado' en audit_log por cada consulta."""
+    if Permission.CLUB_CANAL not in (auth.permissions or set()):
+        return {"total": 0, "disponible": False}
     return canal.resumen_no_leidos(get_supabase(), auth)
 
 

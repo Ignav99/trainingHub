@@ -69,7 +69,18 @@ def test_listar_crea_general_y_avisos_y_une_al_usuario(fake):
 
 def test_jugador_no_entra_en_el_canal(fake):
     assert _req(fake, H.JUG_USER, "get", "/comunicacion/canales").status_code == 403
-    assert _req(fake, H.JUG_USER, "get", "/comunicacion/no-leidos").status_code == 403
+
+
+def test_contador_sin_canal_responde_vacio_sin_403_ni_auditoria(fake):
+    """El menú sondea cada 60 s: sin club.canal no hay datos, pero tampoco un 403 auditado."""
+    general = _canales(fake)["general"]
+    _enviar(fake, H.ENT_A, general["id"], "solo para el staff")
+    antes = len(fake.tables["audit_log"])
+    r = _req(fake, H.JUG_USER, "get", "/comunicacion/no-leidos")
+    assert r.status_code == 200, r.text
+    assert r.json() == {"total": 0, "disponible": False}
+    assert len(fake.tables["audit_log"]) == antes
+    assert not [p for p in fake.tables["conversacion_participantes"] if p["usuario_id"] == H.JUG_USER]
 
 
 def test_jugador_no_lee_ni_escribe_un_canal_existente(fake):
@@ -418,3 +429,19 @@ def test_listar_carga_los_llamamientos_de_una_vez(fake, monkeypatch):
     resultado = canal.listar(fake, H.auth_de(H.ENT_B))
     assert len(resultado["hilos"]) == 3
     assert len(lecturas) == 1
+
+
+def test_chat_heredado_no_lista_canales_ni_hilos(fake):
+    conv = "0f000000-0000-4000-8000-0000000c0201"
+    fake.tables.setdefault("conversaciones", []).append({
+        "id": conv, "equipo_id": H.EQ_A, "tipo": "grupo", "nombre": "Staff", "creado_por": H.ENT_A,
+        "activa": True, "created_at": H.MARCA, "updated_at": H.MARCA, "ambito": None,
+    })
+    fake.tables.setdefault("conversacion_participantes", []).append({"conversacion_id": conv, "usuario_id": H.ENT_A})
+    _canales(fake)
+    ll = H.llamamiento(fake, estado="pendiente")
+    _req(fake, H.ENT_B, "post", f"/llamamientos/{ll['id']}/conversacion")
+    assert _req(fake, H.ENT_A, "post", f"/llamamientos/{ll['id']}/conversacion").status_code == 200
+    r = _req(fake, H.ENT_A, "get", "/comunicacion/conversaciones")
+    assert r.status_code == 200, r.text
+    assert [c["id"] for c in r.json()["data"]] == [conv]

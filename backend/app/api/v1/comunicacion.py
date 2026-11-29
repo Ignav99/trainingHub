@@ -19,6 +19,7 @@ from app.database import get_supabase
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
 from app.services.acceso_recurso import exigir_recurso
+from app.services.supabase_schema import is_missing_column_error
 
 router = APIRouter()
 
@@ -64,11 +65,25 @@ def list_conversaciones(
     if not conv_ids:
         return {"data": [], "total": 0}
 
-    response = supabase.table("conversaciones").select(
-        "*, conversacion_participantes(usuario_id, rol, ultimo_leido)"
-    ).in_("id", conv_ids).eq("activa", True).order("updated_at", desc=True).execute()
+    def consulta(solo_heredadas: bool):
+        q = supabase.table("conversaciones").select(
+            "*, conversacion_participantes(usuario_id, rol, ultimo_leido)"
+        ).in_("id", conv_ids).eq("activa", True)
+        if solo_heredadas:
+            # El canal del club y los hilos de llamamiento tienen ámbito y su propia API.
+            q = q.is_("ambito", "null")
+        return q.order("updated_at", desc=True).execute()
 
-    return {"data": response.data, "total": len(response.data)}
+    try:
+        response = consulta(True)
+    except Exception as exc:
+        # Sin la migración 095 no existe la columna ambito: todas son heredadas.
+        if not is_missing_column_error(exc):
+            raise
+        response = consulta(False)
+
+    data = response.data or []
+    return {"data": data, "total": len(data)}
 
 
 @router.get("/conversaciones/{conversacion_id}")
