@@ -22,6 +22,7 @@ import {
   cambiosOptimistas,
   clasificarOtrosEquipos,
   equipoParaPermisos,
+  equipoParaEscritura,
   equiposDeBase,
   filtrarBaseClub,
   FILTROS_VACIOS,
@@ -364,5 +365,10 @@ describe('ficha de un jugador de otro equipo', () => {
     assert.equal(equipoParaPermisos('eA', 'eA'), 'eA')
     assert.equal(equipoParaPermisos('eA', undefined), 'eA')
     assert.equal(equipoParaPermisos(undefined, 'eB'), undefined)
+  })
+  it('equipo_id para escribir: siempre el del jugador y nunca si es de otro equipo', () => {
+    assert.equal(equipoParaEscritura('eA', false), 'eA')
+    assert.equal(equipoParaEscritura('eA', true), undefined)
+    assert.equal(equipoParaEscritura(undefined, false), undefined)
   })
 })

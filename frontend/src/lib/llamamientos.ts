@@ -471,6 +471,18 @@ export function llamamientoParaFicha(
  * equipo_id que decide permisos en endpoints por equipo (/medico, /nutricion...).
  * Para un jugador de otro equipo es el mío: el backend comprueba el llamamiento con jugador_id.
  */
+/**
+ * equipo_id para ESCRIBIR datos de un jugador (nutrición...): el de su propio equipo. Si es de
+ * otro equipo (llamamiento), no se escribe: los datos quedarían colgados de mi equipo.
+ */
+export function equipoParaEscritura(
+  jugadorEquipoId: string | null | undefined,
+  esAjeno: boolean,
+): string | undefined {
+  if (!jugadorEquipoId || esAjeno) return undefined
+  return jugadorEquipoId
+}
+
 export function equipoParaPermisos(
   jugadorEquipoId: string | null | undefined,
   equipoActivoId: string | null | undefined,
