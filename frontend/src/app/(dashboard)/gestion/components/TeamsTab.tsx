@@ -6,10 +6,13 @@ import { Plus, Loader2, Trophy } from 'lucide-react'
 import { toast } from 'sonner'
 import { clubAdminApi } from '@/lib/api/clubAdmin'
 import { Button } from '@/components/ui/button'
+import { puedeCerrarTemporada } from '@/lib/roles'
+import { useAuthStore } from '@/stores/authStore'
 import type { ClubEquipo } from './types'
 import { CierreTemporadaWizard } from './CierreTemporadaWizard'
 
 export default function TeamsTab() {
+  const puedeCerrar = puedeCerrarTemporada(useAuthStore((s) => s.user?.rol))
   const [equipos, setEquipos] = useState<ClubEquipo[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -144,7 +147,7 @@ export default function TeamsTab() {
                 {eq.activo ? '' : ' · cerrado'}
               </p>
             </Link>
-            {eq.activo && (
+            {eq.activo && puedeCerrar && (
               <div className="border-t border-border p-2">
                 <Button variant="ghost" className="min-h-10 w-full" onClick={() => setCerrando(eq)}>
                   Cerrar temporada…
