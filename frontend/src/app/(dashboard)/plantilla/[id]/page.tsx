@@ -55,6 +55,14 @@ import { nutricionApi } from '@/lib/api/nutricion'
 import { entrenamientosMargenApi } from '@/lib/api/entrenamientosMargen'
 import { AMBITO_AMISTOSOS, AMBITO_COMPETICION, AMBITO_TODOS, enAmbito, esAmistoso, type PartidoAmbito } from '@/lib/partidoAmbito'
 import { apiKey, apiFetcher } from '@/lib/swr'
+import { ApiError } from '@/lib/api/client'
+import { useAuthStore } from '@/stores/authStore'
+import { useEquipoStore } from '@/stores/equipoStore'
+import { useClubStore } from '@/stores/clubStore'
+import { isClubAdminRole, isSuperadminRole } from '@/lib/roles'
+import { equipoParaPermisos } from '@/lib/llamamientos'
+import { ProcedenciaBanner } from '@/components/llamamientos/ProcedenciaBanner'
+import { FichaSinAcceso } from '@/components/llamamientos/FichaSinAcceso'
 import type { RegistroMedico, CargaDiaria, CargaJugador, WellnessEntry, Convocatoria, ConvocatoriasJugadorStats, NutricionOverview, SuplementacionJugador, EntrenamientoMargenHistory } from '@/types'
 import { FASES_RECUPERACION } from '@/types'
 import {
@@ -103,6 +111,25 @@ export default function JugadorDetailPage() {
     `/jugadores/${params.id}`
   )
 
+  // Jugador de otro equipo (no soy staff del suyo): los endpoints por equipo deciden permisos
+  // con MI equipo (el backend comprueba el llamamiento con jugador_id). La directiva no tiene
+  // equipo activo y conserva el comportamiento de siempre.
+  const rolUsuario = useAuthStore((s) => s.user?.rol)
+  const esClubSolo = isClubAdminRole(rolUsuario) || isSuperadminRole(rolUsuario)
+  const equipoActivoStore = useEquipoStore((s) => s.equipoActivo?.id)
+  const misEquipos = useEquipoStore((s) => s.equipos)
+  const obligatorios = useClubStore((s) => s.organizacion?.config?.llamamientos_obligatorios === true)
+  const miEquipoId = esClubSolo ? undefined : equipoActivoStore
+  const esAjeno =
+    !!jugador && !!miEquipoId && jugador.equipo_id !== miEquipoId && !misEquipos.some((e) => e.id === jugador.equipo_id)
+  const equipoPermisos = equipoParaPermisos(jugador?.equipo_id, esAjeno ? miEquipoId : undefined)
+  // Con el flag apagado (modo heredado) el backend deja editar a todo el club: no se cambia.
+  const soloLectura = esAjeno && obligatorios
+  const estadoError = swrError instanceof ApiError ? swrError.statusCode : undefined
+  useEffect(() => {
+    if (soloLectura) setIsEditing(false) // ?edit=true no abre la edición de un jugador llamado
+  }, [soloLectura])
+
   // Tarjetas amarillas para la marca de apercibido de la cabecera Cal
   const [amarillasCabecera, setAmarillasCabecera] = useState<number | undefined>(undefined)
   useEffect(() => {
@@ -124,7 +151,7 @@ export default function JugadorDetailPage() {
   // SWR for medical records (dot on Ficha clínica)
   const { data: registrosMedicos } = useSWR<RegistroMedico[] | { data: RegistroMedico[] }>(
     jugador?.equipo_id
-      ? apiKey('/medico', { equipo_id: jugador.equipo_id, jugador_id: String(params.id) }, ['equipo_id', 'jugador_id'])
+      ? apiKey('/medico', { equipo_id: equipoPermisos ?? jugador.equipo_id, jugador_id: String(params.id) }, ['equipo_id', 'jugador_id'])
       : null
   )
 
@@ -254,6 +281,15 @@ export default function JugadorDetailPage() {
     return <DetailPageSkeleton />
   }
 
+  if (estadoError === 403) {
+    return (
+      <FichaSinAcceso
+        jugadorId={String(params.id)}
+        mensaje={swrError instanceof Error && swrError.message ? swrError.message : 'Este jugador es de otro equipo del club.'}
+      />
+    )
+  }
+
   if (error || !jugador) {
     return (
       <div className="text-center py-20">
@@ -290,7 +326,9 @@ export default function JugadorDetailPage() {
             onDelete={handleDelete}
             onPhotoUpload={handlePhotoUpload}
             onPhotoDelete={handlePhotoDelete}
+            soloLectura={soloLectura}
           />
+          <ProcedenciaBanner jugador={jugador} equipoActivoId={esAjeno ? miEquipoId : undefined} />
         </>
       ) : (
       <PageHeader
@@ -846,7 +884,7 @@ export default function JugadorDetailPage() {
 
       {/* Tab: Carga / RPE */}
       {activeTab === 'carga' && jugador && (
-        <PlayerLoadTab jugadorId={jugador.id} equipoId={jugador.equipo_id} />
+        <PlayerLoadTab jugadorId={jugador.id} equipoId={equipoPermisos ?? jugador.equipo_id} />
       )}
 
       {activeTab === 'trabajo' && jugador && (
@@ -855,7 +893,7 @@ export default function JugadorDetailPage() {
           jugador={jugador}
           estadoConfig={estadoConfig}
           seccionInicial={seccionTrabajo}
-          nutricion={<PlayerNutritionTab jugadorId={jugador.id} equipoId={jugador.equipo_id} />}
+          nutricion={<PlayerNutritionTab jugadorId={jugador.id} equipoId={equipoPermisos ?? jugador.equipo_id} />}
         />
       )}
     </div>
