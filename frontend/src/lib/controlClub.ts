@@ -255,6 +255,8 @@ export interface ErrorCierre {
   mensaje: string
   /** Sin respuesta o fallo del servidor: el cierre pudo aplicarse en parte. Hay que comprobar antes de reintentar. */
   incierto: boolean
+  /** Ya cerrada o a medias (409): no se debe ofrecer reintento. */
+  bloquea?: true
 }
 
 /** status undefined = sin respuesta (red o timeout). */
@@ -269,6 +271,9 @@ export function errorCierre(status: number | undefined, mensaje?: string): Error
   if (status === 403) {
     const generico = !m || m.startsWith('Permisos insuficientes') || m.startsWith('No tenés permiso') || m.startsWith('Acceso restringido')
     return { mensaje: generico ? 'No tienes permiso para cerrar la temporada de este equipo.' : m, incierto: false }
+  }
+  if (status === 409) {
+    return { mensaje: 'Ya se cerró o quedó a medias; revisa Equipos y Jugadores antes de repetir.', incierto: false, bloquea: true }
   }
   if (status === 404) {
     return { mensaje: 'Este equipo ya no existe o no es de tu club. Recarga Equipos.', incierto: false }

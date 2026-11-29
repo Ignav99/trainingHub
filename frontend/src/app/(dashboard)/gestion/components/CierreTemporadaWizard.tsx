@@ -194,8 +194,13 @@ export function CierreTemporadaWizard({ equipo, onCerrar, onHecho }: Props) {
       onHecho()
     } catch (err) {
       const status = err instanceof ApiError ? (err.sinRespuesta ? undefined : err.statusCode) : 0
-      const { mensaje, incierto } = errorCierre(status, err instanceof Error ? err.message : undefined)
+      const { mensaje, incierto, bloquea } = errorCierre(status, err instanceof Error ? err.message : undefined)
       if (!incierto) {
+        // 409: ya cerrada o a medias; no se ofrece reintento.
+        if (bloquea) {
+          setBloqueado(true)
+          void mutate((k: unknown) => typeof k === 'string' && (k.startsWith('/club/') || k.startsWith('/equipos')))
+        }
         setError(mensaje)
         return
       }

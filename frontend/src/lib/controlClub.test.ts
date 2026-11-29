@@ -113,6 +113,10 @@ describe('cierre de temporada', () => {
     })
     assert.equal(errorCierre(403, 'Permisos insuficientes: config_team').mensaje, 'No tienes permiso para cerrar la temporada de este equipo.')
     assert.equal(errorCierre(403, 'Has alcanzado el límite de equipos de tu plan').mensaje, 'Has alcanzado el límite de equipos de tu plan')
+    assert.deepEqual(errorCierre(409, 'Esta temporada ya se cerró'), {
+      mensaje: 'Ya se cerró o quedó a medias; revisa Equipos y Jugadores antes de repetir.', incierto: false, bloquea: true,
+    })
+    assert.equal(errorCierre(400).bloquea, undefined)
     assert.deepEqual(errorCierre(404, 'Equipo no encontrado'), { mensaje: 'Este equipo ya no existe o no es de tu club. Recarga Equipos.', incierto: false })
   })
   it('tras un fallo incierto distingue cerrado, a medias y sin cambios', () => {
