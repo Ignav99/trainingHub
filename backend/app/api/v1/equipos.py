@@ -19,7 +19,7 @@ from app.models import (
 from app.models.temporada import PlantillaTemporadaResponse
 from app.database import get_supabase
 from app.dependencies import require_permission, AuthContext
-from app.security.permissions import Permission
+from app.security.permissions import DIRECTIVA_CIERRE_TEMPORADA, Permission
 from app.security.license_checker import LicenseChecker
 from app.services.temporadas import (
     activar_si_mas_reciente,
@@ -124,7 +124,9 @@ def delete_equipo(equipo_id: UUID, auth: AuthContext = Depends(require_permissio
 def nueva_temporada(
     equipo_id: UUID,
     data: NuevaTemporadaRequest,
-    auth: AuthContext = Depends(require_permission(Permission.CONFIG_TEAM, equipo_id_param="equipo_id")),
+    auth: AuthContext = Depends(require_permission(
+        Permission.CONFIG_TEAM, equipo_id_param="equipo_id", directiva=DIRECTIVA_CIERRE_TEMPORADA,
+    )),
 ):
     """
     Crea la siguiente temporada de un equipo existente.
@@ -214,7 +216,9 @@ def nueva_temporada(
 @router.get("/{equipo_id}/plantilla-temporada", response_model=PlantillaTemporadaResponse)
 def get_plantilla_temporada(
     equipo_id: UUID,
-    auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ, equipo_id_param="equipo_id")),
+    auth: AuthContext = Depends(require_permission(
+        Permission.PLANTILLA_READ, equipo_id_param="equipo_id", directiva=DIRECTIVA_CIERRE_TEMPORADA,
+    )),
 ):
     """Plantilla del equipo en su temporada, incluidos los que ya no siguen (fecha_baja)."""
     supabase = get_supabase()

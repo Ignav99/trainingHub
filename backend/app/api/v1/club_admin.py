@@ -5,6 +5,7 @@ Accessible by presidente, director_deportivo, secretario, admin, superadmin_plat
 """
 
 import hashlib
+import logging
 import secrets
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
@@ -21,6 +22,9 @@ from app.models.usuario import EquipoDetalleResponse
 from app.security.permissions import Permission
 from app.services.base_jugadores import base_jugadores
 from app.services.audit_service import log_action
+from app.services.temporadas import nombre_temporada
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -959,46 +963,54 @@ def club_list_sesiones(
 def club_list_jugadores(
     equipo_id: Optional[str] = None,
     search: Optional[str] = None,
+    categoria: Optional[str] = Query(None, max_length=50),
+    temporada: Optional[str] = Query(None, max_length=20),
+    estado: Optional[str] = Query(None, max_length=30),
     page: int = Query(1, ge=1),
     limit: int = Query(50, ge=1, le=200),
     user: UsuarioResponse = Depends(require_club_admin),
 ):
-    """Base de jugadores de todos los equipos del club, con filtros y paginacion."""
+    """Base de jugadores de todos los equipos del club con filtros (equipo, categoría, temporada, estado)."""
     supabase = get_supabase()
     org_id = str(user.organizacion_id)
 
-    teams = (
-        supabase.table("equipos")
-        .select("id")
-        .eq("organizacion_id", org_id)
-        .execute()
-    )
-    team_ids = [t["id"] for t in (teams.data or [])]
+    equipos = (
+        supabase.table("equipos").select("id, categoria, temporada, activo").eq("organizacion_id", org_id).execute()
+    ).data or []
+    team_ids = [str(t["id"]) for t in equipos]
     if not team_ids:
+        return {"data": [], "total": 0}
+    if equipo_id and equipo_id not in team_ids:
+        raise HTTPException(status_code=403, detail="Equipo no pertenece a tu organizacion")
+
+    objetivo = nombre_temporada(temporada) if temporada else None
+    candidatos = [
+        str(t["id"]) for t in equipos
+        if (not equipo_id or str(t["id"]) == equipo_id)
+        and (not categoria or (t.get("categoria") or "") == categoria)
+        and (objetivo is None or nombre_temporada(t.get("temporada")) == objetivo)
+    ]
+    if not candidatos:
         return {"data": [], "total": 0}
 
     query = (
         supabase.table("jugadores")
         .select(
-            "id, nombre, apellidos, foto_url, dorsal, posicion_principal, "
+            "id, nombre, apellidos, apodo, foto_url, dorsal, posicion_principal, "
             "fecha_nacimiento, nivel_tecnico, nivel_tactico, nivel_fisico, nivel_mental, "
-            "estado, tipo_jugador, equipo_id, equipos(id, nombre, categoria)",
+            "estado, disponibilidad, tipo_jugador, equipo_id, equipos(id, nombre, categoria, temporada, activo)",
             count="exact",
         )
-        .in_("equipo_id", team_ids)
+        .in_("equipo_id", candidatos)
     )
-
-    if equipo_id:
-        if equipo_id not in team_ids:
-            raise HTTPException(status_code=403, detail="Equipo no pertenece a tu organizacion")
-        query = query.eq("equipo_id", equipo_id)
+    if estado:
+        query = query.eq("estado", estado)
     if search:
         query = query.or_(f"nombre.ilike.%{search}%,apellidos.ilike.%{search}%")
+    query = query.order("apellidos")
 
     offset = (page - 1) * limit
-    query = query.range(offset, offset + limit - 1)
-    result = query.execute()
-
+    result = query.range(offset, offset + limit - 1).execute()
     return {"data": result.data or [], "total": result.count or 0}
 
 
@@ -1021,6 +1033,119 @@ def club_base_jugadores(
         posicion=posicion, page=page, limit=limit, hoy=date.today(),
     )
     return BaseJugadoresResponse(**datos)
+
+
+# ============ Temporadas y control ============
+
+ESTADOS_BAJA = ("lesionado", "en_recuperacion", "enfermo")
+
+
+class ClubTemporadaResponse(BaseModel):
+    id: Optional[str] = None
+    nombre: Optional[str] = None
+    fecha_inicio: Optional[date] = None
+    fecha_fin: Optional[date] = None
+    activa: bool = False
+
+
+class LesionadosEquipo(BaseModel):
+    equipo_id: str
+    nombre: Optional[str] = None
+    categoria: Optional[str] = None
+    lesionados: int
+
+
+class ControlClubResponse(BaseModel):
+    llamamientos_pendientes: int
+    jugadores_sin_equipo_activo: int
+    lesionados_por_equipo: list[LesionadosEquipo]
+    temporada_activa: Optional[str] = None
+
+
+@router.get("/temporadas", response_model=list[ClubTemporadaResponse])
+def club_temporadas(user: UsuarioResponse = Depends(require_club_admin)):
+    """Temporadas del club, la más reciente primero. Sin migración 094 se deducen de los equipos."""
+    supabase = get_supabase()
+    org_id = str(user.organizacion_id)
+    try:
+        filas_t = (
+            supabase.table("temporadas").select("id, nombre, fecha_inicio, fecha_fin, activa")
+            .eq("organizacion_id", org_id).execute()
+        ).data or []
+    except Exception:
+        logger.warning("club/temporadas: tabla temporadas no disponible (¿migración 094?)", exc_info=True)
+        filas_t = []
+    if not filas_t:
+        equipos = (supabase.table("equipos").select("temporada").eq("organizacion_id", org_id).execute()).data or []
+        nombres = sorted({nombre_temporada(e.get("temporada")) for e in equipos if e.get("temporada")}, reverse=True)
+        filas_t = [{"id": None, "nombre": n, "fecha_inicio": None, "fecha_fin": None, "activa": i == 0}
+                   for i, n in enumerate(nombres)]
+    filas_t.sort(key=lambda t: (str(t.get("fecha_inicio") or ""), t.get("nombre") or ""), reverse=True)
+    return [
+        ClubTemporadaResponse(
+            id=str(t["id"]) if t.get("id") else None, nombre=t.get("nombre"),
+            fecha_inicio=t.get("fecha_inicio"), fecha_fin=t.get("fecha_fin"), activa=bool(t.get("activa")),
+        )
+        for t in filas_t
+    ]
+
+
+@router.get("/control", response_model=ControlClubResponse)
+def club_control(user: UsuarioResponse = Depends(require_club_admin)):
+    """KPIs de control: llamamientos pendientes, jugadores sin equipo esta temporada y bajas por equipo."""
+    supabase = get_supabase()
+    org_id = str(user.organizacion_id)
+    equipos = (
+        supabase.table("equipos").select("id, nombre, categoria, temporada, activo").eq("organizacion_id", org_id).execute()
+    ).data or []
+    por_id = {str(e["id"]): e for e in equipos}
+
+    try:
+        pendientes = len((
+            supabase.table("llamamientos_jugador").select("id")
+            .eq("organizacion_id", org_id).eq("estado", "pendiente").execute()
+        ).data or [])
+    except Exception:
+        logger.warning("club/control: llamamientos_jugador no disponible (¿migración 094?)", exc_info=True)
+        pendientes = 0
+
+    jugadores: list[dict] = []
+    if por_id:
+        jugadores = (
+            supabase.table("jugadores").select("id, equipo_id, estado, es_invitado").in_("equipo_id", list(por_id)).execute()
+        ).data or []
+
+    # "Sin equipo esta temporada": siguen apuntando a un equipo ya cerrado (activo = false).
+    sin_equipo = sum(
+        1 for j in jugadores
+        if por_id.get(str(j.get("equipo_id")), {}).get("activo") is False and not j.get("es_invitado")
+    )
+    bajas: dict[str, int] = {}
+    for j in jugadores:
+        e = por_id.get(str(j.get("equipo_id")))
+        if e and e.get("activo") is not False and j.get("estado") in ESTADOS_BAJA:
+            bajas[str(e["id"])] = bajas.get(str(e["id"]), 0) + 1
+
+    try:
+        activas = (
+            supabase.table("temporadas").select("nombre").eq("organizacion_id", org_id).eq("activa", True).execute()
+        ).data or []
+        temporada_activa = activas[0]["nombre"] if activas else None
+    except Exception:
+        logger.warning("club/control: tabla temporadas no disponible (¿migración 094?)", exc_info=True)
+        temporada_activa = None
+
+    return ControlClubResponse(
+        llamamientos_pendientes=pendientes,
+        jugadores_sin_equipo_activo=sin_equipo,
+        lesionados_por_equipo=sorted(
+            [LesionadosEquipo(equipo_id=eid, nombre=por_id[eid].get("nombre"),
+                              categoria=por_id[eid].get("categoria"), lesionados=n)
+             for eid, n in bajas.items()],
+            key=lambda x: (-x.lesionados, x.nombre or ""),
+        ),
+        temporada_activa=temporada_activa,
+    )
 
 # ============ Analytics ============
 

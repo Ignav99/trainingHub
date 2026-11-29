@@ -18,10 +18,13 @@ NUEVAS = [
     ("get", "/v1/club/base-jugadores"),
     ("get", "/v1/equipos/{equipo_id}/plantilla-temporada"),
     ("get", "/v1/jugadores/{jugador_id}/historial-club"),
+    ("get", "/v1/club/temporadas"),
+    ("get", "/v1/club/control"),
 ]
 TOCADAS = [
     ("post", "/v1/equipos/{equipo_id}/nueva-temporada"),
     ("get", "/v1/jugadores"),
+    ("get", "/v1/club/jugadores"),
     ("post", "/v1/jugadores"),
     ("get", "/v1/jugadores/{jugador_id}"),
     ("put", "/v1/jugadores/{jugador_id}"),

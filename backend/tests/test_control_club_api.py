@@ -1,0 +1,161 @@
+"""Control del club para la directiva: temporadas, KPIs, filtros de jugadores y cierre de temporada."""
+
+from unittest.mock import patch
+
+import pytest
+
+from tests.api_harness import (
+    DIR, EQ_A, EQ_B, EQ_X, ENT_A, JUG_A, JUG_A2, JUG_B, ORG, OTRA_ORG, TEMP_1, club, cliente, con_marcas,
+    llamamiento, usuario,
+)
+
+EQ_VIEJO = "0e000000-0000-4000-8000-0000000000c1"
+JUG_VIEJO = "0d000000-0000-4000-8000-0000000000c1"
+ROLES = ["presidente", "coordinador_club", "administrador_club", "director_deportivo"]
+
+
+def test_temporadas_del_club():
+    with cliente(club(), usuario(DIR)) as http:
+        resp = http.get("/v1/club/temporadas")
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == [{"id": TEMP_1, "nombre": "2026/27", "fecha_inicio": "2026-07-01", "fecha_fin": "2027-06-30", "activa": True}]
+
+
+def test_temporadas_sin_tabla_se_deducen_de_los_equipos():
+    fake = club()
+    fake.tables["equipos"].append({
+        "id": EQ_VIEJO, "organizacion_id": ORG, "nombre": "Juvenil A", "categoria": "Juvenil",
+        "temporada": "2025-2026", "activo": False,
+    })
+    real = fake.table
+
+    def tabla(nombre):
+        if nombre == "temporadas":
+            raise RuntimeError("relation temporadas does not exist")
+        return real(nombre)
+
+    fake.table = tabla
+    with cliente(fake, usuario(DIR)) as http:
+        resp = http.get("/v1/club/temporadas")
+    assert resp.status_code == 200, resp.text
+    assert [(t["nombre"], t["activa"], t["id"]) for t in resp.json()] == [("2026/27", True, None), ("2025/26", False, None)]
+
+
+def _con_equipo_viejo(fake):
+    fake.tables["equipos"].append({
+        "id": EQ_VIEJO, "organizacion_id": ORG, "nombre": "Juvenil A", "categoria": "Juvenil",
+        "temporada": "2025/26", "activo": False,
+    })
+    fake.tables["jugadores"].append({
+        "id": JUG_VIEJO, "equipo_id": EQ_VIEJO, "nombre": "Zoe", "apellidos": "Zamora",
+        "estado": "activo", "es_invitado": False,
+    })
+    return fake
+
+
+def test_control_cuenta_pendientes_sin_equipo_y_lesionados():
+    fake = _con_equipo_viejo(club())
+    llamamiento(fake, estado="pendiente")
+    for j in fake.tables["jugadores"]:
+        if j["id"] == JUG_B:
+            j["estado"] = "lesionado"
+    with cliente(fake, usuario(DIR)) as http:
+        resp = http.get("/v1/club/control")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["llamamientos_pendientes"] == 1
+    assert body["jugadores_sin_equipo_activo"] == 1
+    assert body["lesionados_por_equipo"] == [{"equipo_id": EQ_B, "nombre": "Senior", "categoria": "Senior", "lesionados": 1}]
+    assert body["temporada_activa"] == "2026/27"
+
+
+def test_control_no_mezcla_otra_organizacion():
+    fake = _con_equipo_viejo(club())
+    llamamiento(fake, estado="pendiente")
+    for j in fake.tables["jugadores"]:
+        j["estado"] = "lesionado"
+    with cliente(fake, usuario(DIR, org=OTRA_ORG)) as http:
+        body = http.get("/v1/club/control").json()
+        temporadas = http.get("/v1/club/temporadas").json()
+    assert body["llamamientos_pendientes"] == 0
+    assert body["jugadores_sin_equipo_activo"] == 0
+    assert [x["equipo_id"] for x in body["lesionados_por_equipo"]] == [EQ_X]
+    assert [t["id"] for t in temporadas] != [TEMP_1]
+
+
+def test_control_y_temporadas_solo_directiva():
+    with cliente(club(), usuario(ENT_A)) as http:
+        assert http.get("/v1/club/control").status_code == 403
+        assert http.get("/v1/club/temporadas").status_code == 403
+
+
+def test_control_y_temporadas_declaran_response_model():
+    from app.main import app
+
+    paths = app.openapi()["paths"]
+    for ruta in ("/v1/club/control", "/v1/club/temporadas"):
+        esquema = paths[ruta]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+        assert esquema, ruta
+        assert "$ref" in esquema or "$ref" in esquema.get("items", {}), (ruta, esquema)
+
+
+def test_jugadores_filtra_por_categoria_temporada_y_estado():
+    fake = club()
+    for j in fake.tables["jugadores"]:
+        if j["id"] == JUG_B:
+            j["estado"] = "lesionado"
+    with cliente(fake, usuario(DIR)) as http:
+        assert http.get("/v1/club/jugadores", params={"categoria": "Juvenil"}).json()["total"] == 3
+        assert http.get("/v1/club/jugadores", params={"temporada": "2025/26"}).json()["total"] == 0
+        assert http.get("/v1/club/jugadores", params={"temporada": "2026-2027"}).json()["total"] == 4
+        lesionados = http.get("/v1/club/jugadores", params={"estado": "lesionado"}).json()
+        assert lesionados["total"] == 1 and lesionados["data"][0]["id"] == JUG_B
+        assert http.get("/v1/club/jugadores", params={"equipo_id": EQ_A, "categoria": "Senior"}).json()["total"] == 0
+
+
+def test_jugadores_filtros_no_cruzan_de_club_y_validan_longitud():
+    with cliente(club(), usuario(DIR)) as http:
+        assert http.get("/v1/club/jugadores", params={"equipo_id": EQ_X}).status_code == 403
+        assert http.get("/v1/club/jugadores", params={"estado": "x" * 31}).status_code == 422
+        assert http.get("/v1/club/jugadores", params={"temporada": "x" * 21}).status_code == 422
+        assert http.get("/v1/club/jugadores", params={"categoria": "x" * 51}).status_code == 422
+        ids = {j["id"] for j in http.get("/v1/club/jugadores", params={"categoria": "Senior"}).json()["data"]}
+    assert ids == {JUG_B}
+
+
+@pytest.mark.parametrize("rol", ROLES)
+def test_directiva_cierra_temporada_sin_ser_del_equipo(rol):
+    fake = con_marcas(club(), "equipos", "temporadas", activo=True)
+    with patch("app.api.v1.equipos.LicenseChecker.check_team_limit", return_value=(True, None)):
+        with cliente(fake, usuario(DIR, rol=rol)) as http:
+            resp = http.post(f"/v1/equipos/{EQ_A}/nueva-temporada", json={
+                "temporada": "2027/28",
+                "jugadores_continuan": [JUG_A],
+                "promociones": [{"jugador_id": JUG_A2, "equipo_id": EQ_B}],
+            })
+            assert resp.status_code == 201, resp.text
+            assert resp.json()["jugadores_movidos"] == 1 and resp.json()["jugadores_promocionados"] == 1
+            assert http.get(f"/v1/equipos/{EQ_A}/plantilla-temporada").status_code == 200
+
+
+def test_secretaria_no_cierra_temporada():
+    fake = con_marcas(club(), "equipos", "temporadas", activo=True)
+    with patch("app.api.v1.equipos.LicenseChecker.check_team_limit", return_value=(True, None)):
+        with cliente(fake, usuario(DIR, rol="secretario")) as http:
+            resp = http.post(f"/v1/equipos/{EQ_A}/nueva-temporada", json={"temporada": "2027/28"})
+            assert resp.status_code == 403
+            assert http.get(f"/v1/equipos/{EQ_A}/plantilla-temporada").status_code == 403
+
+
+def test_directiva_no_cierra_temporada_de_otro_club():
+    fake = con_marcas(club(), "equipos", "temporadas", activo=True)
+    with patch("app.api.v1.equipos.LicenseChecker.check_team_limit", return_value=(True, None)):
+        with cliente(fake, usuario(DIR)) as http:
+            assert http.post(f"/v1/equipos/{EQ_X}/nueva-temporada", json={"temporada": "2027/28"}).status_code == 404
+            assert http.get(f"/v1/equipos/{EQ_X}/plantilla-temporada").status_code == 404
+
+
+def test_directiva_uuid_mal_formado_en_cierre_422():
+    with cliente(club(), usuario(DIR)) as http:
+        assert http.post("/v1/equipos/no-es-uuid/nueva-temporada", json={"temporada": "2027/28"}).status_code == 422
+        assert http.get("/v1/equipos/no-es-uuid/plantilla-temporada").status_code == 422
