@@ -1,4 +1,5 @@
 import { api } from './client'
+import type { DetalleConversacion } from '../comunicacion'
 import type {
   BandejaLlamamientos,
   BaseJugadorItem,
@@ -27,6 +28,8 @@ export const llamamientosApi = {
   aceptar: (id: string, motivo?: string) => api.post<Llamamiento>(`/llamamientos/${id}/aceptar`, cuerpo(motivo)),
   rechazar: (id: string, motivo?: string) => api.post<Llamamiento>(`/llamamientos/${id}/rechazar`, cuerpo(motivo)),
   cancelar: (id: string, motivo?: string) => api.post<Llamamiento>(`/llamamientos/${id}/cancelar`, cuerpo(motivo)),
+  /** Conversación previa entre las partes (se crea la primera vez). */
+  abrirConversacion: (id: string) => api.post<DetalleConversacion>(`/llamamientos/${id}/conversacion`),
 }
 
 export const baseClubApi = {

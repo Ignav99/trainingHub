@@ -43,6 +43,8 @@ export interface Llamamiento {
   resuelto_por: string | null
   resuelto_en: string | null
   respuesta_motivo: string | null
+  /** Conversación previa entre las partes (null hasta que alguien la abre). */
+  conversacion_id?: string | null
   created_at: string | null
   updated_at: string | null
   jugador: ResumenJugadorLlamamiento | null
