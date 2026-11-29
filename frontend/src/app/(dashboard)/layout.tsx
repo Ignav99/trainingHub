@@ -34,6 +34,7 @@ import {
 } from 'lucide-react'
 import { LlamamientosBadge } from '@/components/llamamientos/LlamamientosBadge'
 import { ComunicacionBadge } from '@/components/comunicacion/ComunicacionBadge'
+import { tieneCanalClub } from '@/lib/comunicacion'
 import { NotificationBell } from '@/components/notificaciones/NotificationBell'
 import { StaffPanel } from '@/components/tablero/StaffPanel'
 import { PinsHost } from '@/components/pins/PinsHost'
@@ -561,7 +562,7 @@ const SidebarContent = memo(function SidebarContent({
           {!isClubOnlyRole && (
           <li>
             <ul role="list" className="space-y-0.5">
-              {navigation.filter((item) => item.href !== '/comunicacion' || (user?.rol !== 'jugador' && user?.rol !== 'tutor')).map((item) => (
+              {navigation.filter((item) => item.href !== '/comunicacion' || tieneCanalClub(user?.rol)).map((item) => (
                 <li key={item.name}>
                   <NavLink item={item} pathname={pathname} collapsed={collapsed} onClose={onClose} />
                 </li>

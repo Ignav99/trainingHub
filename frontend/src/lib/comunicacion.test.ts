@@ -29,6 +29,7 @@ import {
   puedeBorrar,
   puedeEditar,
   reemplazarEnPagina,
+  tieneCanalClub,
   textoPlano,
   textoVisto,
   trocear,
@@ -276,5 +277,23 @@ describe('contador, errores y caché en disco', () => {
       `${claveMensajes(A)}?antes=2026-11-29T10:00:00Z&limit=50`,
     ]
     for (const k of claves) assert.equal(isPersistableKey(k), false, k)
+  })
+})
+
+describe('tieneCanalClub (quién sondea el contador del menú)', () => {
+  it('cuerpo técnico, directiva y administración sí', () => {
+    for (const rol of [
+      'entrenador_principal', 'segundo_entrenador', 'preparador_fisico', 'entrenador_porteros',
+      'analista', 'fisio', 'nutricionista', 'delegado', 'delegado_equipo',
+      'presidente', 'administrador_club', 'coordinador_club', 'director_deportivo', 'secretario',
+      'admin', 'superadmin_plataforma', 'tecnico_principal', 'tecnico_asistente',
+    ]) {
+      assert.equal(tieneCanalClub(rol), true, rol)
+    }
+  })
+  it('jugador, tutor, visualizador, roles desconocidos y sin sesión no', () => {
+    for (const rol of ['jugador', 'tutor', 'visualizador', 'otro', '', null, undefined]) {
+      assert.equal(tieneCanalClub(rol), false, String(rol))
+    }
   })
 })

@@ -386,6 +386,21 @@ export function puedeBorrar(m: MensajeCanal, yoId: string, directiva: boolean): 
 
 // ─── Contador y errores ──────────────────────────────────────────────────────
 
+/**
+ * Roles que tienen club.canal (cuerpo técnico, directiva y administración). Lista cerrada:
+ * jugador, tutor, visualizador o un rol desconocido no ven la entrada ni sondean el contador.
+ */
+const ROLES_CON_CANAL: readonly string[] = [
+  'entrenador_principal', 'segundo_entrenador', 'preparador_fisico', 'entrenador_porteros',
+  'analista', 'fisio', 'nutricionista', 'delegado', 'delegado_equipo',
+  'presidente', 'administrador_club', 'coordinador_club', 'director_deportivo', 'secretario',
+  'admin', 'superadmin_plataforma', 'tecnico_principal', 'tecnico_asistente',
+]
+
+export function tieneCanalClub(rol: string | null | undefined): boolean {
+  return !!rol && ROLES_CON_CANAL.indexOf(rol) !== -1
+}
+
 export function cifraBadge(n: number): string {
   return n > 99 ? '99+' : String(n)
 }

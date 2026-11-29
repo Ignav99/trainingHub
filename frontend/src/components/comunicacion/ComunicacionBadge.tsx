@@ -2,12 +2,11 @@
 
 import { useAuthStore } from '@/stores/authStore'
 import { useNoLeidos } from '@/lib/hooks/useComunicacion'
-import { cifraBadge } from '@/lib/comunicacion'
+import { cifraBadge, tieneCanalClub } from '@/lib/comunicacion'
 
-/** Jugador y tutor no tienen canal del club: ni entrada de menú ni sondeo del contador. */
+/** Solo los roles con club.canal: el resto ni ve la entrada de menú ni sondea el contador. */
 export function useTieneCanalClub(): boolean {
-  const rol = useAuthStore((s) => s.user?.rol)
-  return !!rol && rol !== 'jugador' && rol !== 'tutor'
+  return tieneCanalClub(useAuthStore((s) => s.user?.rol))
 }
 
 /** Mensajes sin leer en el canal del club y mis hilos. 0 si el canal aún no está disponible. */
