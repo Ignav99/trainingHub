@@ -73,17 +73,24 @@ WHERE c.organizacion_id IS NULL
   AND e.organizacion_id IS NOT NULL;
 
 -- 2. Tipos y unicidad -----------------------------------------------------------
--- El CHECK inline de la 007 no tiene nombre fijo: se quitan todos los CHECK que hablan de
--- tipo (incluidos los de esta migracion si se reaplica) y se vuelven a crear abajo.
+-- El CHECK inline de la 007 no tiene nombre fijo: se quitan los CHECK de la tabla que usan
+-- la COLUMNA tipo (por conkey, no por texto; incluidos los de esta migracion si se reaplica),
+-- avisando con NOTICE de cada uno, y se vuelven a crear abajo.
 DO $do$
 DECLARE r record;
 BEGIN
     FOR r IN
-        SELECT conname FROM pg_constraint
-        WHERE conrelid = 'public.conversaciones'::regclass
-          AND contype = 'c'
-          AND pg_get_constraintdef(oid) ILIKE '%tipo%'
+        SELECT c.conname, pg_get_constraintdef(c.oid) AS definicion
+        FROM pg_constraint c
+        JOIN pg_attribute a
+          ON a.attrelid = c.conrelid
+         AND a.attnum = ANY (c.conkey)
+        WHERE c.conrelid = 'public.conversaciones'::regclass
+          AND c.contype = 'c'
+          AND a.attname = 'tipo'
+          AND NOT a.attisdropped
     LOOP
+        RAISE NOTICE '095: se quita el CHECK % de conversaciones: %', r.conname, r.definicion;
         EXECUTE format('ALTER TABLE public.conversaciones DROP CONSTRAINT %I', r.conname);
     END LOOP;
 END

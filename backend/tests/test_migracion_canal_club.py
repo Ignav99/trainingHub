@@ -54,7 +54,24 @@ def test_tipo_club_permitido_sin_perder_los_antiguos():
     for tipo in ("'directa'", "'grupo'", "'canal'", "'club'"):
         assert tipo in bloque
     assert "NOT VALID" in bloque
-    assert "pg_get_constraintdef(oid) ILIKE '%tipo%'" in sql
+
+
+def test_solo_quita_los_check_de_la_columna_tipo_y_avisa_de_cada_uno():
+    sql = _sql()
+    bloque = sql.split("DO $do$")[1].split("$do$;")[0]
+    # Por columna (conkey + pg_attribute), no por texto: un CHECK que solo nombra 'tipo' en
+    # una cadena o en otra columna (p. ej. entidad_tipo) no se toca.
+    assert "ILIKE" not in bloque.upper()
+    assert "JOIN pg_attribute a" in bloque
+    assert "a.attrelid = c.conrelid" in bloque
+    assert "a.attnum = ANY (c.conkey)" in bloque
+    assert "a.attname = 'tipo'" in bloque
+    assert "c.conrelid = 'public.conversaciones'::regclass" in bloque
+    assert "c.contype = 'c'" in bloque
+    aviso = bloque.split("RAISE NOTICE")[1].split(";")[0]
+    assert "r.conname" in aviso and "r.definicion" in aviso
+    assert bloque.index("RAISE NOTICE") < bloque.index("DROP CONSTRAINT")
+    assert "format('ALTER TABLE public.conversaciones DROP CONSTRAINT %I', r.conname)" in bloque
 
 
 def test_un_canal_por_ambito_y_club_y_un_hilo_por_llamamiento():
