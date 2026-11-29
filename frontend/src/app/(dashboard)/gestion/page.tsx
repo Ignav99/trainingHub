@@ -13,6 +13,7 @@ import {
 import { useAppearance } from '@/lib/useAppearance'
 import { useAuthStore } from '@/stores/authStore'
 import { isClubAdminRole, isSuperadminRole } from '@/lib/roles'
+import { SelectorTemporadaClub } from './components/SelectorTemporadaClub'
 import ClubDashboardTab from './components/ClubDashboardTab'
 import TeamsTab from './components/TeamsTab'
 import JugadoresClubTab from './components/JugadoresClubTab'
@@ -61,7 +62,7 @@ export default function GestionPage() {
       {/* Header */}
       <div className={cal ? 'border-b border-border bg-card px-4 sm:px-6 py-4' : 'bg-white border-b px-4 sm:px-6 py-4'}>
         <div className="max-w-7xl [[data-banda=plegada]_&]:max-w-none mx-auto">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {!cal && (
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center">
                 <Crown className="h-5 w-5 text-white" />
@@ -70,6 +71,9 @@ export default function GestionPage() {
             <div>
               <h1 className={cal ? 'text-xl font-bold text-foreground' : 'text-xl font-bold text-gray-900'}>Gestion del Club</h1>
               <p className={cal ? 'text-sm text-muted-foreground' : 'text-sm text-gray-500'}>Panel de administracion</p>
+            </div>
+            <div className="ml-auto">
+              <SelectorTemporadaClub />
             </div>
           </div>
         </div>

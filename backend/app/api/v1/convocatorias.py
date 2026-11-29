@@ -37,7 +37,7 @@ from app.services.partido_ambito import (
     normalize_ambito,
     rendimiento_reciente,
 )
-from app.security.permissions import Permission
+from app.security.permissions import DIRECTIVA_LECTURA_FICHA, Permission
 from app.services.load_calculation_service import recalculate_player_load
 
 logger = logging.getLogger(__name__)
@@ -118,7 +118,7 @@ def list_convocatorias_jugador(
     jugador_id: UUID,
     limit: int = Query(20, ge=1, le=100),
     ambito: str = Query(AMBITO_COMPETICION),
-    auth: AuthContext = Depends(require_permission(Permission.CONVOCATORIA_READ)),
+    auth: AuthContext = Depends(require_permission(Permission.CONVOCATORIA_READ, directiva=DIRECTIVA_LECTURA_FICHA)),
 ):
     """Historial de convocatorias de un jugador con estadísticas acumuladas.
 

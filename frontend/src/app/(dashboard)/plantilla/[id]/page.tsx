@@ -25,6 +25,7 @@ import {
   UtensilsCrossed,
   CalendarDays,
   Film,
+  History,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { DetailPageSkeleton } from '@/components/ui/page-skeletons'
@@ -55,6 +56,15 @@ import { nutricionApi } from '@/lib/api/nutricion'
 import { entrenamientosMargenApi } from '@/lib/api/entrenamientosMargen'
 import { AMBITO_AMISTOSOS, AMBITO_COMPETICION, AMBITO_TODOS, enAmbito, esAmistoso, type PartidoAmbito } from '@/lib/partidoAmbito'
 import { apiKey, apiFetcher } from '@/lib/swr'
+import { ApiError } from '@/lib/api/client'
+import { useAuthStore } from '@/stores/authStore'
+import { useEquipoStore } from '@/stores/equipoStore'
+import { useClubStore } from '@/stores/clubStore'
+import { isClubAdminRole, isSuperadminRole } from '@/lib/roles'
+import { equipoParaEscritura, equipoParaPermisos } from '@/lib/llamamientos'
+import { ProcedenciaBanner } from '@/components/llamamientos/ProcedenciaBanner'
+import { FichaSinAcceso } from '@/components/llamamientos/FichaSinAcceso'
+import { TrayectoriaClub } from '@/components/plantilla/TrayectoriaClub'
 import type { RegistroMedico, CargaDiaria, CargaJugador, WellnessEntry, Convocatoria, ConvocatoriasJugadorStats, NutricionOverview, SuplementacionJugador, EntrenamientoMargenHistory } from '@/types'
 import { FASES_RECUPERACION } from '@/types'
 import {
@@ -79,7 +89,7 @@ export default function JugadorDetailPage() {
   const cal = useAppearance() === 'cal'
   const [saving, setSaving] = useState(false)
   const [isEditing, setIsEditing] = useState(searchParams.get('edit') === 'true')
-  const [activeTab, setActiveTab] = useState<'datos' | 'estadisticas' | 'carga' | 'trabajo' | 'videos'>(
+  const [activeTab, setActiveTab] = useState<'datos' | 'estadisticas' | 'carga' | 'trabajo' | 'videos' | 'trayectoria'>(
     () => tabDesdeUrl(searchParams.get('tab'))
   )
   const [seccionTrabajo, setSeccionTrabajo] = useState<SeccionTrabajo>(
@@ -103,6 +113,25 @@ export default function JugadorDetailPage() {
     `/jugadores/${params.id}`
   )
 
+  // Jugador de otro equipo (no soy staff del suyo): los endpoints por equipo deciden permisos
+  // con MI equipo (el backend comprueba el llamamiento con jugador_id). La directiva no tiene
+  // equipo activo y conserva el comportamiento de siempre.
+  const rolUsuario = useAuthStore((s) => s.user?.rol)
+  const esClubSolo = isClubAdminRole(rolUsuario) || isSuperadminRole(rolUsuario)
+  const equipoActivoStore = useEquipoStore((s) => s.equipoActivo?.id)
+  const misEquipos = useEquipoStore((s) => s.equipos)
+  const obligatorios = useClubStore((s) => s.organizacion?.config?.llamamientos_obligatorios === true)
+  const miEquipoId = esClubSolo ? undefined : equipoActivoStore
+  const esAjeno =
+    !!jugador && !!miEquipoId && jugador.equipo_id !== miEquipoId && !misEquipos.some((e) => e.id === jugador.equipo_id)
+  const equipoPermisos = equipoParaPermisos(jugador?.equipo_id, esAjeno ? miEquipoId : undefined)
+  // Con el flag apagado (modo heredado) el backend deja editar a todo el club: no se cambia.
+  const soloLectura = esAjeno && obligatorios
+  const estadoError = swrError instanceof ApiError ? swrError.statusCode : undefined
+  useEffect(() => {
+    if (soloLectura) setIsEditing(false) // ?edit=true no abre la edición de un jugador llamado
+  }, [soloLectura])
+
   // Tarjetas amarillas para la marca de apercibido de la cabecera Cal
   const [amarillasCabecera, setAmarillasCabecera] = useState<number | undefined>(undefined)
   useEffect(() => {
@@ -121,10 +150,12 @@ export default function JugadorDetailPage() {
     }
   }, [cal, jugador?.equipo_id, params.id])
 
-  // SWR for medical records (dot on Ficha clínica)
+  // SWR for medical records (dot on Ficha clínica). Roles de club (directiva/superadmin): no se
+  // pide, porque cada lectura suya queda auditada y descifra diagnósticos solo por pintar un
+  // punto; la ficha clínica carga sus datos al abrirla.
   const { data: registrosMedicos } = useSWR<RegistroMedico[] | { data: RegistroMedico[] }>(
-    jugador?.equipo_id
-      ? apiKey('/medico', { equipo_id: jugador.equipo_id, jugador_id: String(params.id) }, ['equipo_id', 'jugador_id'])
+    jugador?.equipo_id && !esClubSolo
+      ? apiKey('/medico', { equipo_id: equipoPermisos ?? jugador.equipo_id, jugador_id: String(params.id) }, ['equipo_id', 'jugador_id'])
       : null
   )
 
@@ -254,6 +285,15 @@ export default function JugadorDetailPage() {
     return <DetailPageSkeleton />
   }
 
+  if (estadoError === 403) {
+    return (
+      <FichaSinAcceso
+        jugadorId={String(params.id)}
+        mensaje={swrError instanceof Error && swrError.message ? swrError.message : 'Este jugador es de otro equipo del club.'}
+      />
+    )
+  }
+
   if (error || !jugador) {
     return (
       <div className="text-center py-20">
@@ -290,7 +330,9 @@ export default function JugadorDetailPage() {
             onDelete={handleDelete}
             onPhotoUpload={handlePhotoUpload}
             onPhotoDelete={handlePhotoDelete}
+            soloLectura={soloLectura}
           />
+          <ProcedenciaBanner jugador={jugador} equipoActivoId={esAjeno ? miEquipoId : undefined} />
         </>
       ) : (
       <PageHeader
@@ -357,6 +399,7 @@ export default function JugadorDetailPage() {
               ) : null}
             </TabsTrigger>
             <TabsTrigger value="videos">Vídeos</TabsTrigger>
+            <TabsTrigger value="trayectoria">Trayectoria</TabsTrigger>
           </TabsList>
         </Tabs>
       ) : (
@@ -420,8 +463,22 @@ export default function JugadorDetailPage() {
           <Film className="h-4 w-4" />
           Vídeos
         </button>
+        <button
+          onClick={() => setActiveTab('trayectoria')}
+          aria-pressed={activeTab === 'trayectoria'}
+          className={`shrink-0 px-4 py-2 rounded-md text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
+            activeTab === 'trayectoria'
+              ? 'bg-card text-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <History className="h-4 w-4" aria-hidden="true" />
+          Trayectoria
+        </button>
       </div>
       )}
+
+      {activeTab === 'trayectoria' && jugador && <TrayectoriaClub jugadorId={String(jugador.id)} />}
 
       {activeTab === 'videos' && jugador?.equipo_id && (
         <BibliotecaCortesPanel equipoId={jugador.equipo_id} jugadorId={String(jugador.id)} compact />
@@ -846,7 +903,7 @@ export default function JugadorDetailPage() {
 
       {/* Tab: Carga / RPE */}
       {activeTab === 'carga' && jugador && (
-        <PlayerLoadTab jugadorId={jugador.id} equipoId={jugador.equipo_id} />
+        <PlayerLoadTab jugadorId={jugador.id} equipoId={equipoPermisos ?? jugador.equipo_id} />
       )}
 
       {activeTab === 'trabajo' && jugador && (
@@ -855,7 +912,7 @@ export default function JugadorDetailPage() {
           jugador={jugador}
           estadoConfig={estadoConfig}
           seccionInicial={seccionTrabajo}
-          nutricion={<PlayerNutritionTab jugadorId={jugador.id} equipoId={jugador.equipo_id} />}
+          nutricion={<PlayerNutritionTab jugadorId={jugador.id} equipoId={equipoPermisos ?? jugador.equipo_id} equipoEscrituraId={equipoParaEscritura(jugador.equipo_id, esAjeno)} />}
         />
       )}
     </div>
@@ -883,13 +940,20 @@ const DIETA_LABELS: Record<string, string> = {
   sin_lactosa: 'Sin lactosa',
 }
 
-function tabDesdeUrl(tab: string | null): 'datos' | 'videos' | 'trabajo' {
+function tabDesdeUrl(tab: string | null): 'datos' | 'videos' | 'trabajo' | 'trayectoria' {
   if (tab === 'videos') return 'videos'
+  if (tab === 'trayectoria') return 'trayectoria'
   if (tab === 'trabajo' || tab === 'plan' || tab === 'ficha_clinica' || tab === 'nutricion') return 'trabajo'
   return 'datos'
 }
 
-function PlayerNutritionTab({ jugadorId, equipoId }: { jugadorId: string; equipoId: string }) {
+function PlayerNutritionTab({ jugadorId, equipoId, equipoEscrituraId }: {
+  jugadorId: string
+  /** Lectura (puede ser mi equipo si el jugador está llamado). */
+  equipoId: string
+  /** Escritura: el equipo del propio jugador; sin él (jugador de otro equipo) no hay botones. */
+  equipoEscrituraId?: string
+}) {
   const [showPerfilDialog, setShowPerfilDialog] = useState(false)
   const [showSupDialog, setShowSupDialog] = useState(false)
 
@@ -908,9 +972,11 @@ function PlayerNutritionTab({ jugadorId, equipoId }: { jugadorId: string; equipo
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between">
             <CardTitle className="text-base">Perfil Nutricional</CardTitle>
-            <Button size="sm" variant="outline" onClick={() => setShowPerfilDialog(true)}>
-              <Edit className="h-3.5 w-3.5 mr-1" /> Editar
-            </Button>
+            {equipoEscrituraId && (
+              <Button size="sm" variant="outline" onClick={() => setShowPerfilDialog(true)}>
+                <Edit className="h-3.5 w-3.5 mr-1" /> Editar
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -935,9 +1001,11 @@ function PlayerNutritionTab({ jugadorId, equipoId }: { jugadorId: string; equipo
           ) : (
             <div className="text-center py-4 text-gray-500 text-sm">
               <p>Sin perfil nutricional</p>
-              <Button size="sm" className="mt-2" onClick={() => setShowPerfilDialog(true)}>
-                <Plus className="h-3.5 w-3.5 mr-1" /> Crear perfil
-              </Button>
+              {equipoEscrituraId && (
+                <Button size="sm" className="mt-2" onClick={() => setShowPerfilDialog(true)}>
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Crear perfil
+                </Button>
+              )}
             </div>
           )}
         </CardContent>
@@ -978,9 +1046,11 @@ function PlayerNutritionTab({ jugadorId, equipoId }: { jugadorId: string; equipo
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between">
             <CardTitle className="text-base">Suplementación Activa</CardTitle>
-            <Button size="sm" variant="outline" onClick={() => setShowSupDialog(true)}>
-              <Plus className="h-3.5 w-3.5 mr-1" /> Agregar
-            </Button>
+            {equipoEscrituraId && (
+              <Button size="sm" variant="outline" onClick={() => setShowSupDialog(true)}>
+                <Plus className="h-3.5 w-3.5 mr-1" /> Agregar
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -1005,18 +1075,18 @@ function PlayerNutritionTab({ jugadorId, equipoId }: { jugadorId: string; equipo
         </CardContent>
       </Card>
 
-      {showPerfilDialog && (
+      {showPerfilDialog && equipoEscrituraId && (
         <PerfilNutricionDialog
           jugadorId={jugadorId}
-          equipoId={equipoId}
+          equipoId={equipoEscrituraId}
           existing={overview?.perfil || null}
           onClose={() => { setShowPerfilDialog(false); mutateOverview() }}
         />
       )}
-      {showSupDialog && (
+      {showSupDialog && equipoEscrituraId && (
         <SuplementoDialog
           jugadorId={jugadorId}
-          equipoId={equipoId}
+          equipoId={equipoEscrituraId}
           onClose={() => { setShowSupDialog(false); mutateOverview() }}
         />
       )}
@@ -1290,9 +1360,11 @@ function PlayerLoadTab({ jugadorId, equipoId }: { jugadorId: string; equipoId: s
       setMargenLoading(true)
       try {
         const [historialRes, wellnessRes, cargaEquipoRes, margenRes] = await Promise.all([
-          cargaApi.getHistorial(jugadorId, 28),
-          wellnessApi.getPlayerHistory(jugadorId, { limit: 14 }),
-          cargaApi.getEquipo(equipoId),
+          // Cada llamada cae a vacío por separado: la directiva no tiene equipo activo y
+          // /carga/equipo puede negarse sin vaciar el resto de la pestaña.
+          cargaApi.getHistorial(jugadorId, 28).catch(() => ({ data: [] as CargaDiaria[] })),
+          wellnessApi.getPlayerHistory(jugadorId, { limit: 14 }).catch(() => ({ data: [] as WellnessEntry[] })),
+          cargaApi.getEquipo(equipoId).catch(() => ({ data: [] as CargaJugador[] })),
           entrenamientosMargenApi.listByJugador(jugadorId).catch(() => ({ data: [] as EntrenamientoMargenHistory[] })),
         ])
         setLoadData(historialRes.data)

@@ -33,7 +33,8 @@ from app.models.medico import (
     TratamientoDiarioResponse,
 )
 from app.security.dependencies import require_permission, require_any_permission, AuthContext
-from app.security.permissions import Permission
+from app.security.permissions import DIRECTIVA_LECTURA_FICHA, Permission
+from app.services.auditoria_clinica import auditar_lectura_clinica, es_directiva_deportiva
 from app.security.encryption import encrypt_field, decrypt_field
 from app.services.audit_service import log_action, log_create, log_update
 from app.services.medical_availability_service import (
@@ -68,6 +69,17 @@ def _log_medical_access(
         }).execute()
     except Exception:
         pass
+
+
+def _auditar_lectura_directiva(supabase, auth, fila: dict, registro_id, request: Request) -> None:
+    """Pruebas y tratamiento de un caso: la directiva deja rastro en los dos logs."""
+    if not es_directiva_deportiva(auth):
+        return
+    _log_medical_access(str(registro_id), auth.user_id, "ver", request)
+    auditar_lectura_clinica(
+        supabase, auth, entidad_tipo="registro_medico", entidad_id=str(registro_id),
+        jugador_id=fila.get("jugador_id"),
+    )
 
 
 def _encrypt_medical_fields(data: dict) -> dict:
@@ -194,7 +206,7 @@ def list_registros_medicos(
     limit: int = Query(50, ge=1, le=200),
     request: Request = None,
     auth: AuthContext = Depends(require_any_permission(
-        Permission.MEDICAL_READ, Permission.MEDICAL_READ_SUMMARY,
+        Permission.MEDICAL_READ, Permission.MEDICAL_READ_SUMMARY, directiva=DIRECTIVA_LECTURA_FICHA,
     )),
 ):
     """Lista registros. Con jugador_id (sin equipo) el historial sigue al futbolista entre plantillas."""
@@ -225,6 +237,17 @@ def list_registros_medicos(
     offset = (page - 1) * limit
     query = query.range(offset, offset + limit - 1)
     result = query.execute()
+
+    if jugador_id:
+        auditar_lectura_clinica(
+            supabase, auth, entidad_tipo="jugador", entidad_id=str(jugador_id), jugador_id=str(jugador_id),
+            registros=len(result.data or []),
+        )
+    else:
+        auditar_lectura_clinica(
+            supabase, auth, entidad_tipo="equipo", entidad_id=str(equipo_id), equipo_id=str(equipo_id),
+            registros=len(result.data or []),
+        )
 
     is_full_access = Permission.MEDICAL_READ in auth.permissions
 
@@ -257,11 +280,11 @@ def get_registro_medico(
     registro_id: UUID,
     request: Request,
     auth: AuthContext = Depends(require_any_permission(
-        Permission.MEDICAL_READ, Permission.MEDICAL_READ_SUMMARY,
+        Permission.MEDICAL_READ, Permission.MEDICAL_READ_SUMMARY, directiva=DIRECTIVA_LECTURA_FICHA,
     )),
 ):
     """Obtiene un registro medico por ID."""
-    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=False)
+    fila = exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=False)
     supabase = get_supabase()
 
     result = (
@@ -276,6 +299,10 @@ def get_registro_medico(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Registro medico no encontrado.")
 
     _log_medical_access(str(registro_id), auth.user_id, "ver", request)
+    auditar_lectura_clinica(
+        supabase, auth, entidad_tipo="registro_medico", entidad_id=str(registro_id),
+        jugador_id=fila.get("jugador_id"),
+    )
 
     is_full_access = Permission.MEDICAL_READ in auth.permissions
     if is_full_access:
@@ -693,12 +720,14 @@ def move_to_rehab(
 @router.get("/{registro_id}/pruebas", response_model=list[PruebaMedicaResponse])
 def list_pruebas(
     registro_id: UUID,
+    request: Request,
     auth: AuthContext = Depends(require_any_permission(
-        Permission.MEDICAL_READ, Permission.MEDICAL_READ_SUMMARY,
+        Permission.MEDICAL_READ, Permission.MEDICAL_READ_SUMMARY, directiva=DIRECTIVA_LECTURA_FICHA,
     )),
 ):
-    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=False)
+    fila = exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=False)
     supabase = get_supabase()
+    _auditar_lectura_directiva(supabase, auth, fila, registro_id, request)
     result = (
         supabase.table("pruebas_medicas")
         .select("*")
@@ -808,13 +837,15 @@ def _tratamiento_row(row: dict) -> TratamientoDiarioResponse:
 @router.get("/{registro_id}/tratamiento")
 def list_tratamiento(
     registro_id: UUID,
+    request: Request,
     auth: AuthContext = Depends(require_any_permission(
-        Permission.MEDICAL_READ, Permission.MEDICAL_READ_SUMMARY,
+        Permission.MEDICAL_READ, Permission.MEDICAL_READ_SUMMARY, directiva=DIRECTIVA_LECTURA_FICHA,
     )),
 ):
     """Cuaderno diario + entrenamientos al margen ligados al caso."""
-    exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=False)
+    fila = exigir_recurso_jugador(get_supabase(), auth, "registro_medico", registro_id, gestion=False)
     supabase = get_supabase()
+    _auditar_lectura_directiva(supabase, auth, fila, registro_id, request)
     diario = []
     try:
         res = (

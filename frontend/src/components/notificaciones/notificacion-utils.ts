@@ -1,4 +1,4 @@
-import { AtSign, Bell, CheckCircle2, CornerDownRight, HeartPulse, ListTodo, Megaphone, HelpCircle, Swords, Calendar, Activity } from 'lucide-react'
+import { ArrowLeftRight, AtSign, Bell, CheckCircle2, CornerDownRight, HeartPulse, ListTodo, Megaphone, HelpCircle, Swords, Calendar, Activity, XCircle } from 'lucide-react'
 import type { Notificacion } from '@/types'
 
 export function destinoNotificacion(n: Notificacion): string | null {
@@ -13,6 +13,8 @@ export function destinoNotificacion(n: Notificacion): string | null {
       return `/plantilla/${n.entidad_id}`
     case 'staff_post':
       return `/tablero?post=${n.entidad_id}`
+    case 'llamamiento_jugador':
+      return `/llamamientos?id=${n.entidad_id}`
     default:
       return null
   }
@@ -29,6 +31,10 @@ export const ICONO_TIPO: Record<string, { icon: typeof Bell; tono: string }> = {
   sesion_creada: { icon: Calendar, tono: 'bg-muted text-muted-foreground' },
   partido_resultado: { icon: Swords, tono: 'bg-muted text-muted-foreground' },
   jugador_lesion: { icon: HeartPulse, tono: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300' },
+  llamamiento_solicitado: { icon: ArrowLeftRight, tono: 'bg-warning/15 text-foreground' },
+  llamamiento_aceptado: { icon: CheckCircle2, tono: 'bg-success/15 text-success' },
+  llamamiento_rechazado: { icon: XCircle, tono: 'bg-destructive/10 text-destructive' },
+  llamamiento_cancelado: { icon: XCircle, tono: 'bg-muted text-muted-foreground' },
   rpe_alerta: { icon: Activity, tono: 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300' },
 }
 

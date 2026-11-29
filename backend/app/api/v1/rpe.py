@@ -20,6 +20,7 @@ from app.models import (
     RPESesionJugador,
 )
 from app.database import get_supabase
+from app.services.auditoria_clinica import auditar_lectura_clinica
 from app.services.acceso_jugador import (
     equipos_de_org,
     exigir_equipo_en_org,
@@ -27,7 +28,7 @@ from app.services.acceso_jugador import (
     exigir_lectura_lote,
 )
 from app.dependencies import require_permission, AuthContext
-from app.security.permissions import Permission
+from app.security.permissions import DIRECTIVA_LECTURA_FICHA, Permission
 from app.services.notification_service import notify_rpe_alerta
 from app.services.load_calculation_service import recalculate_player_load
 from app.services.rpe_sync import (
@@ -269,11 +270,13 @@ def list_rpe_by_jugador(
     tipo: Optional[str] = Query(None, description="Filtrar por tipo: sesion, manual, wellness"),
     excluir_wellness: bool = Query(False, description="Omitir wellness para las gráficas de carga"),
     limit: int = Query(20, ge=1, le=100),
-    auth: AuthContext = Depends(require_permission(Permission.RPE_READ)),
+    auth: AuthContext = Depends(require_permission(Permission.RPE_READ, directiva=DIRECTIVA_LECTURA_FICHA)),
 ):
     """Lista registros RPE de un jugador, opcionalmente filtrados por tipo."""
     supabase = get_supabase()
-    exigir_lectura(supabase, auth, str(jugador_id))
+    jugador = exigir_lectura(supabase, auth, str(jugador_id))
+    auditar_lectura_clinica(supabase, auth, entidad_tipo="jugador", entidad_id=str(jugador_id),
+                            jugador_id=str(jugador_id), equipo_id=jugador.get("equipo_id"))
 
     query = supabase.table("registros_rpe").select("*").eq(
         "jugador_id", str(jugador_id)

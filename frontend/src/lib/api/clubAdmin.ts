@@ -1,4 +1,5 @@
 import { api } from './client'
+import type { ClubJugadorControl, ClubTemporada, ControlClub } from '../controlClub'
 
 // ---- Types ----
 
@@ -224,8 +225,22 @@ export const clubAdminApi = {
     api.delete(`/club/equipos/${equipoId}/staff/${userId}`),
 
   // Jugadores (full org roster)
-  getClubJugadores: (params?: { equipo_id?: string; search?: string; page?: number; limit?: number }) =>
-    api.get<{ data: ClubJugador[]; total: number }>('/club/jugadores', { params }),
+  getClubJugadores: (params?: {
+    equipo_id?: string
+    search?: string
+    categoria?: string
+    /** Solo clubes sin ids de temporada (sin migración 094). */
+    temporada?: string
+    temporada_id?: string
+    estado?: string
+    page?: number
+    limit?: number
+  }) =>
+    api.get<{ data: Array<ClubJugador & ClubJugadorControl>; total: number }>('/club/jugadores', { params }),
+
+  getTemporadas: () => api.get<ClubTemporada[]>('/club/temporadas'),
+
+  getControl: () => api.get<ControlClub>('/club/control'),
 
   // Miembros
   getMiembros: () =>

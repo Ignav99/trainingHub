@@ -27,7 +27,11 @@ import {
   FileStack,
   Library,
   Watch,
+  ArrowLeftRight,
+  Building2,
+  Crown,
 } from 'lucide-react'
+import { LlamamientosBadge } from '@/components/llamamientos/LlamamientosBadge'
 import { NotificationBell } from '@/components/notificaciones/NotificationBell'
 import { StaffPanel } from '@/components/tablero/StaffPanel'
 import { PinsHost } from '@/components/pins/PinsHost'
@@ -90,10 +94,19 @@ const navigation: NavItem[] = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'Sesiones', href: '/sesiones', icon: Calendar },
   { name: 'Plantilla', href: '/plantilla', icon: Users },
+  { name: 'Base del club', href: '/base-club', icon: Building2 },
+  { name: 'Llamamientos', href: '/llamamientos', icon: ArrowLeftRight },
   { name: 'Partidos', href: '/partidos', icon: Swords },
   { name: 'Rivales', href: '/rivales', icon: Shield },
   { name: 'Balón Parado', href: '/abp', icon: Flag },
   { name: 'Competición', href: '/competicion', icon: Trophy },
+]
+
+// Directiva del club: no ve las herramientas de un equipo, sí la gestión y los llamamientos.
+const clubNavigation: NavItem[] = [
+  { name: 'Gestión del club', href: '/gestion', icon: Crown },
+  { name: 'Llamamientos', href: '/llamamientos', icon: ArrowLeftRight },
+  { name: 'Base del club', href: '/base-club', icon: Building2 },
 ]
 
 const saludNavigation: NavItem[] = [
@@ -413,12 +426,13 @@ function NavLink({
       title={collapsed ? nombre : undefined}
       data-active={active ? 'true' : 'false'}
       className={cn(
-        'kabine-nav group flex items-center gap-x-3 text-sm font-medium',
+        'kabine-nav group relative flex items-center gap-x-3 text-sm font-medium',
         collapsed ? 'justify-center px-2 py-2.5' : 'px-3 py-2'
       )}
     >
       <item.icon className="h-5 w-5 shrink-0" />
       {!collapsed && <span className="truncate">{nombre}</span>}
+      {item.href === '/llamamientos' && <LlamamientosBadge compacto={collapsed} />}
     </Link>
   )
 }
@@ -528,6 +542,17 @@ const SidebarContent = memo(function SidebarContent({
 
       <nav className={cn('flex flex-1 flex-col', collapsed ? 'px-2' : 'px-5')}>
         <ul role="list" className="flex flex-1 flex-col gap-y-5">
+          {isClubAdminRole(user?.rol) && (
+          <li>
+            <ul role="list" className="space-y-0.5">
+              {clubNavigation.map((item) => (
+                <li key={item.name}>
+                  <NavLink item={item} pathname={pathname} collapsed={collapsed} onClose={onClose} />
+                </li>
+              ))}
+            </ul>
+          </li>
+          )}
           {!isClubOnlyRole && (
           <li>
             <ul role="list" className="space-y-0.5">

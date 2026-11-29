@@ -3,6 +3,10 @@ import { describe, it } from 'node:test'
 import { clavesDeRuta } from './precargaRutas.ts'
 
 describe('clavesDeRuta', () => {
+  it('la bandeja de llamamientos no depende del equipo', () => {
+    assert.deepEqual(clavesDeRuta('/llamamientos', null), ['/llamamientos'])
+    assert.deepEqual(clavesDeRuta('/llamamientos', 'e1'), ['/llamamientos'])
+  })
   it('replica las claves exactas de las páginas', () => {
     assert.deepEqual(clavesDeRuta('/sesiones', 'e1'), ['/sesiones?page=1&limit=10'])
     assert.deepEqual(clavesDeRuta('/partidos', 'e1'), ['/partidos?equipo_id=e1&orden=fecha&direccion=desc&limit=50'])

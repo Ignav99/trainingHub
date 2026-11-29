@@ -18,7 +18,7 @@ from app.models import (
 )
 from app.database import get_supabase
 from app.dependencies import require_permission, require_any_permission, AuthContext
-from app.security.permissions import Permission
+from app.security.permissions import DIRECTIVA_LECTURA_FICHA, Permission
 from app.services.audit_service import log_create, log_update, log_delete
 from app.services.medical_availability_service import sync_jugador_disponibilidad
 from app.services.notification_service import notify_jugador_lesion
@@ -30,8 +30,13 @@ from app.services.acceso_jugador import (
     exigir_gestion,
     exigir_lectura,
     filtrar_legibles,
+    org_de_equipo,
 )
+from app.services.auditoria_clinica import auditar_lectura_clinica, es_directiva_deportiva
+from app.services.busqueda import limpiar_busqueda
+from app.services.historial_club import historial_club
 from app.services.temporadas import sincronizar_pertenencia
+from app.models.historial_club import HistorialClubResponse
 
 logger = logging.getLogger(__name__)
 
@@ -153,7 +158,7 @@ def list_jugadores(
     ficha_estado: Optional[str] = Query(None, description="completa|pre_ficha|minima"),
     solo_plantilla: Optional[bool] = Query(None, description="Solo jugadores de plantilla oficial"),
     busqueda: Optional[str] = Query(None, description="Buscar por nombre"),
-    auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ)),
+    auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ, directiva=DIRECTIVA_LECTURA_FICHA)),
 ):
     """Lista jugadores con filtros opcionales.
 
@@ -186,8 +191,9 @@ def list_jugadores(
         # Compat: es_invitado=false ≡ plantilla (tras sync de tipología)
         query = query.eq("es_invitado", False)
 
-    if busqueda:
-        query = query.or_(f"nombre.ilike.%{busqueda}%,apellidos.ilike.%{busqueda}%")
+    termino = limpiar_busqueda(busqueda)
+    if termino:
+        query = query.or_(f"nombre.ilike.%{termino}%,apellidos.ilike.%{termino}%")
 
     query = query.order("apellidos", desc=False)
 
@@ -223,10 +229,16 @@ def list_posiciones():
 
 
 @router.get("/{jugador_id}", response_model=JugadorResponse)
-def get_jugador(jugador_id: UUID, auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ))):
+def get_jugador(
+    jugador_id: UUID,
+    auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ, directiva=DIRECTIVA_LECTURA_FICHA)),
+):
     """Obtiene un jugador por ID (su equipo, la directiva o un llamamiento aceptado)."""
     supabase = get_supabase()
     row = exigir_lectura(supabase, auth, str(jugador_id))
+    # Estado, fecha de lesión y motivo de baja: la lectura de la directiva queda auditada (una vez).
+    auditar_lectura_clinica(supabase, auth, entidad_tipo="jugador", entidad_id=str(jugador_id),
+                            jugador_id=str(jugador_id), equipo_id=row.get("equipo_id"))
     # Recalcula si parece de baja: molestias antiguas no deben dejarlo lesionado.
     estado = row.get("estado")
     disp = row.get("disponibilidad")
@@ -239,6 +251,27 @@ def get_jugador(jugador_id: UUID, auth: AuthContext = Depends(require_permission
             logger.exception("Error sync disponibilidad al leer jugador %s", jugador_id)
 
     return JugadorResponse(**enrich_jugador(row))
+
+
+@router.get("/{jugador_id}/historial-club", response_model=HistorialClubResponse)
+def get_historial_club(
+    jugador_id: UUID,
+    auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ, directiva=DIRECTIVA_LECTURA_FICHA)),
+):
+    """Trayectoria fechada en el club (su equipo, la directiva, un equipo de otra temporada o un llamamiento)."""
+    supabase = get_supabase()
+    jugador = exigir_lectura(supabase, auth, str(jugador_id))
+    # Organización del jugador (ya comprobada por exigir_lectura; para superadmin, la del club del jugador).
+    org = org_de_equipo(supabase, jugador.get("equipo_id")) or auth.organizacion_id
+    # Lesiones y valoraciones: jugador y tutor (PLANTILLA_READ por defecto) no las ven.
+    directiva = es_directiva_deportiva(auth)
+    clinico = directiva or bool(auth.permissions & {Permission.MEDICAL_READ, Permission.MEDICAL_READ_SUMMARY})
+    if directiva:
+        auditar_lectura_clinica(
+            supabase, auth, entidad_tipo="jugador", entidad_id=str(jugador_id),
+            jugador_id=str(jugador_id), equipo_id=jugador.get("equipo_id"),
+        )
+    return HistorialClubResponse(**historial_club(supabase, org, jugador, incluir_clinico=clinico))
 
 
 @router.post("", response_model=JugadorResponse, status_code=status.HTTP_201_CREATED)
@@ -575,7 +608,7 @@ def get_estadisticas_equipo(equipo_id: UUID, auth: AuthContext = Depends(require
 @router.get("/{jugador_id}/entrenamientos-margen")
 def get_entrenamientos_margen_jugador(
     jugador_id: UUID,
-    auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ)),
+    auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ, directiva=DIRECTIVA_LECTURA_FICHA)),
 ):
     """Historial de entrenamientos al margen de un jugador."""
     supabase = get_supabase()

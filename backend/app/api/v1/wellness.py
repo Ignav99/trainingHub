@@ -11,9 +11,10 @@ import logging
 
 from app.models.rpe import WellnessCreate, WellnessResponse, WellnessBulkItem
 from app.database import get_supabase
+from app.services.auditoria_clinica import auditar_lectura_clinica
 from app.services.acceso_jugador import exigir_lectura, exigir_lectura_lote
 from app.dependencies import require_permission, AuthContext
-from app.security.permissions import Permission
+from app.security.permissions import DIRECTIVA_LECTURA_FICHA, Permission
 from app.services.load_calculation_service import recalculate_player_load
 from app.services.wellness_write import (
     build_wellness_row,
@@ -197,12 +198,14 @@ def get_player_wellness_history(
     fecha_desde: Optional[date] = None,
     fecha_hasta: Optional[date] = None,
     limit: int = Query(50, ge=1, le=200),
-    auth: AuthContext = Depends(require_permission(Permission.RPE_READ)),
+    auth: AuthContext = Depends(require_permission(Permission.RPE_READ, directiva=DIRECTIVA_LECTURA_FICHA)),
 ):
     """Get wellness history for a specific player."""
     supabase = get_supabase()
     jid = str(jugador_id)
-    exigir_lectura(supabase, auth, jid)
+    jugador = exigir_lectura(supabase, auth, jid)
+    auditar_lectura_clinica(supabase, auth, entidad_tipo="jugador", entidad_id=jid, jugador_id=jid,
+                            equipo_id=jugador.get("equipo_id"))
 
     def _hist(cols: str):
         query = supabase.table("registros_rpe").select(cols).eq(

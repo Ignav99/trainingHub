@@ -7,6 +7,7 @@ import { KpiFranja } from '@/components/estadisticas/KpiFranja'
 import { useAppearance } from '@/lib/useAppearance'
 import { cn } from '@/lib/utils'
 import { clubAdminApi } from '@/lib/api/clubAdmin'
+import { ControlKpis } from './ControlKpis'
 import type { ClubDashboard, ClubEquipo, TeamAnalytics, CoachActivity } from './types'
 import { formatRole } from './types'
 
@@ -106,6 +107,8 @@ export default function ClubDashboardTab() {
           </button>
         ))}
       </div>
+
+      <ControlKpis />
 
       {/* KPI Cards */}
       {cal ? (

@@ -19,7 +19,7 @@ from app.models import (
 from app.models.temporada import PlantillaTemporadaResponse
 from app.database import get_supabase
 from app.dependencies import require_permission, AuthContext
-from app.security.permissions import Permission
+from app.security.permissions import DIRECTIVA_CIERRE_TEMPORADA, Permission
 from app.security.license_checker import LicenseChecker
 from app.services.temporadas import (
     activar_si_mas_reciente,
@@ -120,11 +120,18 @@ def delete_equipo(equipo_id: UUID, auth: AuthContext = Depends(require_permissio
     return None
 
 
+DETALLE_YA_CERRADO = (
+    "Esta temporada ya se cerró o el cierre quedó a medias. Revisa Equipos y Jugadores antes de repetir."
+)
+
+
 @router.post("/{equipo_id}/nueva-temporada", response_model=NuevaTemporadaResponse, status_code=status.HTTP_201_CREATED)
 def nueva_temporada(
     equipo_id: UUID,
     data: NuevaTemporadaRequest,
-    auth: AuthContext = Depends(require_permission(Permission.CONFIG_TEAM, equipo_id_param="equipo_id")),
+    auth: AuthContext = Depends(require_permission(
+        Permission.CONFIG_TEAM, equipo_id_param="equipo_id", directiva=DIRECTIVA_CIERRE_TEMPORADA,
+    )),
 ):
     """
     Crea la siguiente temporada de un equipo existente.
@@ -155,10 +162,42 @@ def nueva_temporada(
     if nombre_temporada(old.get("temporada")) == nombre_temporada(data.temporada):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="La nueva temporada debe ser distinta de la actual")
 
+    # Doble envío, cierre concurrente o cierre a medias: nunca un segundo equipo sucesor.
+    if old.get("activo") is False:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=DETALLE_YA_CERRADO)
+    sucesor = (
+        supabase.table("equipos").select("id").eq("temporada_anterior_id", str(equipo_id))
+        .eq("organizacion_id", auth.organizacion_id).limit(1).execute()
+    )
+    if sucesor and sucesor.data:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=DETALLE_YA_CERRADO)
+
     allowed, msg = LicenseChecker.check_team_limit(auth.organizacion_id)
     if not allowed:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=msg)
 
+    # Reserva condicional (activo=true -> false): de dos cierres simultáneos solo uno la gana.
+    reserva = (
+        supabase.table("equipos").update({"activo": False}).eq("id", str(equipo_id))
+        .eq("organizacion_id", auth.organizacion_id).eq("activo", True).execute()
+    )
+    if not reserva or not reserva.data:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=DETALLE_YA_CERRADO)
+    progreso = {"creado": False}
+    try:
+        return _crear_temporada_siguiente(supabase, auth, equipo_id, data, old, hoy, progreso)
+    except Exception:
+        # Sin equipo nuevo creado, el anterior vuelve a estar activo. Si el insert llegó a
+        # aplicarse (p. ej. timeout tardío), el sucesor bloquea el reintento con 409.
+        if progreso["creado"]:
+            raise
+        supabase.table("equipos").update({"activo": True}).eq("id", str(equipo_id)).eq(
+            "organizacion_id", auth.organizacion_id
+        ).execute()
+        raise
+
+
+def _crear_temporada_siguiente(supabase, auth, equipo_id, data, old, hoy, progreso):
     temporada = asegurar_temporada(supabase, auth.organizacion_id, data.temporada)
 
     nuevo_data = {
@@ -185,6 +224,7 @@ def nueva_temporada(
     if not nuevo_result.data:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Error al crear la nueva temporada")
     nuevo = nuevo_result.data[0]
+    progreso["creado"] = True
 
     resultado = traspasar_temporada(
         supabase,
@@ -198,10 +238,6 @@ def nueva_temporada(
     if temporada:
         activar_si_mas_reciente(supabase, auth.organizacion_id, temporada)
 
-    supabase.table("equipos").update({"activo": False}).eq("id", str(equipo_id)).eq(
-        "organizacion_id", auth.organizacion_id
-    ).execute()
-
     return NuevaTemporadaResponse(
         equipo_anterior_id=equipo_id,
         equipo_nuevo=EquipoResponse(**nuevo),
@@ -214,7 +250,9 @@ def nueva_temporada(
 @router.get("/{equipo_id}/plantilla-temporada", response_model=PlantillaTemporadaResponse)
 def get_plantilla_temporada(
     equipo_id: UUID,
-    auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ, equipo_id_param="equipo_id")),
+    auth: AuthContext = Depends(require_permission(
+        Permission.PLANTILLA_READ, equipo_id_param="equipo_id", directiva=DIRECTIVA_CIERRE_TEMPORADA,
+    )),
 ):
     """Plantilla del equipo en su temporada, incluidos los que ya no siguen (fecha_baja)."""
     supabase = get_supabase()

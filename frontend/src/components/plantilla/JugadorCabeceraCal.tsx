@@ -22,6 +22,8 @@ interface Props {
   onDelete: () => void
   onPhotoUpload: (e: React.ChangeEvent<HTMLInputElement>) => void
   onPhotoDelete: () => void
+  /** Jugador de otro equipo (llamamiento): se ve todo, no se edita. */
+  soloLectura?: boolean
 }
 
 const PIE: Record<string, string> = {
@@ -45,6 +47,7 @@ export function JugadorCabeceraCal({
   onDelete,
   onPhotoUpload,
   onPhotoDelete,
+  soloLectura = false,
 }: Props) {
   const nombre = jugador.apodo || `${jugador.nombre} ${jugador.apellidos}`
   const pos = POSICIONES[jugador.posicion_principal as keyof typeof POSICIONES]
@@ -132,26 +135,30 @@ export function JugadorCabeceraCal({
         </dl>
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t border-border p-3 sm:px-5 lg:justify-end">
-        <label className={fotoBtn} title="Subir o cambiar foto">
-          {uploadingPhoto ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <Camera className="h-4 w-4" aria-hidden="true" />
-          )}
-          {jugador.foto_url ? 'Cambiar foto' : 'Subir foto'}
-          <input
-            type="file"
-            accept="image/jpeg,image/jpg,image/png,image/webp"
-            className="sr-only"
-            onChange={onPhotoUpload}
-            disabled={uploadingPhoto}
-          />
-        </label>
-        {jugador.foto_url && (
-          <Button variant="outline" className="min-h-10" onClick={onPhotoDelete} disabled={uploadingPhoto}>
-            <X className="mr-2 h-4 w-4" aria-hidden="true" />
-            Quitar foto
-          </Button>
+        {!soloLectura && (
+          <>
+            <label className={fotoBtn} title="Subir o cambiar foto">
+              {uploadingPhoto ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Camera className="h-4 w-4" aria-hidden="true" />
+              )}
+              {jugador.foto_url ? 'Cambiar foto' : 'Subir foto'}
+              <input
+                type="file"
+                accept="image/jpeg,image/jpg,image/png,image/webp"
+                className="sr-only"
+                onChange={onPhotoUpload}
+                disabled={uploadingPhoto}
+              />
+            </label>
+            {jugador.foto_url && (
+              <Button variant="outline" className="min-h-10" onClick={onPhotoDelete} disabled={uploadingPhoto}>
+                <X className="mr-2 h-4 w-4" aria-hidden="true" />
+                Quitar foto
+              </Button>
+            )}
+          </>
         )}
         <span className="flex-1" />
         {isEditing ? (
@@ -171,14 +178,18 @@ export function JugadorCabeceraCal({
         ) : (
           <>
             <ExportarInformeButton tipo="jugador" jugadorId={jugador.id} label="Exportar ficha" />
-            <Button variant="outline" className="min-h-10 text-destructive" onClick={onDelete}>
-              <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
-              Eliminar
-            </Button>
-            <Button className="min-h-10" onClick={onEdit}>
-              <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
-              Editar
-            </Button>
+            {!soloLectura && (
+              <>
+                <Button variant="outline" className="min-h-10 text-destructive" onClick={onDelete}>
+                  <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Eliminar
+                </Button>
+                <Button className="min-h-10" onClick={onEdit}>
+                  <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Editar
+                </Button>
+              </>
+            )}
           </>
         )}
       </div>
