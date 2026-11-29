@@ -13,6 +13,8 @@ GUARDS = (
     "exigir_recurso(", "exigir_recurso_jugador(", "exigir_lectura(", "exigir_gestion(",
     "exigir_equipo_en_org(", "contexto_sesion(", "contexto_partido(", "_verify_rival_access(",
     "_entrada(", "_medicion(", "_verify_equipo(",
+    # Canal del club: exigir_recurso("conversacion") + reglas del ámbito (services/canal_club.py).
+    "exigir_conversacion(",
 )
 
 # Parámetros que no son ids de registros de un club.
@@ -38,6 +40,7 @@ EXCEPCIONES = {
     # Filtrados por organizacion_id del usuario en la propia consulta.
     "resend_invitacion", "revoke_invitacion", "update_solicitud",
     "aceptar_llamamiento", "rechazar_llamamiento", "cancelar_llamamiento",
+    "abrir_conversacion_llamamiento",
     # Variantes de una tarea: la consulta filtra por organización (o es_publica sin sesión).
     "list_variantes",
 }

@@ -19,6 +19,8 @@ export const PERSIST_MAX_ENTRY_CHARS = 300_000
 const EXCLUDED_FRAGMENTS = [
   // datos personales de jugadores (pueden llevar estado de lesión): no se guardan en disco
   'jugador',
+  // comunicación interna del club (puede nombrar lesiones o decisiones): solo en memoria
+  'comunicacion',
   'dashboard/plantilla',
   'carga/',
   'medic',

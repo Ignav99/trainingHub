@@ -122,6 +122,9 @@ class Permission(str, Enum):
     LLAMAMIENTO_SOLICITAR = "club.llamamiento.solicitar"
     LLAMAMIENTO_RESOLVER = "club.llamamiento.resolver"
 
+    # Canal interno del club (#general, #avisos e hilos de llamamiento)
+    CLUB_CANAL = "club.canal"
+
     # Player/Tutor permissions
     PLAYER_VIEW_SHARED = "player.view_shared"
     PLAYER_SEND_RPE = "player.send_rpe"
@@ -188,6 +191,8 @@ _CT_FULL_PERMISSIONS = {
     Permission.NUTRITION_UPDATE,
     # Llamamientos (ver y pedir; responder va aparte)
     Permission.LLAMAMIENTO_READ, Permission.LLAMAMIENTO_SOLICITAR,
+    # Canal interno del club
+    Permission.CLUB_CANAL,
     # Team config
     Permission.CONFIG_TEAM,
     Permission.INVITACION_MANAGE,
@@ -299,6 +304,10 @@ CLUB_ROLE_PERMISSIONS: dict[str, set[Permission]] = {
         Permission.LLAMAMIENTO_READ,
     },
 }
+
+# Canal interno del club: toda la directiva (secretaría incluida) lee y escribe en #general.
+for _permisos_de_club in CLUB_ROLE_PERMISSIONS.values():
+    _permisos_de_club.add(Permission.CLUB_CANAL)
 
 # ============ Directiva deportiva: permisos de equipo por ruta ============
 # CLUB_ROLE_PERMISSIONS solo concede permisos ``club.*``. Estos conjuntos son permisos de

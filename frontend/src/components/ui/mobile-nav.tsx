@@ -23,8 +23,11 @@ import {
   X,
   ArrowLeftRight,
   Building2,
+  MessagesSquare,
 } from 'lucide-react'
 import { useHayLlamamientos } from '@/components/llamamientos/LlamamientosBadge'
+import { useHayMensajes, useTieneCanalClub } from '@/components/comunicacion/ComunicacionBadge'
+import { cifraBadge } from '@/lib/comunicacion'
 import { OpenVideoTabLink } from '@/components/video-analyzer/OpenVideoTabLink'
 
 const mainTabs = [
@@ -36,6 +39,7 @@ const mainTabs = [
 
 const moreTabs = [
   { name: 'Llamamientos', href: '/llamamientos', icon: ArrowLeftRight },
+  { name: 'Comunicación', href: '/comunicacion', icon: MessagesSquare },
   { name: 'Base del club', href: '/base-club', icon: Building2 },
   { name: 'Rivales', href: '/rivales', icon: Shield },
   { name: 'Competición', href: '/competicion', icon: Trophy },
@@ -54,6 +58,8 @@ export function MobileBottomNav() {
   const pathname = usePathname()
   const [moreOpen, setMoreOpen] = useState(false)
   const pendientes = useHayLlamamientos()
+  const sinLeer = useHayMensajes()
+  const tieneCanal = useTieneCanalClub()
 
   const isActive = (href: string) =>
     href === '/' ? pathname === '/' : pathname.startsWith(href)
@@ -71,7 +77,7 @@ export function MobileBottomNav() {
               </button>
             </div>
             <div className="grid grid-cols-3 gap-2 p-3 max-h-[50vh] overflow-y-auto">
-              {moreTabs.map((tab) => (
+              {moreTabs.filter((tab) => tab.href !== '/comunicacion' || tieneCanal).map((tab) => (
                 <div key={tab.href} className="flex flex-col items-center gap-1">
                   <Link
                     href={tab.href}
@@ -86,6 +92,9 @@ export function MobileBottomNav() {
                     {tab.name}
                     {tab.href === '/llamamientos' && pendientes > 0 && (
                       <span className="rounded-[2px] bg-destructive px-1.5 text-[11px] font-bold tabular-nums text-destructive-foreground">{pendientes}</span>
+                    )}
+                    {tab.href === '/comunicacion' && sinLeer > 0 && (
+                      <span className="rounded-[2px] bg-destructive px-1.5 text-[11px] font-bold tabular-nums text-destructive-foreground">{cifraBadge(sinLeer)}</span>
                     )}
                   </Link>
                   {tab.href === '/video-analisis' ? <OpenVideoTabLink variant="text" /> : null}
@@ -120,7 +129,12 @@ export function MobileBottomNav() {
           >
             <span className="relative">
               <MoreHorizontal className="h-5 w-5" />
-              {pendientes > 0 && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-[1px] bg-destructive" aria-label={`${pendientes} llamamientos por responder`} />}
+              {pendientes + sinLeer > 0 && (
+                <span
+                  className="absolute -right-1 -top-1 h-2 w-2 rounded-[1px] bg-destructive"
+                  aria-label={`${pendientes} llamamientos por responder y ${sinLeer} mensajes sin leer`}
+                />
+              )}
             </span>
             <span className="text-[11px] font-medium">Más</span>
           </button>

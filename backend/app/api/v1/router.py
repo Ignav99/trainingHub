@@ -26,6 +26,7 @@ from app.api.v1 import (
     notificaciones,
     tablero,
     comunicacion,
+    canal_club,
     ai_chat,
     knowledge_base,
     onboarding,
@@ -228,6 +229,12 @@ api_router.include_router(
     comunicacion.router,
     prefix="/comunicacion",
     tags=["Comunicacion"]
+)
+
+api_router.include_router(
+    canal_club.router,
+    prefix="/comunicacion",
+    tags=["Canal del club"]
 )
 
 api_router.include_router(

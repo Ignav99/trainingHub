@@ -57,6 +57,7 @@ class LlamamientoResponse(BaseModel):
     resuelto_por: Optional[UUID] = None
     resuelto_en: Optional[datetime] = None
     respuesta_motivo: Optional[str] = None
+    conversacion_id: Optional[UUID] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
     jugador: Optional[ResumenJugador] = None

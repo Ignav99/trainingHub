@@ -19,8 +19,31 @@ from app.database import get_supabase
 from app.dependencies import require_permission, AuthContext
 from app.security.permissions import Permission
 from app.services.acceso_recurso import exigir_recurso
+from app.services.supabase_schema import is_missing_column_error
 
 router = APIRouter()
+
+MSG_CANAL = "Esta conversación es del canal del club: usa /comunicacion/canales"
+
+
+def _rechazar_canal(conversacion: Optional[dict]) -> None:
+    """El canal del club y los hilos de llamamiento tienen sus propias reglas (constancia).
+
+    Sin la migración 095 la fila no trae ``ambito`` y todo sigue como antes."""
+    if conversacion and conversacion.get("ambito"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=MSG_CANAL)
+
+
+def _rechazar_mensaje_de_canal(supabase, mensaje_id) -> None:
+    mensajes = supabase.table("mensajes").select("conversacion_id").eq(
+        "id", str(mensaje_id)
+    ).limit(1).execute().data or []
+    if not mensajes or not mensajes[0].get("conversacion_id"):
+        return
+    conversaciones = supabase.table("conversaciones").select("*").eq(
+        "id", str(mensajes[0]["conversacion_id"])
+    ).limit(1).execute().data or []
+    _rechazar_canal(conversaciones[0] if conversaciones else None)
 
 
 # ============ Conversaciones ============
@@ -42,11 +65,25 @@ def list_conversaciones(
     if not conv_ids:
         return {"data": [], "total": 0}
 
-    response = supabase.table("conversaciones").select(
-        "*, conversacion_participantes(usuario_id, rol, ultimo_leido)"
-    ).in_("id", conv_ids).eq("activa", True).order("updated_at", desc=True).execute()
+    def consulta(solo_heredadas: bool):
+        q = supabase.table("conversaciones").select(
+            "*, conversacion_participantes(usuario_id, rol, ultimo_leido)"
+        ).in_("id", conv_ids).eq("activa", True)
+        if solo_heredadas:
+            # El canal del club y los hilos de llamamiento tienen ámbito y su propia API.
+            q = q.is_("ambito", "null")
+        return q.order("updated_at", desc=True).execute()
 
-    return {"data": response.data, "total": len(response.data)}
+    try:
+        response = consulta(True)
+    except Exception as exc:
+        # Sin la migración 095 no existe la columna ambito: todas son heredadas.
+        if not is_missing_column_error(exc):
+            raise
+        response = consulta(False)
+
+    data = response.data or []
+    return {"data": data, "total": len(data)}
 
 
 @router.get("/conversaciones/{conversacion_id}")
@@ -55,7 +92,7 @@ def get_conversacion(
     auth: AuthContext = Depends(require_permission(Permission.COMUNICACION_SEND_MESSAGE)),
 ):
     """Obtiene una conversación con sus participantes."""
-    exigir_recurso(get_supabase(), auth, "conversacion", conversacion_id)
+    _rechazar_canal(exigir_recurso(get_supabase(), auth, "conversacion", conversacion_id))
     supabase = get_supabase()
 
     response = supabase.table("conversaciones").select(
@@ -130,7 +167,7 @@ def list_mensajes(
     auth: AuthContext = Depends(require_permission(Permission.COMUNICACION_SEND_MESSAGE)),
 ):
     """Lista mensajes de una conversación."""
-    exigir_recurso(get_supabase(), auth, "conversacion", conversacion_id)
+    _rechazar_canal(exigir_recurso(get_supabase(), auth, "conversacion", conversacion_id))
     supabase = get_supabase()
 
     query = supabase.table("mensajes").select(
@@ -171,7 +208,7 @@ def create_mensaje(
 ):
     """Envía un mensaje en una conversación."""
     supabase = get_supabase()
-    exigir_recurso(supabase, auth, "conversacion", mensaje.conversacion_id)
+    _rechazar_canal(exigir_recurso(supabase, auth, "conversacion", mensaje.conversacion_id))
 
     data = {
         "conversacion_id": str(mensaje.conversacion_id),
@@ -206,6 +243,7 @@ def update_mensaje(
 ):
     """Edita un mensaje propio."""
     supabase = get_supabase()
+    _rechazar_mensaje_de_canal(supabase, mensaje_id)
 
     response = supabase.table("mensajes").update({
         "contenido": contenido,
@@ -230,6 +268,7 @@ def delete_mensaje(
 ):
     """Elimina un mensaje propio."""
     supabase = get_supabase()
+    _rechazar_mensaje_de_canal(supabase, mensaje_id)
 
     supabase.table("mensajes").delete().eq(
         "id", str(mensaje_id)

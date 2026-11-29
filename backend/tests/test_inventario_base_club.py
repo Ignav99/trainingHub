@@ -20,6 +20,17 @@ NUEVAS = [
     ("get", "/v1/jugadores/{jugador_id}/historial-club"),
     ("get", "/v1/club/temporadas"),
     ("get", "/v1/club/control"),
+    ("get", "/v1/comunicacion/canales"),
+    ("get", "/v1/comunicacion/no-leidos"),
+    ("get", "/v1/comunicacion/canales/{conversacion_id}"),
+    ("get", "/v1/comunicacion/canales/{conversacion_id}/mensajes"),
+    ("post", "/v1/comunicacion/canales/{conversacion_id}/mensajes"),
+    ("patch", "/v1/comunicacion/canales/{conversacion_id}/mensajes/{mensaje_id}"),
+    ("delete", "/v1/comunicacion/canales/{conversacion_id}/mensajes/{mensaje_id}"),
+    ("post", "/v1/comunicacion/canales/{conversacion_id}/mensajes/{mensaje_id}/fijar"),
+    ("get", "/v1/comunicacion/canales/{conversacion_id}/mensajes/{mensaje_id}/historial"),
+    ("post", "/v1/comunicacion/canales/{conversacion_id}/leido"),
+    ("post", "/v1/llamamientos/{llamamiento_id}/conversacion"),
 ]
 TOCADAS = [
     ("post", "/v1/equipos/{equipo_id}/nueva-temporada"),
@@ -70,6 +81,11 @@ TOCADAS = [
     ("delete", "/v1/sesiones/{sesion_id}/asistencias/jugador/{jugador_id}"),
     ("post", "/v1/sesiones/{sesion_id}/invitados/from-org"),
     ("post", "/v1/sesiones/{sesion_id}/invitados/quick-add"),
+    ("get", "/v1/comunicacion/conversaciones/{conversacion_id}"),
+    ("get", "/v1/comunicacion/conversaciones/{conversacion_id}/mensajes"),
+    ("post", "/v1/comunicacion/mensajes"),
+    ("put", "/v1/comunicacion/mensajes/{mensaje_id}"),
+    ("delete", "/v1/comunicacion/mensajes/{mensaje_id}"),
 ]
 TODAS = NUEVAS + TOCADAS
 
@@ -111,6 +127,21 @@ UUID_MAL = [
     ("post", f"/v1/sesiones/{MAL}/invitados/quick-add", {"nombre": "x"}),
     ("post", "/v1/convocatorias", {"partido_id": MAL, "jugador_id": ID}),
     ("post", "/v1/llamamientos", {"jugador_id": MAL, "equipo_destino_id": ID, "tipo": "periodo"}),
+    ("get", f"/v1/comunicacion/canales/{MAL}", None),
+    ("get", f"/v1/comunicacion/canales/{MAL}/mensajes", None),
+    ("post", f"/v1/comunicacion/canales/{MAL}/mensajes", {"contenido": "x"}),
+    ("post", f"/v1/comunicacion/canales/{ID}/mensajes", {"contenido": "x", "entidad_tipo": "jugador", "entidad_id": MAL}),
+    ("patch", f"/v1/comunicacion/canales/{ID}/mensajes/{MAL}", {"contenido": "x"}),
+    ("delete", f"/v1/comunicacion/canales/{MAL}/mensajes/{ID}", None),
+    ("post", f"/v1/comunicacion/canales/{ID}/mensajes/{MAL}/fijar", {"fijado": True}),
+    ("get", f"/v1/comunicacion/canales/{ID}/mensajes/{MAL}/historial", None),
+    ("post", f"/v1/comunicacion/canales/{MAL}/leido", None),
+    ("post", f"/v1/llamamientos/{MAL}/conversacion", None),
+    ("get", f"/v1/comunicacion/conversaciones/{MAL}", None),
+    ("get", f"/v1/comunicacion/conversaciones/{MAL}/mensajes", None),
+    ("post", "/v1/comunicacion/mensajes", {"conversacion_id": MAL, "contenido": "x"}),
+    ("put", f"/v1/comunicacion/mensajes/{MAL}?contenido=x", None),
+    ("delete", f"/v1/comunicacion/mensajes/{MAL}", None),
 ]
 
 
@@ -129,7 +160,8 @@ def app_limpia():
 
 
 def _rellenar(ruta):
-    for marcador in ("{llamamiento_id}", "{equipo_id}", "{jugador_id}", "{sesion_id}"):
+    for marcador in ("{llamamiento_id}", "{equipo_id}", "{jugador_id}", "{sesion_id}",
+                     "{conversacion_id}", "{mensaje_id}"):
         ruta = ruta.replace(marcador, ID)
     return ruta
 
