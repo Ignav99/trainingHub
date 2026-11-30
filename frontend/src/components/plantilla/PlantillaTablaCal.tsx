@@ -34,17 +34,11 @@ import {
   type TonoRinde,
 } from '@/lib/plantillaColumnas'
 
-export interface PlantillaStatsCal {
-  total: number
-  disponibles: number
-  porZona: Record<string, number>
-}
-
 interface Props {
   jugadores: Jugador[]
   /** Resumen de plantilla oficial; solo en la pestaña Plantilla. */
-  stats: PlantillaStatsCal | null
-  isCrossTeam: (jugador: Jugador) => boolean
+  /** Opcional: ya no hay vista entre categorías. */
+  isCrossTeam?: (jugador: Jugador) => boolean
   resumenMap: Record<string, JugadorResumenConvocatorias>
   cargaMap: Record<string, CargaJugador>
   wellnessMap: Record<string, WellnessAggregates>
@@ -53,7 +47,7 @@ interface Props {
   onEdit: (jugador: Jugador) => void
   onDelete: (jugador: Jugador) => void
   onChangeEstado: (jugador: Jugador) => void
-  onPromover: (jugador: Jugador) => void
+  onPromover?: (jugador: Jugador) => void
 }
 
 const GRUPOS = [
@@ -66,10 +60,6 @@ const GRUPOS = [
 
 function zonaDe(j: Jugador): string {
   return posicionMeta(j.posicion_principal)?.zona ?? 'sin'
-}
-
-function plural(n: number, uno: string, varios: string) {
-  return `${n} ${n === 1 ? uno : varios}`
 }
 
 export type TonoEstado = 'destructive' | 'warning' | 'info' | 'neutro'
@@ -305,7 +295,6 @@ function MenuAcciones({
 
 export function PlantillaTablaCal({
   jugadores,
-  stats,
   isCrossTeam,
   resumenMap,
   cargaMap,
@@ -329,15 +318,6 @@ export function PlantillaTablaCal({
 
   return (
     <div className="space-y-3">
-      {stats && (
-        <p className="text-sm tabular-nums text-muted-foreground">
-          {plural(stats.total, 'jugador', 'jugadores')} · {plural(stats.disponibles, 'disponible', 'disponibles')} ·{' '}
-          {plural(stats.porZona.porteria || 0, 'portero', 'porteros')} ·{' '}
-          {plural(stats.porZona.defensa || 0, 'defensa', 'defensas')} ·{' '}
-          {plural(stats.porZona.mediocampo || 0, 'medio', 'medios')} ·{' '}
-          {plural(stats.porZona.ataque || 0, 'delantero', 'delanteros')}
-        </p>
-      )}
       <div className="cal-linea overflow-x-auto bg-card">
         <table className="w-full min-w-[1080px] border-collapse text-sm">
           <thead>
@@ -375,7 +355,7 @@ export function PlantillaTablaCal({
                 const nombre = jugadorNombreVisible(j)
                 const tipo = resolveTipoJugador(j)
                 const extra = !isPlantilla(j)
-                const cruz = isCrossTeam(j)
+                const cruz = isCrossTeam?.(j) ?? false
                 const resumen = resumenMap[j.id]
                 const carga = cargaMap?.[j.id]
                 const amarillas = resumen?.amarillas ?? carga?.tarjetas_amarillas ?? 0
@@ -554,7 +534,7 @@ export function PlantillaTablaCal({
                         onEdit={() => onEdit(j)}
                         onDelete={() => onDelete(j)}
                         onChangeEstado={() => onChangeEstado(j)}
-                        onPromover={!isPlantilla(j) ? () => onPromover(j) : undefined}
+                        onPromover={onPromover && !isPlantilla(j) ? () => onPromover(j) : undefined}
                       />
                     </td>
                   </tr>

@@ -8,7 +8,7 @@ import {
   Plus,
   Search,
   Users,
-  UserPlus,
+  Building2,
   MoreHorizontal,
   Edit,
   Trash2,
@@ -17,7 +17,6 @@ import {
   Star,
   Eye,
   UserCog,
-  ChevronDown,
   ArrowUpCircle,
   CalendarPlus,
 } from 'lucide-react'
@@ -28,7 +27,6 @@ import {
   POSICIONES,
   ESTADOS_JUGADOR,
   compareJugadoresPorPosicion,
-  posicionMeta,
   jugadorNombreVisible,
 } from '@/lib/api/jugadores'
 import { equiposApi } from '@/lib/api/equipos'
@@ -36,14 +34,15 @@ import { useEquipoStore } from '@/stores/equipoStore'
 import { apiKey } from '@/lib/swr'
 import { prefetchRecord } from '@/lib/prefetchRecord'
 import { CardGridSkeleton } from '@/components/ui/page-skeletons'
-import { PageHeader } from '@/components/ui/page-header'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PlayerStatusBadges } from '@/components/player/PlayerStatusBadges'
 import { PlayerAvatar } from '@/components/player/PlayerAvatar'
 import { FormGuide } from '@/components/player/FormGuide'
 import { PorAspecto } from '@/components/appearance/PorAspecto'
 import { PlantillaTablaCal } from '@/components/plantilla/PlantillaTablaCal'
-import { ExportarInformeButton } from '@/components/informes/ExportarInformeButton'
+import { useAuthStore } from '@/stores/authStore'
+import { isClubAdminRole, isSuperadminRole } from '@/lib/roles'
+import { soloPlantilla, filtrarPorBusqueda, contadoresPlantilla } from '@/lib/plantillaVista'
 import { convocatoriasApi, type JugadorResumenConvocatorias } from '@/lib/api/convocatorias'
 import { rfefApi } from '@/lib/api/rfef'
 import { fusionarSanciones, type SancionOficial } from '@/lib/plantillaColumnas'
@@ -57,7 +56,7 @@ import {
   resolveTipoJugador,
   etiquetaPrograma,
 } from '@/lib/jugadorTipo'
-import type { CargaEquipoResponse, CargaJugador, TipoJugador } from '@/types'
+import type { CargaEquipoResponse, CargaJugador } from '@/types'
 
 // Badge de posicion
 function PosicionBadge({ posicion }: { posicion: string }) {
@@ -519,12 +518,13 @@ function NuevaTemporadaModal({
 export default function PlantillaPage() {
   const router = useRouter()
   const { equipos, equipoActivo, setEquipoActivo, loadEquipos, isLoading: equiposLoading } = useEquipoStore()
-  const [equipoDropdownOpen, setEquipoDropdownOpen] = useState(false)
+  const user = useAuthStore((s) => s.user)
+  // El selector global del menú lateral no se muestra a la directiva; ahí se conserva uno compacto.
+  const mostrarSelectorEquipo = equipos.length > 1 && (isClubAdminRole(user?.rol) || isSuperadminRole(user?.rol))
+  const [masOpen, setMasOpen] = useState(false)
 
   // Búsqueda instantánea (sin filtros de posición/estado — la plantilla es pequeña, no hace falta)
   const [busqueda, setBusqueda] = useState('')
-  const [showAllTeams, setShowAllTeams] = useState(false)
-  const [tipoTab, setTipoTab] = useState<TipoJugador>('plantilla')
 
   // Modal estado
   const [estadoModal, setEstadoModal] = useState<Jugador | null>(null)
@@ -539,10 +539,7 @@ export default function PlantillaPage() {
 
   // SWR para jugadores
   const { data: jugadoresResponse, isLoading: loading, error: swrError } = useSWR<{ data: Jugador[]; total: number }>(
-    apiKey('/jugadores', {
-      equipo_id: equipoId,
-      organizacion_completa: showAllTeams || undefined,
-    }, ['equipo_id'])
+    apiKey('/jugadores', { equipo_id: equipoId }, ['equipo_id'])
   )
 
   // SWR para carga (tarjetas + nivel de carga)
@@ -613,52 +610,24 @@ export default function PlantillaPage() {
   // Con datos en caché se siguen mostrando: el error solo tapa la lista si no hay nada.
   const error = swrError && !jugadoresResponse ? 'Error al cargar la plantilla' : null
 
-  const countsByTipo = useMemo(() => {
-    const counts: Record<TipoJugador, number> = { plantilla: 0, juvenil: 0, prueba: 0, invitado: 0 }
-    for (const j of jugadores) {
-      counts[resolveTipoJugador(j)] += 1
-    }
-    return counts
-  }, [jugadores])
-
   const busquedaLower = busqueda.trim().toLowerCase()
 
-  const jugadoresTab = useMemo(
-    () =>
-      jugadores
-        .filter((j) => resolveTipoJugador(j) === tipoTab)
-        .filter((j) => !busquedaLower || `${j.nombre} ${j.apellidos} ${j.apodo || ''}`.toLowerCase().includes(busquedaLower))
-        .sort(compareJugadoresPorPosicion),
-    [jugadores, tipoTab, busquedaLower],
-  )
-
-  // Plantilla oficial completa, independiente de la pestaña activa (para el modal de nueva temporada)
+  // Plantilla solo muestra tipo_jugador = 'plantilla'. Filial, prueba e invitados
+  // siguen en la base de datos (Base del club, sesiones históricas).
   const plantillaOficial = useMemo(
-    () => jugadores.filter((j) => isPlantilla(j)).sort(compareJugadoresPorPosicion),
+    () => soloPlantilla(jugadores).sort(compareJugadoresPorPosicion),
     [jugadores],
   )
 
-  // Calcular stats derivados de los datos (siempre sobre plantilla oficial)
-  const stats = useMemo(() => {
-    if (jugadores.length === 0 && !jugadoresResponse) return null
+  const jugadoresTab = useMemo(
+    () => filtrarPorBusqueda(plantillaOficial, busqueda),
+    [plantillaOficial, busqueda],
+  )
 
-    const plantilla = jugadores.filter((j) => isPlantilla(j))
-    const disponibles = plantilla.filter((j) => etiquetaPrograma(j) === 'disponible').length
-    const porZona: Record<string, number> = { porteria: 0, defensa: 0, mediocampo: 0, ataque: 0 }
-    plantilla.forEach((j) => {
-      const pos = posicionMeta(j.posicion_principal)
-      if (pos) {
-        porZona[pos.zona] = (porZona[pos.zona] || 0) + 1
-      }
-    })
-
-    return {
-      total: plantilla.length,
-      disponibles,
-      noDisponibles: plantilla.length - disponibles,
-      porZona,
-    }
-  }, [jugadores, jugadoresResponse])
+  const contadores = useMemo(
+    () => (jugadoresResponse ? contadoresPlantilla(jugadores) : null),
+    [jugadores, jugadoresResponse],
+  )
 
   const invalidateJugadores = () => {
     mutate((key: string) => typeof key === 'string' && key.includes('/jugadores'))
@@ -691,18 +660,6 @@ export default function PlantillaPage() {
     }
   }
 
-  const handlePromover = async (jugador: Jugador) => {
-    if (!confirm(`¿Promover a ${jugador.nombre} ${jugador.apellidos} a plantilla oficial?`)) return
-    try {
-      await jugadoresApi.promoverPlantilla(jugador.id)
-      invalidateJugadores()
-      toast.success('Jugador promovido a plantilla')
-      setTipoTab('plantilla')
-    } catch (err: any) {
-      toast.error(err?.message || 'Error al promover')
-    }
-  }
-
   const handleNuevaTemporada = async (temporada: string, jugadoresContinuan: string[]) => {
     if (!equipoActivo) return
     try {
@@ -718,13 +675,6 @@ export default function PlantillaPage() {
       toast.error(err?.message || 'Error al crear la nueva temporada')
     }
   }
-
-  const TIPO_TABS: { id: TipoJugador; label: string }[] = [
-    { id: 'plantilla', label: 'Plantilla' },
-    { id: 'juvenil', label: 'Filial' },
-    { id: 'prueba', label: 'Pruebas' },
-    { id: 'invitado', label: 'Invitados' },
-  ]
 
   // Si no hay equipos cargados, mostrar loading o error
   if (equiposLoading) {
@@ -742,164 +692,96 @@ export default function PlantillaPage() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header con selector de equipo */}
-      <div className="flex flex-col gap-4">
-        {/* Selector de equipo */}
-        <div className="flex items-center gap-4">
-          <div className="relative">
-            <button
-              onClick={() => setEquipoDropdownOpen(!equipoDropdownOpen)}
-              className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+    <div className="space-y-3">
+      {/* Cabecera en una sola fila: título, contadores, buscador y acciones */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold tracking-tight">Plantilla</h1>
+          {mostrarSelectorEquipo && (
+            <select
+              aria-label="Equipo"
+              value={equipoActivo?.id ?? ''}
+              onChange={(e) => {
+                const eq = equipos.find((x) => x.id === e.target.value)
+                if (eq) setEquipoActivo(eq)
+              }}
+              className="mt-0.5 max-w-full rounded-[var(--radius)] border border-border bg-card px-2 py-0.5 text-xs"
             >
-              <Users className="h-5 w-5 text-primary" />
-              <span className="font-medium text-gray-900">
-                {equipoActivo?.nombre || 'Seleccionar equipo'}
-              </span>
-              {equipoActivo?.categoria && (
-                <span className="text-sm text-gray-500">({equipoActivo.categoria})</span>
-              )}
-              <ChevronDown className={`h-4 w-4 text-gray-500 transition-transform ${equipoDropdownOpen ? 'rotate-180' : ''}`} />
-            </button>
-
-            {equipoDropdownOpen && (
-              <div className="absolute top-full left-0 mt-1 w-64 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-20">
-                {equipos.map((equipo) => (
-                  <button
-                    key={equipo.id}
-                    onClick={() => {
-                      setEquipoActivo(equipo)
-                      setEquipoDropdownOpen(false)
-                    }}
-                    className={`flex items-center justify-between w-full px-4 py-2 text-sm hover:bg-gray-50 ${
-                      equipoActivo?.id === equipo.id ? 'bg-primary/5 text-primary' : 'text-gray-700'
-                    }`}
-                  >
-                    <span className="font-medium">{equipo.nombre}</span>
-                    {equipo.categoria && (
-                      <span className="text-xs text-gray-500">{equipo.categoria}</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+              {equipos.map((eq) => (
+                <option key={eq.id} value={eq.id}>
+                  {eq.nombre}
+                  {eq.categoria ? ` (${eq.categoria})` : ''}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
-
-        {/* Título y acciones */}
-        <PageHeader
-          title="Plantilla"
-          description={
-            tipoTab === 'plantilla' && stats
-              ? `${stats.disponibles} disponibles de ${stats.total} jugadores`
-              : `${countsByTipo[tipoTab]} ${TIPO_JUGADOR_LABELS[tipoTab].toLowerCase()}${countsByTipo[tipoTab] !== 1 ? 's' : ''}`
-          }
-          actions={
-            <>
-              <ExportarInformeButton tipo="plantilla" label="Exportar plantilla" />
-              <button
-                type="button"
-                onClick={() => setShowNuevaTemporada(true)}
-                disabled={!equipoActivo}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50"
-              >
-                <CalendarPlus className="h-4 w-4" />
-                Nueva temporada
-              </button>
-              <Link
-                href="/plantilla/invitados"
-                className="inline-flex items-center gap-2 px-4 py-2 bg-amber-50 border border-amber-300 rounded-lg text-sm font-medium text-amber-700 hover:bg-amber-100 transition-colors [html[data-appearance=cal]_&]:bg-white [html[data-appearance=cal]_&]:border-gray-300 [html[data-appearance=cal]_&]:text-gray-700 [html[data-appearance=cal]_&]:hover:bg-gray-50"
-              >
-                <UserPlus className="h-4 w-4" />
-                Alta rápida
-              </Link>
-              <Link
-                href="/plantilla/nuevo"
-                className={`inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors ${!equipoActivo ? 'opacity-50 pointer-events-none' : ''}`}
-              >
-                <Plus className="h-4 w-4" />
-                Nuevo Jugador
-              </Link>
-            </>
-          }
-        />
-      </div>
-
-      {/* Tabs tipología */}
-      <div className="flex flex-wrap gap-2">
-        {TIPO_TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setTipoTab(tab.id)}
-            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
-              tipoTab === tab.id
-                ? 'border-primary bg-primary/10 text-primary'
-                : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
-            }`}
-          >
-            {tab.label}
-            <span className={`text-xs px-1.5 py-0.5 rounded-full ${tipoTab === tab.id ? 'bg-primary/15' : 'bg-gray-100'}`}>
-              {countsByTipo[tab.id]}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {/* Stats cards (plantilla oficial) */}
-      {stats && tipoTab === 'plantilla' && (
-        <PorAspecto cal={null} resto={
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
-          <div className="bg-white rounded-xl border border-gray-200 p-4">
-            <div className="text-2xl font-bold text-gray-900">{stats.total}</div>
-            <div className="text-sm text-gray-500">Total</div>
-          </div>
-          <div className="bg-white rounded-xl border border-green-200 p-4">
-            <div className="text-2xl font-bold text-green-600">{stats.disponibles}</div>
-            <div className="text-sm text-gray-500">Disponibles</div>
-          </div>
-          <div className="bg-white rounded-xl border border-amber-200 p-4">
-            <div className="text-2xl font-bold text-amber-600">{stats.porZona.porteria || 0}</div>
-            <div className="text-sm text-gray-500">Porteros</div>
-          </div>
-          <div className="bg-white rounded-xl border border-blue-200 p-4">
-            <div className="text-2xl font-bold text-blue-600">{stats.porZona.defensa || 0}</div>
-            <div className="text-sm text-gray-500">Defensas</div>
-          </div>
-          <div className="bg-white rounded-xl border border-emerald-200 p-4">
-            <div className="text-2xl font-bold text-emerald-600">{stats.porZona.mediocampo || 0}</div>
-            <div className="text-sm text-gray-500">Medios</div>
-          </div>
-          <div className="bg-white rounded-xl border border-red-200 p-4">
-            <div className="text-2xl font-bold text-red-600">{stats.porZona.ataque || 0}</div>
-            <div className="text-sm text-gray-500">Delanteros</div>
-          </div>
-        </div>
-        } />
-      )}
-
-      {/* Búsqueda instantánea + toggle de categorías */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+        {contadores && (
+          <p className="text-xs tabular-nums text-muted-foreground" aria-label="Resumen de la plantilla">
+            {contadores.total} jugadores · {contadores.disponibles} disponibles · {contadores.porZona.porteria || 0} porteros ·{' '}
+            {contadores.porZona.defensa || 0} defensas · {contadores.porZona.mediocampo || 0} medios ·{' '}
+            {contadores.porZona.ataque || 0} delanteros
+          </p>
+        )}
+        <div className="relative ml-auto w-full min-w-0 sm:w-56">
+          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder="Buscar jugador..."
-            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm"
+            aria-label="Buscar jugador"
+            className="h-9 w-full rounded-[var(--radius)] border border-border bg-card pl-8 pr-3 text-sm outline-none focus:border-transparent focus:ring-2 focus:ring-primary"
           />
         </div>
-        <button
-          type="button"
-          onClick={() => setShowAllTeams(!showAllTeams)}
-          className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
-            showAllTeams ? 'bg-primary/10 border-primary/30 text-primary' : 'border-gray-300 text-gray-600 hover:bg-gray-50'
-          }`}
-        >
-          <Users className="h-4 w-4" />
-          Todas las categorías
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/base-club"
+            className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-sunken"
+          >
+            <Building2 className="h-4 w-4" />
+            Base del club
+          </Link>
+          <Link
+            href="/plantilla/nuevo"
+            className={`inline-flex h-9 items-center gap-2 rounded-[var(--radius)] bg-primary px-3 text-sm font-medium text-white transition-colors hover:bg-primary/90 ${!equipoActivo ? 'pointer-events-none opacity-50' : ''}`}
+          >
+            <Plus className="h-4 w-4" />
+            Nuevo jugador
+          </Link>
+          <div className="relative">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={masOpen}
+              aria-label="Más acciones"
+              onClick={() => setMasOpen((v) => !v)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-border bg-card text-foreground hover:bg-sunken"
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+            {masOpen && (
+              <>
+                <div className="fixed inset-0 z-10" onClick={() => setMasOpen(false)} aria-hidden="true" />
+                <div role="menu" className="cal-linea absolute right-0 top-full z-20 mt-1 w-48 bg-card py-1">
+                  <button
+                    role="menuitem"
+                    type="button"
+                    disabled={!equipoActivo}
+                    onClick={() => {
+                      setMasOpen(false)
+                      setShowNuevaTemporada(true)
+                    }}
+                    className="flex h-10 w-full items-center gap-2 px-3 text-left text-sm hover:bg-sunken disabled:opacity-50"
+                  >
+                    <CalendarPlus className="h-4 w-4" />
+                    Nueva temporada
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Lista de jugadores */}
@@ -921,22 +803,20 @@ export default function PlantillaPage() {
       ) : jugadoresTab.length === 0 ? (
         <EmptyState
           icon={<Users className="h-12 w-12" />}
-          title={`No hay ${TIPO_JUGADOR_LABELS[tipoTab].toLowerCase()}s`}
+          title="No hay jugadores"
           description={
             busquedaLower
               ? 'No se encontraron jugadores con ese nombre'
-              : tipoTab === 'plantilla'
-              ? 'Comienza agregando jugadores a tu plantilla'
-              : `Añade ${TIPO_JUGADOR_LABELS[tipoTab].toLowerCase()}s desde Alta rápida o Nuevo jugador`
+              : 'Comienza agregando jugadores a tu plantilla'
           }
           action={
             !busquedaLower ? (
               <Link
-                href={tipoTab === 'plantilla' ? '/plantilla/nuevo' : '/plantilla/invitados'}
+                href="/plantilla/nuevo"
                 className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90"
               >
                 <Plus className="h-4 w-4" />
-                {tipoTab === 'plantilla' ? 'Agregar jugador' : 'Alta rápida'}
+                Agregar jugador
               </Link>
             ) : undefined
           }
@@ -946,8 +826,6 @@ export default function PlantillaPage() {
           cal={
             <PlantillaTablaCal
               jugadores={jugadoresTab}
-              stats={tipoTab === 'plantilla' ? stats : null}
-              isCrossTeam={(j) => showAllTeams && j.equipo_id !== equipoActivo?.id}
               resumenMap={resumenMap}
               cargaMap={cargaMap}
               wellnessMap={wellnessMap}
@@ -955,7 +833,6 @@ export default function PlantillaPage() {
               onEdit={(j) => router.push(`/plantilla/${j.id}?edit=true`)}
               onDelete={(j) => handleDelete(j.id)}
               onChangeEstado={(j) => setEstadoModal(j)}
-              onPromover={(j) => handlePromover(j)}
             />
           }
           resto={
@@ -967,8 +844,6 @@ export default function PlantillaPage() {
               onEdit={() => router.push(`/plantilla/${jugador.id}?edit=true`)}
               onDelete={() => handleDelete(jugador.id)}
               onChangeEstado={() => setEstadoModal(jugador)}
-              onPromover={!isPlantilla(jugador) ? () => handlePromover(jugador) : undefined}
-              isCrossTeam={showAllTeams && jugador.equipo_id !== equipoActivo?.id}
               cargaData={cargaMap[jugador.id]}
               resumen={resumenMap[jugador.id]}
             />
