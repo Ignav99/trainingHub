@@ -5,6 +5,8 @@ import { Bell } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { notificacionesApi } from '@/lib/api/notificaciones'
 import { hiloDeEnlace, useStaffPanel } from '@/stores/staffPanelStore'
+import { useHub } from '@/stores/hubStore'
+import { destinoHubDeUrl, esNotificacionDeLlamamiento } from '@/lib/hubNavegacion'
 import { isNotificacionesKey } from '@/lib/api/tablero'
 import { cn } from '@/lib/utils'
 import type { Notificacion } from '@/types'
@@ -31,7 +33,16 @@ export async function abrirNotificacion(n: Notificacion, navegar: (url: string) 
   }
   void mutate(isNotificacionesKey)
   const hilo = hiloDeEnlace(destino)
-  if (hilo) useStaffPanel.getState().verHilo(hilo)
+  const hub = esNotificacionDeLlamamiento(n) || destino?.startsWith('/comunicacion') ? destinoHubDeUrl(destino) : null
+  if (hub) {
+    // Llamamientos y mensajes viven en el hub: se abre en su pestaña en lugar de navegar.
+    useStaffPanel.getState().cerrar()
+    useHub.getState().abrir(hub.tab, {
+      llamamientoId: hub.llamamientoId,
+      conversacionId: hub.conversacionId,
+      hilo: hub.hilo,
+    })
+  } else if (hilo) useStaffPanel.getState().verHilo(hilo)
   else if (destino === '/tablero') useStaffPanel.getState().abrir('tablero')
   else if (destino) {
     useStaffPanel.getState().cerrar()

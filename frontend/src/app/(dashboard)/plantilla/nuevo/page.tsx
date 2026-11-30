@@ -15,7 +15,7 @@ import {
 import { CardGridSkeleton } from '@/components/ui/page-skeletons'
 import { jugadoresApi, JugadorCreate, POSICIONES } from '@/lib/api/jugadores'
 import { useEquipoStore } from '@/stores/equipoStore'
-import { TIPO_JUGADOR_LABELS } from '@/lib/jugadorTipo'
+import { TIPO_JUGADOR_LABELS, TIPOS_ALTA_PLANTILLA } from '@/lib/jugadorTipo'
 import type { TipoJugador } from '@/types'
 
 export default function NuevoJugadorPage() {
@@ -40,7 +40,6 @@ export default function NuevoJugadorPage() {
     es_capitan: false,
     es_convocable: true,
     tipo_jugador: 'plantilla' as TipoJugador,
-    fecha_fin_prueba: '',
     notas: '',
   })
 
@@ -122,7 +121,6 @@ export default function NuevoJugadorPage() {
         es_capitan: formData.es_capitan,
         es_convocable: formData.es_convocable,
         tipo_jugador: formData.tipo_jugador,
-        fecha_fin_prueba: formData.tipo_jugador === 'prueba' ? formData.fecha_fin_prueba || undefined : undefined,
         notas: formData.notas || undefined,
       }
 
@@ -181,9 +179,9 @@ export default function NuevoJugadorPage() {
         {/* Tipología */}
         <div className="bg-white rounded-xl border border-gray-200 p-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-2">Tipología</h2>
-          <p className="text-sm text-gray-500 mb-4">Define si es plantilla oficial, cantera, prueba o invitado</p>
+          <p className="text-sm text-gray-500 mb-4">Define si es plantilla oficial o cantera</p>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            {(Object.keys(TIPO_JUGADOR_LABELS) as TipoJugador[]).map((tipo) => (
+            {TIPOS_ALTA_PLANTILLA.map((tipo) => (
               <button
                 key={tipo}
                 type="button"
@@ -198,17 +196,6 @@ export default function NuevoJugadorPage() {
               </button>
             ))}
           </div>
-          {formData.tipo_jugador === 'prueba' && (
-            <div className="mt-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Fin de prueba</label>
-              <input
-                type="date"
-                value={formData.fecha_fin_prueba}
-                onChange={(e) => handleChange('fecha_fin_prueba', e.target.value)}
-                className="w-full max-w-xs px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
-              />
-            </div>
-          )}
         </div>
 
         {/* Datos básicos */}

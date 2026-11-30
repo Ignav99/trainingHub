@@ -1,8 +1,10 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
+  Building2,
   Crown,
   LayoutDashboard,
   Trophy,
@@ -72,7 +74,18 @@ export default function GestionPage() {
               <h1 className={cal ? 'text-xl font-bold text-foreground' : 'text-xl font-bold text-gray-900'}>Gestion del Club</h1>
               <p className={cal ? 'text-sm text-muted-foreground' : 'text-sm text-gray-500'}>Panel de administracion</p>
             </div>
-            <div className="ml-auto">
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <Link
+                href="/base-club"
+                className={
+                  cal
+                    ? 'inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-sunken'
+                    : 'inline-flex h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50'
+                }
+              >
+                <Building2 className="h-4 w-4" aria-hidden="true" />
+                Base del club
+              </Link>
               <SelectorTemporadaClub />
             </div>
           </div>
