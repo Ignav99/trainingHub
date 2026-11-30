@@ -409,6 +409,8 @@ class SesionResponse(SesionBase):
     orden: Optional[int] = None
     plan_partido_id: Optional[UUID] = None
     fase_plan: Optional[str] = None
+    # Invitados externos (096): solo nombre dentro de la sesion; None si la 096 no esta aplicada.
+    invitados_externos: Optional[List[dict]] = None
 
     # Personalizacion
     materiales: Optional[List[str]] = None
