@@ -312,7 +312,7 @@ export function PlantillaTablaCal({
     jugadores: jugadores.filter((j) => zonaDe(j) === g.zona),
   })).filter((g) => g.jugadores.length > 0)
 
-  const cab = 'h-9 px-2 text-xs font-semibold text-muted-foreground [font-stretch:75%]'
+  const cab = 'h-8 px-2 text-xs font-semibold text-muted-foreground [font-stretch:75%]'
   const cifra = 'px-2 text-right tabular-nums'
   const columnas = 15
 
@@ -344,7 +344,7 @@ export function PlantillaTablaCal({
           {grupos.map((g) => (
             <tbody key={g.zona}>
               <tr className="border-b border-border bg-sunken">
-                <th scope="colgroup" colSpan={columnas} className="h-9 px-3 text-left font-normal">
+                <th scope="colgroup" colSpan={columnas} className="h-7 px-3 [@media(pointer:coarse)]:h-9 text-left font-normal">
                   <span className="cal-rotulo">{g.rotulo}</span>
                   <span className="ml-2 text-xs tabular-nums text-muted-foreground">{g.jugadores.length}</span>
                 </th>
@@ -381,7 +381,7 @@ export function PlantillaTablaCal({
                       router.prefetch(destino)
                       prefetchRecord(`/jugadores/${j.id}`)
                     }}
-                    className="h-12 cursor-pointer [@media(pointer:coarse)]:h-[52px] border-b border-border last:border-b-0 hover:bg-sunken focus-within:bg-sunken"
+                    className="h-10 cursor-pointer [@media(pointer:coarse)]:h-[52px] border-b border-border last:border-b-0 hover:bg-sunken focus-within:bg-sunken"
                   >
                     <td className="px-2">
                       <div className="flex items-center gap-3">
