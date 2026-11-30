@@ -112,6 +112,19 @@ def _directiva_de(supabase, organizacion_id) -> list[str]:
     return [str(r["id"]) for r in rows if r.get("activo") is not False]
 
 
+ROLES_AVISO_DIRECTIVA = ("presidente", "coordinador_club", "administrador_club", "director_deportivo")
+
+
+def _directiva_a_avisar(supabase, organizacion_id) -> list[str]:
+    """Directiva que recibe el aviso de una solicitud: sin secretaría (solo consulta)."""
+    rows = filas(
+        supabase.table("usuarios").select("id, rol, activo")
+        .eq("organizacion_id", str(organizacion_id))
+        .in_("rol", list(ROLES_AVISO_DIRECTIVA)).execute()
+    )
+    return [str(r["id"]) for r in rows if r.get("activo") is not False]
+
+
 def _notificar(supabase, usuario_ids: Iterable, *, actor_id, tipo: str, titulo: str, contenido: Optional[str],
                llamamiento_id, equipo_id) -> None:
     destinatarios = [u for u in dict.fromkeys(str(x) for x in usuario_ids if x) if u != str(actor_id)]
@@ -231,7 +244,8 @@ def crear(supabase, auth, datos: dict, *, hoy: date) -> dict:
                "fecha_desde": fila["fecha_desde"], "fecha_hasta": fila["fecha_hasta"]},
         equipo_id=destino["id"],
     )
-    avisar = resolutores_de(supabase, origen_id) or _directiva_de(supabase, auth.organizacion_id)
+    # Siempre a los dos grupos (origen y directiva); _notificar quita duplicados y al actor.
+    avisar = [*resolutores_de(supabase, origen_id), *_directiva_a_avisar(supabase, auth.organizacion_id)]
     _notificar(
         supabase, avisar, actor_id=auth.user_id, tipo="llamamiento_solicitado",
         titulo=f"{destino.get('nombre') or 'Otro equipo'} pide contar con {_nombre(jugador)}",

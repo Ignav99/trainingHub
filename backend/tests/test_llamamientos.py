@@ -6,7 +6,7 @@ import pytest
 
 from app.services import llamamientos as ll
 from tests.api_harness import (
-    ANA_A, DIR, EQ_A, EQ_B, ENT_A, ENT_B, ENT_X, HOY, JUG_A, JUG_A2, JUG_B, JUG_X, PAR_B, SES_B,
+    ANA_A, DIR, EQ_A, EQ_B, ENT_A, ENT_B, ENT_X, HOY, JUG_A, JUG_A2, JUG_B, JUG_X, ORG, OTRA_ORG, PAR_B, SES_B,
     auth_de, club, llamamiento,
 )
 
@@ -37,7 +37,9 @@ def test_pedir_crea_pendiente_avisa_al_origen_y_audita():
     assert fila["estado"] == "pendiente"
     assert fila["equipo_origen_id"] == EQ_A and fila["solicitado_por"] == ENT_B
     avisos = fake.tables["notificaciones"]
-    assert [(n["usuario_id"], n["tipo"]) for n in avisos] == [(ENT_A, "llamamiento_solicitado")]
+    assert sorted((n["usuario_id"], n["tipo"]) for n in avisos) == sorted(
+        [(ENT_A, "llamamiento_solicitado"), (DIR, "llamamiento_solicitado")]
+    )
     assert avisos[0]["url"] == f"/llamamientos?id={fila['id']}"
     assert fake.tables["audit_log"][-1]["accion"] == "crear"
     assert fake.tables["audit_log"][-1]["entidad_tipo"] == "llamamiento_jugador"
@@ -139,3 +141,48 @@ def test_sin_resolutores_avisa_a_la_directiva():
     fake.tables["usuarios_equipos"] = [r for r in fake.tables["usuarios_equipos"] if r["equipo_id"] != EQ_A]
     pedir(fake)
     assert [n["usuario_id"] for n in fake.tables["notificaciones"]] == [DIR]
+
+
+def _usuario(fake, uid, rol, **extra):
+    fake.tables["usuarios"].append(
+        {"id": uid, "nombre": "U", "apellidos": uid[-2:], "rol": rol, "organizacion_id": ORG, "activo": True, **extra}
+    )
+
+
+def test_pedir_avisa_siempre_al_origen_y_a_la_directiva_con_prioridad_alta():
+    fake = club()
+    pedir(fake)
+    avisos = fake.tables["notificaciones"]
+    assert {n["usuario_id"] for n in avisos} == {ENT_A, DIR}
+    assert all(n["prioridad"] == "alta" for n in avisos)
+
+
+def test_pedir_no_avisa_a_secretaria_ni_a_otros_clubes_ni_inactivos():
+    fake = club()
+    sec, coord, inactivo = (f"0c000000-0000-4000-8000-0000000000{x}" for x in ("e1", "e2", "e3"))
+    _usuario(fake, sec, "secretario")
+    _usuario(fake, coord, "coordinador_club")
+    _usuario(fake, inactivo, "director_deportivo", activo=False)
+    _usuario(fake, "0c000000-0000-4000-8000-0000000000e4", "presidente", organizacion_id=OTRA_ORG)
+    pedir(fake)
+    destinatarios = {n["usuario_id"] for n in fake.tables["notificaciones"]}
+    assert destinatarios == {ENT_A, DIR, coord}
+
+
+def test_pedir_no_duplica_si_el_resolutor_es_tambien_directiva():
+    fake = club()
+    # Un presidente que además entrena el equipo de origen recibe un solo aviso.
+    fake.tables["usuarios_equipos"].append({"usuario_id": DIR, "equipo_id": EQ_A, "rol_en_equipo": "entrenador_principal"})
+    pedir(fake)
+    destinatarios = [n["usuario_id"] for n in fake.tables["notificaciones"]]
+    assert sorted(destinatarios) == sorted([ENT_A, DIR])
+
+
+def test_pedir_excluye_al_actor_aunque_sea_directiva():
+    fake = club()
+    ll.crear(fake, auth_de(DIR), {
+        "jugador_id": JUG_A, "equipo_destino_id": EQ_B, "tipo": "periodo",
+        "fecha_desde": HOY, "fecha_hasta": HOY + timedelta(days=2), "motivo": None,
+        "sesion_id": None, "partido_id": None,
+    }, hoy=HOY)
+    assert {n["usuario_id"] for n in fake.tables["notificaciones"]} == {ENT_A}
