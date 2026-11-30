@@ -46,9 +46,11 @@ interface Props {
   onVolver?: () => void
   /** Sin cabecera (cuando la pone el contenedor, p. ej. el diálogo del llamamiento). */
   compacto?: boolean
+  /** El botón Volver se ve también en escritorio (panel del hub, donde no hay lista al lado). */
+  volverSiempre?: boolean
 }
 
-export function VistaConversacion({ conversacionId, onVolver, compacto = false }: Props) {
+export function VistaConversacion({ conversacionId, onVolver, compacto = false, volverSiempre = false }: Props) {
   const usuario = useAuthStore((s) => s.user)
   const yoId = usuario?.id ?? ''
   const directiva = isClubAdminRole(usuario?.rol)
@@ -180,7 +182,7 @@ export function VistaConversacion({ conversacionId, onVolver, compacto = false }
       {!compacto && (
         <header className="flex items-center gap-2 border-b border-border px-3 py-2">
           {onVolver && (
-            <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Volver a los canales" onClick={onVolver}>
+            <Button variant="ghost" size="icon" className={volverSiempre ? undefined : 'lg:hidden'} aria-label="Volver a los canales" onClick={onVolver}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
           )}

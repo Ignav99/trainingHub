@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import { NotificationBell } from '@/components/notificaciones/NotificationBell'
 import { StaffPanel } from '@/components/tablero/StaffPanel'
+import { CentroComunicacion } from '@/components/hub/CentroComunicacion'
 import { PinsHost } from '@/components/pins/PinsHost'
 import { OpenVideoTabLink } from '@/components/video-analyzer/OpenVideoTabLink'
 import { usePersistHydrated } from '@/hooks/usePersistHydrated'
@@ -386,6 +387,7 @@ export default function DashboardLayout({
       <InstallPrompt />
       <PaletaComandos />
       <StaffPanel />
+      <CentroComunicacion />
       <PinsHost />
       <Toaster />
     </div>

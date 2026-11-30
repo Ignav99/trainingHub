@@ -96,6 +96,12 @@
     --shell-line: 214.3 31.8% 91.4%;
     --line: 214.3 31.8% 91.4%;
     --sunken: 210 40% 96.1%;
+
+    /* Hub de comunicación: identidad por grupo (excepción documentada en docs/diseno/cal.md).
+       Baja saturación; solo barra de 3px, punto y fondo muy tenue, nunca fondo sólido. */
+    --cal-grupo-club: 212 30% 42%;
+    --cal-grupo-equipo: 152 26% 34%;
+    --cal-grupo-directo: 30 38% 40%;
   }
 
   /* Cal: la línea del campo. El club pone el tono; el sistema fija el contraste.
@@ -141,6 +147,10 @@
 
     --font-ui: var(--font-cal);
     --font-mono: var(--font-cal-mono);
+
+    --cal-grupo-club: 212 30% 42%;
+    --cal-grupo-equipo: 152 26% 34%;
+    --cal-grupo-directo: 30 38% 40%;
   }
 
   /* Visitante: superficie oscura de Cal para vídeo, anotador y salas. Se pone en el contenedor. */
@@ -196,6 +206,10 @@
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
     --ring: 212.7 26.8% 83.9%;
+
+    --cal-grupo-club: 212 38% 66%;
+    --cal-grupo-equipo: 152 30% 58%;
+    --cal-grupo-directo: 30 46% 64%;
   }
 }
 

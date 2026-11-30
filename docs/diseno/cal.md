@@ -39,6 +39,12 @@ Propuesta visual aprobada: https://claude.ai/artifact/TdohfAPPyGFWsmiLY42HVB
   `--warning` (tarjeta amarilla: duda, apercibido), `--destructive` (tarjeta roja: baja, sanción),
   `--success` (visto: disponible, alta), `--info` (círculo: aviso).
 - Categorías de tarea (RND, JDP, POS…): color de peto **más** la sigla escrita. Nunca solo color.
+- **Excepción: grupos del hub de comunicación.** `--cal-grupo-club` (azul pizarra),
+  `--cal-grupo-equipo` (verde) y `--cal-grupo-directo` (ocre) dan identidad a las tres secciones
+  de Mensajes. Baja saturación, definidos bajo `html[data-appearance="cal"]` y también fuera de Cal
+  (`:root`, `.dark`). Solo como barra lateral de 3px, punto de 8px y fondo al 6% de opacidad:
+  nunca fondo sólido, nunca para estados (los avisos siguen siendo `--destructive`).
+  El nombre del grupo va siempre escrito. Es la única excepción a «color solo para alertas».
 - Prohibido en código nuevo: clases de paleta fija (`bg-blue-500`, `text-gray-600`), hex sueltos,
   `bg-white`, `text-[13px]`. Usar tokens.
 
