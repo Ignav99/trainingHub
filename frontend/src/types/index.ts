@@ -377,6 +377,15 @@ export interface SesionTarea {
   formacion_equipos?: FormacionEquipos | null
 }
 
+/** Invitado externo de una sesión: solo un nombre (posición opcional), sin ficha ni historial. */
+export interface InvitadoExterno {
+  id: string
+  sesion_id: string
+  nombre: string
+  posicion?: string | null
+  created_at?: string | null
+}
+
 // Sesión
 export interface Sesion {
   id: string
@@ -412,6 +421,8 @@ export interface Sesion {
   fase_plan?: string
   dia_numero?: number
   orden?: number
+  /** Solo en GET de una sesión; null/ausente si la migración 096 no está aplicada. */
+  invitados_externos?: InvitadoExterno[] | null
 
   // Personalizacion
   materiales?: string[]

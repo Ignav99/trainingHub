@@ -13,9 +13,11 @@ import {
   resolveTipoJugador,
   suggestAttendanceFromDisponibilidad,
 } from '@/lib/jugadorTipo'
+import { InvitadosExternosLista } from '@/components/sesiones/InvitadosExternosLista'
 import type {
   CargaJugador,
   EntrenamientoMargen,
+  InvitadoExterno,
   Jugador,
   MotivoAusencia,
   TipoParticipacion,
@@ -43,7 +45,12 @@ interface Props {
   onOpenMargen: () => void
   onAddFilial: (jugador: Jugador) => void
   onOtroEquipo: () => void
+  /** Abre el formulario de "Añadir invitado" (solo nombre, posición opcional). */
   onManual: () => void
+  /** Invitados externos de la sesión (sin ficha). */
+  invitadosExternos?: InvitadoExterno[]
+  quitandoInvitado?: string | null
+  onQuitarInvitado?: (id: string) => void
   /** Equipo de origen de un jugador de otro equipo del club (escudo del club + nombre). */
   procedenciaDe?: (jugador: Jugador) => { nombre: string | null; categoria?: string | null } | null
 }
@@ -86,6 +93,9 @@ export function ConvocatoriaSesionCal({
   onOtroEquipo,
   onManual,
   procedenciaDe,
+  invitadosExternos = [],
+  quitandoInvitado = null,
+  onQuitarInvitado = () => {},
 }: Props) {
   return (
     <div className="space-y-5">
@@ -151,7 +161,11 @@ export function ConvocatoriaSesionCal({
                       <p className="truncate text-sm font-semibold leading-tight">{nombreDe(jugador)}</p>
                       <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                         <span className="cal-rotulo">{jugador.posicion_principal}</span>
-                        {resolveTipoJugador(jugador) === 'invitado' && <span>invitado</span>}
+                        {resolveTipoJugador(jugador) === 'invitado' && (
+                          <span className="inline-flex items-center rounded-none border-[1.5px] border-line px-1 text-[11px] font-semibold uppercase tracking-wide">
+                            Invitado
+                          </span>
+                        )}
                         {isFilial(jugador) && <span>filial</span>}
                         {deOtroEquipo && <Procedencia equipo={procedenciaDe?.(jugador) ?? null} />}
                         {est.tipo !== 'disponible' && <EstadoMarca est={est} className="text-xs" />}
@@ -275,15 +289,23 @@ export function ConvocatoriaSesionCal({
         </section>
       )}
 
+      <InvitadosExternosLista invitados={invitadosExternos} quitando={quitandoInvitado} onQuitar={onQuitarInvitado} />
+
       <section aria-label="Añadir jugadores" className="flex flex-wrap items-center gap-2 border-t-[1.5px] border-line pt-3">
         <h4 className="cal-rotulo mr-2 text-muted-foreground">Añadir jugadores</h4>
         <Button variant="outline" size="sm" onClick={onOtroEquipo}>
           <Users className="mr-1 h-4 w-4" />
           De otro equipo
         </Button>
-        <Button variant="outline" size="sm" onClick={onManual}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground"
+          onClick={onManual}
+          title="Solo un nombre dentro de esta sesión: sin ficha ni historial"
+        >
           <Plus className="mr-1 h-4 w-4" />
-          Jugador manual
+          Añadir invitado
         </Button>
       </section>
     </div>

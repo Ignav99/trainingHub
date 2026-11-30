@@ -51,7 +51,7 @@ import { useEquipoStore } from '@/stores/equipoStore'
 import { convocatoriasApi, CreateConvocatoriaData } from '@/lib/api/convocatorias'
 import { estadisticasPartidoApi, EstadisticaPartidoUpdateData } from '@/lib/api/estadisticasPartido'
 import { partidosApi, rivalesApi } from '@/lib/api/partidos'
-import { jugadoresApi, Jugador, POSICIONES, posicionZonaClasses } from '@/lib/api/jugadores'
+import { jugadoresApi, Jugador, posicionZonaClasses } from '@/lib/api/jugadores'
 import { PlayerAvatar } from '@/components/player/PlayerAvatar'
 import { FORMATIONS } from '@/lib/formations'
 import { SlotPlayerSelect } from '@/components/sesion/SlotPlayerSelect'
@@ -179,10 +179,6 @@ export function MatchDetailPanel({
   const [loadingJug, setLoadingJug] = useState(false)
   const [selected, setSelected] = useState<Record<string, { titular: boolean; dorsal?: number; posicion?: string }>>({})
   const [saving, setSaving] = useState(false)
-  const [showQuickAdd, setShowQuickAdd] = useState(false)
-  const [quickAddName, setQuickAddName] = useState('')
-  const [quickAddPos, setQuickAddPos] = useState('MC')
-  const [quickAddSaving, setQuickAddSaving] = useState(false)
   const [showCartel, setShowCartel] = useState(false)
 
   // Formation builder state
@@ -458,41 +454,6 @@ export function MatchDetailPanel({
     return { admite, excluir, respaldo }
   }, [jugadores, crossTeamJugadores, convocados, ownJugadores, filialJugadores, extraplantillaJugadores])
   const seleccionadosIds = useMemo(() => new Set(Object.keys(selected)), [selected])
-
-  const handleQuickAddInvitado = async () => {
-    if (!equipoActivo?.id || !quickAddName.trim()) return
-    setQuickAddSaving(true)
-    try {
-      const parts = quickAddName.trim().split(' ')
-      const nombre = parts[0]
-      const apellidos = parts.slice(1).join(' ') || ''
-      const created = await jugadoresApi.create({
-        equipo_id: equipoActivo.id,
-        nombre,
-        apellidos,
-        posicion_principal: quickAddPos,
-        tipo_jugador: 'invitado',
-        es_invitado: true,
-        es_convocable: esAmistoso,
-        nivel_tecnico: 5,
-        nivel_tactico: 5,
-        nivel_fisico: 5,
-        nivel_mental: 5,
-      })
-      setJugadores((prev) => [...prev, created])
-      setSelected((prev) => ({
-        ...prev,
-        [created.id]: { titular: false, dorsal: undefined, posicion: quickAddPos },
-      }))
-      setQuickAddName('')
-      setQuickAddPos('MC')
-      setShowQuickAdd(false)
-    } catch (err) {
-      console.error('Error creating invitado:', err)
-    } finally {
-      setQuickAddSaving(false)
-    }
-  }
 
   const togglePlayer = (jugador: Jugador) => {
     if (!isOperativamenteConvocable(jugador)) return
@@ -1843,40 +1804,6 @@ export function MatchDetailPanel({
                     />
                   </div>
                 )}
-                <div className="pt-3 border-t mt-2">
-                  {showQuickAdd ? (
-                    <div className="space-y-2 p-2 rounded-lg bg-muted/50">
-                      <p className="text-xs font-medium text-muted-foreground">Nuevo invitado</p>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={quickAddName}
-                          onChange={(e) => setQuickAddName(e.target.value)}
-                          placeholder="Nombre Apellidos"
-                          className="flex-1 px-2 py-1.5 text-sm border rounded-md focus:ring-1 focus:ring-primary outline-none"
-                          onKeyDown={(e) => e.key === 'Enter' && handleQuickAddInvitado()}
-                        />
-                        <select value={quickAddPos} onChange={(e) => setQuickAddPos(e.target.value)} className="px-2 py-1.5 text-sm border rounded-md bg-white">
-                          {Object.entries(POSICIONES).map(([code]) => (
-                            <option key={code} value={code}>{code}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="flex gap-2 justify-end">
-                        <Button variant="ghost" size="sm" onClick={() => { setShowQuickAdd(false); setQuickAddName('') }}>Cancelar</Button>
-                        <Button size="sm" onClick={handleQuickAddInvitado} disabled={quickAddSaving || !quickAddName.trim()}>
-                          {quickAddSaving ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Plus className="h-3 w-3 mr-1" />}
-                          Crear
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button onClick={() => setShowQuickAdd(true)} className="w-full flex items-center justify-center gap-1.5 p-2 text-sm text-muted-foreground hover:text-primary hover:bg-primary/5 rounded-lg transition-colors">
-                      <UserPlus className="h-4 w-4" />
-                      Anadir invitado
-                    </button>
-                  )}
-                </div>
               </div>
             )}
           </div>
