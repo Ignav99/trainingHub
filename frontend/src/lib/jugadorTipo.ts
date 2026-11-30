@@ -14,6 +14,12 @@ export const TIPO_JUGADOR_COLORS: Record<TipoJugador, string> = {
   invitado: 'bg-slate-100 text-slate-700',
 }
 
+/**
+ * Tipos que se pueden elegir al dar de alta un jugador desde Plantilla.
+ * Prueba e invitado ya no se crean aquí; las filas existentes se conservan y se leen igual.
+ */
+export const TIPOS_ALTA_PLANTILLA: TipoJugador[] = ['plantilla', 'juvenil']
+
 export const FICHA_ESTADO_LABELS: Record<FichaEstado, string> = {
   completa: 'Ficha completa',
   pre_ficha: 'Pre-ficha',
