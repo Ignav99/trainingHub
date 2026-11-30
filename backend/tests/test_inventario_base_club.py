@@ -81,6 +81,7 @@ TOCADAS = [
     ("delete", "/v1/sesiones/{sesion_id}/asistencias/jugador/{jugador_id}"),
     ("post", "/v1/sesiones/{sesion_id}/invitados/from-org"),
     ("post", "/v1/sesiones/{sesion_id}/invitados/quick-add"),
+    ("delete", "/v1/sesiones/{sesion_id}/invitados-externos/{invitado_id}"),
     ("get", "/v1/comunicacion/conversaciones/{conversacion_id}"),
     ("get", "/v1/comunicacion/conversaciones/{conversacion_id}/mensajes"),
     ("post", "/v1/comunicacion/mensajes"),
@@ -125,6 +126,8 @@ UUID_MAL = [
     ("delete", f"/v1/sesiones/{ID}/asistencias/jugador/{MAL}", None),
     ("post", f"/v1/sesiones/{MAL}/invitados/from-org", {"jugador_id": ID}),
     ("post", f"/v1/sesiones/{MAL}/invitados/quick-add", {"nombre": "x"}),
+    ("delete", f"/v1/sesiones/{MAL}/invitados-externos/{ID}", None),
+    ("delete", f"/v1/sesiones/{ID}/invitados-externos/{MAL}", None),
     ("post", "/v1/convocatorias", {"partido_id": MAL, "jugador_id": ID}),
     ("post", "/v1/llamamientos", {"jugador_id": MAL, "equipo_destino_id": ID, "tipo": "periodo"}),
     ("get", f"/v1/comunicacion/canales/{MAL}", None),
@@ -161,7 +164,7 @@ def app_limpia():
 
 def _rellenar(ruta):
     for marcador in ("{llamamiento_id}", "{equipo_id}", "{jugador_id}", "{sesion_id}",
-                     "{conversacion_id}", "{mensaje_id}"):
+                     "{conversacion_id}", "{mensaje_id}", "{invitado_id}"):
         ruta = ruta.replace(marcador, ID)
     return ruta
 
