@@ -41,6 +41,9 @@ export function ControlKpis() {
             Ver llamamientos pendientes
           </Link>
         )}
+        <Link href="/base-club" className="font-semibold text-foreground underline-offset-4 hover:underline">
+          Base del club
+        </Link>
         {data.temporada_activa && <span className="text-muted-foreground">Temporada en curso: {data.temporada_activa}</span>}
       </div>
       {data.lesionados_por_equipo.length > 0 && (
