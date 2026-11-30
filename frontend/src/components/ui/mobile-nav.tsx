@@ -22,8 +22,6 @@ import {
   Library,
   X,
 } from 'lucide-react'
-import { useHayLlamamientos } from '@/components/llamamientos/LlamamientosBadge'
-import { useHayMensajes } from '@/components/comunicacion/ComunicacionBadge'
 import { OpenVideoTabLink } from '@/components/video-analyzer/OpenVideoTabLink'
 
 const mainTabs = [
@@ -50,8 +48,6 @@ const moreTabs = [
 export function MobileBottomNav() {
   const pathname = usePathname()
   const [moreOpen, setMoreOpen] = useState(false)
-  const pendientes = useHayLlamamientos()
-  const sinLeer = useHayMensajes()
 
   const isActive = (href: string) =>
     href === '/' ? pathname === '/' : pathname.startsWith(href)
@@ -113,15 +109,7 @@ export function MobileBottomNav() {
               moreOpen ? 'text-primary' : 'text-muted-foreground'
             }`}
           >
-            <span className="relative">
-              <MoreHorizontal className="h-5 w-5" />
-              {pendientes + sinLeer > 0 && (
-                <span
-                  className="absolute -right-1 -top-1 h-2 w-2 rounded-[1px] bg-destructive"
-                  aria-label={`${pendientes} llamamientos por responder y ${sinLeer} mensajes sin leer`}
-                />
-              )}
-            </span>
+            <MoreHorizontal className="h-5 w-5" />
             <span className="text-[11px] font-medium">Más</span>
           </button>
         </div>
