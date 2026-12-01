@@ -204,6 +204,34 @@ def test_sintetizar_sala_lunes_plantilla():
     assert any(d["md"] == "MD-3" for d in sala["dias"])
 
 
+def test_sala_lunes_sin_once_ni_scout_semanal_no_falla():
+    from app.services.informe_semana import sintetizar_sala_lunes
+
+    base = dict(
+        micro={"rango": "1/12 – 7/12", "rival": "Écija"},
+        sesiones=[],
+    )
+    sin_once = sintetizar_sala_lunes(plan_ct={"objetivos_semana": ["Presión"]}, **base)
+    assert sin_once["once"] is None
+    raro = sintetizar_sala_lunes(plan_ct={"once_probable": ["no es un dict"]}, **base)
+    assert raro["once"] is None
+
+    con_perfil = sintetizar_sala_lunes(
+        plan_ct={"rival_scout": {}},
+        rival_scout={"sistema": "1-3-5-2", "fortalezas": ["Juego aéreo"]},
+        **base,
+    )
+    assert con_perfil["rival"]["sistema"] == "1-3-5-2"
+    assert con_perfil["rival"]["fortalezas"] == ["Juego aéreo"]
+
+    semanal = sintetizar_sala_lunes(
+        plan_ct={"rival_scout": {"sistema": "4-4-2"}},
+        rival_scout={"sistema": "1-3-5-2"},
+        **base,
+    )
+    assert semanal["rival"]["sistema"] == "4-4-2"
+
+
 def test_normalizar_asistencia_y_rpe():
     from app.services.informe_sesion_detalle import (
         agregar_rpe,

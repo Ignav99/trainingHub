@@ -1,6 +1,29 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { estadoPlanPartido, puntosClaveInforme, rachaRival } from './microcicloPartido.ts'
+import { estadoPlanPartido, puntosClaveInforme, rachaRival, resumenPlanLineas } from './microcicloPartido.ts'
+
+describe('resumenPlanLineas', () => {
+  it('una línea por fase con texto, también los campos antiguos', () => {
+    const out = resumenPlanLineas({
+      fases: [
+        { fase: 'ataque_organizado', comentario_general: 'Salir por dentro\nsegunda línea' },
+        { fase: 'defensa_organizada', subfases: { bloque_alto: { notas: '' }, bloque_medio: { notas: 'Cerrar pasillo' } } },
+        { fase: 'transicion_ofensiva' },
+      ],
+      abp_ofensiva: 'Córner al primer palo',
+    } as never)
+    assert.deepEqual(out, [
+      { fase: 'Ataque', texto: 'Salir por dentro' },
+      { fase: 'Defensa', texto: 'Cerrar pasillo' },
+      { fase: 'ABP ofensiva', texto: 'Córner al primer palo' },
+    ])
+  })
+
+  it('más puntos clave cuando se pide el resumen completo', () => {
+    const out = puntosClaveInforme({ fortalezas: ['a', 'b', 'c', 'd', 'e'] } as never, 4)
+    assert.equal(out.fortalezas.length, 4)
+  })
+})
 
 describe('rachaRival', () => {
   it('usa la racha del contexto si existe', () => {

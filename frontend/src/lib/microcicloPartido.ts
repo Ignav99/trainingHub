@@ -65,19 +65,19 @@ export interface PuntosClaveInforme {
 }
 
 /** Sistema + 1-2 fortalezas + 1-2 debilidades del informe del rival. */
-export function puntosClaveInforme(scout: Partial<RivalScoutData> | null | undefined): PuntosClaveInforme {
+export function puntosClaveInforme(scout: Partial<RivalScoutData> | null | undefined, max = 2): PuntosClaveInforme {
   const s = scout ?? {}
   const sistema = linea(s.sistema || s.estrategia?.sistema || '')
-  let fortalezas = primeras(s.fortalezas, 2)
-  let debilidades = primeras(s.debilidades, 2)
+  let fortalezas = primeras(s.fortalezas, max)
+  let debilidades = primeras(s.debilidades, max)
   const fases = Array.isArray(s.fases) ? s.fases : []
   for (const f of fases) {
-    if (fortalezas.length < 2) fortalezas = fortalezas.concat(primeras(f?.fortalezas, 2 - fortalezas.length))
-    if (debilidades.length < 2) debilidades = debilidades.concat(primeras(f?.debilidades, 2 - debilidades.length))
+    if (fortalezas.length < max) fortalezas = fortalezas.concat(primeras(f?.fortalezas, max - fortalezas.length))
+    if (debilidades.length < max) debilidades = debilidades.concat(primeras(f?.debilidades, max - debilidades.length))
     const subs = f?.subfases ? Object.values(f.subfases) : []
     for (const sub of subs) {
-      if (fortalezas.length < 2) fortalezas = fortalezas.concat(primeras(sub?.fortalezas, 2 - fortalezas.length))
-      if (debilidades.length < 2) debilidades = debilidades.concat(primeras(sub?.debilidades, 2 - debilidades.length))
+      if (fortalezas.length < max) fortalezas = fortalezas.concat(primeras(sub?.fortalezas, max - fortalezas.length))
+      if (debilidades.length < max) debilidades = debilidades.concat(primeras(sub?.debilidades, max - debilidades.length))
     }
   }
   const tieneFases = fases.some((f) =>
@@ -130,6 +130,39 @@ export function estadoPlanPartido(plan: Partial<PlanPartidoData> | null | undefi
   }
   if (conFase.size === 0) return 'vacio'
   return FASES_JUEGO.every((k) => conFase.has(k)) ? 'listo' : 'en_curso'
+}
+
+const FASE_LABEL: Record<string, string> = {
+  ataque_organizado: 'Ataque',
+  defensa_organizada: 'Defensa',
+  transicion_ofensiva: 'Transición ofensiva',
+  transicion_defensiva: 'Transición defensiva',
+  abp_ofensiva: 'ABP ofensiva',
+  abp_defensiva: 'ABP defensiva',
+}
+
+/** Una línea por fase con texto, para el resumen de solo lectura. */
+export function resumenPlanLineas(plan: Partial<PlanPartidoData> | null | undefined): { fase: string; texto: string }[] {
+  if (!plan) return []
+  const out: { fase: string; texto: string }[] = []
+  const vistas = new Set<string>()
+  for (const f of Array.isArray(plan.fases) ? plan.fases : []) {
+    const key = String(f?.fase || '')
+    if (!FASE_LABEL[key] || vistas.has(key)) continue
+    const subs = f.subfases ? Object.values(f.subfases) : []
+    const texto = linea(
+      f.comentario_general || f.texto || subs.map((s) => s?.notas || '').find((t) => t.trim()) || '',
+    )
+    if (!texto) continue
+    vistas.add(key)
+    out.push({ fase: FASE_LABEL[key], texto })
+  }
+  for (const key of Object.keys(FASE_LABEL)) {
+    if (vistas.has(key)) continue
+    const texto = linea((plan as Record<string, unknown>)[key])
+    if (texto) out.push({ fase: FASE_LABEL[key], texto })
+  }
+  return out
 }
 
 export const ESTADO_PLAN_LABEL: Record<EstadoPlanPartido, string> = {
