@@ -44,8 +44,10 @@ describe('partidos workspace and dossier export', () => {
     assert.match(scout, /onPresentarTodo/)
     assert.match(plan, /getInformeForCharla/)
     assert.match(scout, /getPlanForCharla/)
-    assert.match(salaLunes, /getPlanForCharla/)
-    assert.match(salaLunes, /getInformeForCharla/)
+    // La semana ya no edita informe ni plan: resume y lleva a la vista del partido,
+    // donde la charla carga el otro documento por rivalId.
+    assert.doesNotMatch(salaLunes, /<RivalScout[\s/>]/)
+    assert.doesNotMatch(salaLunes, /<PlanPartido[\s/>]/)
     assert.match(plan, /PresentacionSala/)
     assert.match(scout, /PresentacionSala/)
     assert.match(plan, /DossierPresenter/)
@@ -127,13 +129,15 @@ describe('partidos workspace and dossier export', () => {
     assert.match(rivalPage, /searchParams.get\('tab'\)/)
   })
 
-  it('keeps informe and plan actions inside their sala lunes column', () => {
+  it('keeps informe and plan actions inside their column; the week only links to them', () => {
     const sala = readFileSync(join(src, 'components/microciclos/SalaLunes.tsx'), 'utf8')
+    const resumen = readFileSync(join(src, 'components/microciclos/PartidoSemanaResumen.tsx'), 'utf8')
     const scout = readFileSync(join(src, 'components/microciclos/RivalScout.tsx'), 'utf8')
     const plan = readFileSync(join(src, 'components/microciclos/PlanPartido.tsx'), 'utf8')
     const menu = readFileSync(join(src, 'components/rivales/ExportDossierMenu.tsx'), 'utf8')
-    assert.match(sala, /grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-2/)
-    assert.match(sala, /<div className="min-w-0">/)
+    assert.match(sala, /grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-3/)
+    assert.match(resumen, /tab=informe-rival/)
+    assert.match(resumen, /tab=plan-partido/)
     assert.match(scout, /w-full min-w-0 max-w-full/)
     assert.equal(scout.includes('gap-2 shrink-0'), false)
     assert.match(plan, /min-w-0 max-w-full/)
