@@ -1013,7 +1013,8 @@ export type ModoPartidoMicrociclo =
 /** Clave de día en morfociclo de pretemporada (calendario) */
 export type DiaCalendarioKey = 'lun' | 'mar' | 'mie' | 'jue' | 'vie' | 'sab' | 'dom'
 
-export type TipoSesionDia = 'tactico' | 'fisico' | 'tecnico_tactico' | 'psicologico'
+/** `tecnico_tactico` es el valor antiguo: se muestra como Técnico. `cognitivo` es opcional. */
+export type TipoSesionDia = 'tactico' | 'fisico' | 'tecnico' | 'tecnico_tactico' | 'psicologico' | 'cognitivo'
 
 export type SubtipoFisico = 'fuerza' | 'resistencia' | 'velocidad' | 'activacion'
 
@@ -1222,6 +1223,8 @@ export interface DiaMorfociclo {
   aspecto_psicologico_texto?: string
   /** Distribución de bloques dentro de la sesión (planificación semanal). */
   tareas_sesion?: TareaSesionPlan[]
+  /** Metodología principal del día (ver lib/metodologiaEjercicios.ts). */
+  metodologia?: string
 }
 
 export interface SuplementacionPartidoItem {
