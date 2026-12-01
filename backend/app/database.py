@@ -6,6 +6,7 @@ Configuración del cliente Supabase.
 import httpx
 from supabase import create_client, Client, ClientOptions
 from app.config import get_settings
+from app.services.supabase_transport import con_reintento
 
 settings = get_settings()
 
@@ -34,6 +35,7 @@ def init_supabase() -> Client:
         settings.SUPABASE_SERVICE_ROLE_KEY,  # Service role para backend
         options=_server_options(),
     )
+    con_reintento(supabase)
     print("✅ Supabase client initialized")
     return supabase
 
