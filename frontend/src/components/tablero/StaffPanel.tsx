@@ -6,7 +6,6 @@ import { usePathname, useRouter } from 'next/navigation'
 import useSWR, { mutate as mutateGlobal } from 'swr'
 import {
   Activity,
-  ArrowLeft,
   AtSign,
   CheckCheck,
   CheckCircle2,
@@ -28,6 +27,8 @@ import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/authStore'
 import { useEquipoStore } from '@/stores/equipoStore'
 import { useStaffPanel, type VistaPanelStaff } from '@/stores/staffPanelStore'
+import { FlechaVolver } from '@/components/ui/BotonVolver'
+import { useVolverPanel } from '@/components/ui/useVolverPanel'
 import type { Notificacion, StaffHilo, StaffResumen } from '@/types'
 import { FilaNotificacion, abrirNotificacion, useContadorNotificaciones } from '@/components/notificaciones/NotificationBell'
 import { ActivityFeed } from './ActivityFeed'
@@ -373,7 +374,8 @@ const PESTANAS: { valor: VistaPanelStaff; label: string; icon: typeof Inbox }[] 
 
 function Cajon({ equipoId, equipoNombre }: { equipoId: string; equipoNombre?: string }) {
   const user = useAuthStore((s) => s.user)
-  const { abierto, vista, postId, setVista, cerrar, cerrarHilo } = useStaffPanel()
+  const { abierto, vista, postId, setVista, cerrar, cerrarHilo, desdeRedireccion } = useStaffPanel()
+  const volver = useVolverPanel({ subvista: Boolean(postId), desdeRedireccion, alSubvista: cerrarHilo, cerrar })
   const contador = useContadorNotificaciones()
   const miembros = useMiembrosStaff(equipoId)
   const puedeModerar = user ? puedeModerarTablero(user, miembros) : false
@@ -414,7 +416,8 @@ function Cajon({ equipoId, equipoNombre }: { equipoId: string; equipoNombre?: st
       >
         <header className="border-b">
           <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-3">
-            <div className="min-w-0">
+            <FlechaVolver onClick={volver} aria={postId ? 'Volver al tablero' : 'Volver'} className="flex-none" />
+            <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold leading-tight">Staff</p>
               {equipoNombre && <p className="truncate text-[11px] text-muted-foreground">{equipoNombre}</p>}
             </div>
@@ -462,14 +465,6 @@ function Cajon({ equipoId, equipoNombre }: { equipoId: string; equipoNombre?: st
         <div ref={cuerpo} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {postId ? (
             <div className="space-y-2 p-3">
-              <button
-                type="button"
-                onClick={cerrarHilo}
-                className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Volver
-              </button>
               <HiloEnfocado key={postId} equipoId={equipoId} postId={postId} meId={user?.id} puedeModerar={puedeModerar} onVolver={cerrarHilo} />
             </div>
           ) : vista === 'pendiente' ? (

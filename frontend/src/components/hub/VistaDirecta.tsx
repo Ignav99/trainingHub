@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import useSWR, { mutate } from 'swr'
-import { ArrowLeft, Send } from 'lucide-react'
+import { Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '@/lib/api/client'
@@ -38,7 +38,7 @@ interface MensajeDirecto {
   usuarios?: { nombre: string | null; apellidos: string | null } | null
 }
 
-export function VistaDirecta({ conversacionId, titulo, onVolver }: { conversacionId: string; titulo: string; onVolver: () => void }) {
+export function VistaDirecta({ conversacionId, titulo }: { conversacionId: string; titulo: string }) {
   const yoId = useAuthStore((s) => s.user?.id) ?? ''
   // 15 s con la conversación abierta; SWR no repite con la pestaña oculta.
   const { data, error, isLoading } = useSWR<{ data: MensajeDirecto[] }>(claveMensajesDirecto(conversacionId), {
@@ -82,9 +82,6 @@ export function VistaDirecta({ conversacionId, titulo, onVolver }: { conversacio
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
-        <Button variant="ghost" size="icon" aria-label="Volver a los mensajes" onClick={onVolver}>
-          <ArrowLeft className="h-5 w-5" />
-        </Button>
         <h3 className="min-w-0 flex-1 truncate font-semibold text-foreground">{titulo}</h3>
       </div>
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3" aria-live="polite">

@@ -89,12 +89,12 @@ export function PanelMensajes() {
 
   if (conversacion?.origen === 'directo') {
     const titulo = directos.find((d) => d.id === conversacion.id)?.nombre?.trim() || 'Conversación'
-    return <VistaDirecta key={conversacion.id} conversacionId={conversacion.id} titulo={titulo} onVolver={() => elegir(null)} />
+    return <VistaDirecta key={conversacion.id} conversacionId={conversacion.id} titulo={titulo} />
   }
   if (conversacion) {
     return (
       <div className="flex min-h-0 flex-1">
-        <VistaConversacion key={conversacion.id} conversacionId={conversacion.id} onVolver={() => elegir(null)} volverSiempre />
+        <VistaConversacion key={conversacion.id} conversacionId={conversacion.id} />
       </div>
     )
   }

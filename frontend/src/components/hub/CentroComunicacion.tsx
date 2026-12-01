@@ -8,6 +8,8 @@ import { accionBoton, hubVisible, insigniaTotal, pestanaActiva, pestanasVisibles
 import { MenuPaginaPins } from '@/components/pins/MenuPaginaPins'
 import { usePinsStore } from '@/stores/pinsStore'
 import { usePinsHub } from '@/stores/pinsHubStore'
+import { FlechaVolver } from '@/components/ui/BotonVolver'
+import { useVolverPanel } from '@/components/ui/useVolverPanel'
 import {
   TAM_BOTON,
   acotarArrastre,
@@ -180,7 +182,9 @@ function BotonFlotante() {
 }
 
 function Panel() {
-  const { abierto, tab, setTab, cerrar } = useHub()
+  const { abierto, tab, setTab, cerrar, conversacion, desdeRedireccion, elegirConversacion } = useHub()
+  const subvista = tab === 'mensajes' && conversacion !== null
+  const volver = useVolverPanel({ subvista, desdeRedireccion, alSubvista: () => elegirConversacion(null), cerrar })
   const caps = useCapacidadesHub()
   const sinResolver = usePinsHub((s) => s.sinResolver)
   const llamamientos = useHayLlamamientos()
@@ -240,7 +244,8 @@ function Panel() {
       >
         <header className="border-b">
           <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-3">
-            <p className="text-sm font-semibold leading-tight">Comunicación</p>
+            <FlechaVolver onClick={volver} aria={subvista ? 'Volver a los mensajes' : 'Volver'} className="flex-none" />
+            <p className="min-w-0 flex-1 text-sm font-semibold leading-tight">Comunicación</p>
             <button
               ref={cierre}
               type="button"

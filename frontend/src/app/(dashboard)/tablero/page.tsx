@@ -12,8 +12,8 @@ function AbrirPanel() {
 
   useEffect(() => {
     const panel = useStaffPanel.getState()
-    if (post) panel.verHilo(post)
-    else panel.abrir('tablero')
+    if (post) panel.verHilo(post, true)
+    else panel.abrir('tablero', true)
     router.replace('/')
   }, [post, router])
 

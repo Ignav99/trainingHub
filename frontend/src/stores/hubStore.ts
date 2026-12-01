@@ -13,6 +13,8 @@ interface OpcionesAbrir {
   conversacionId?: string
   origen?: ConversacionAbierta['origen']
   hilo?: boolean
+  /** Llegó por una ruta antigua redirigida a «/». */
+  desdeRedireccion?: boolean
 }
 
 interface HubState {
@@ -21,6 +23,7 @@ interface HubState {
   llamamientoId: string | null
   /** Abrir además el hilo del llamamiento resaltado (se consume una vez). */
   abrirHilo: boolean
+  desdeRedireccion: boolean
   conversacion: ConversacionAbierta | null
   abrir: (tab?: PestanaHub, opciones?: OpcionesAbrir) => void
   cerrar: () => void
@@ -34,6 +37,7 @@ export const useHub = create<HubState>()((set) => ({
   tab: 'mensajes',
   llamamientoId: null,
   abrirHilo: false,
+  desdeRedireccion: false,
   conversacion: null,
   abrir: (tab = 'mensajes', opciones = {}) => {
     // El panel del staff y el hub comparten el borde derecho: nunca los dos a la vez.
@@ -43,12 +47,13 @@ export const useHub = create<HubState>()((set) => ({
       tab,
       llamamientoId: opciones.llamamientoId ?? null,
       abrirHilo: !!opciones.hilo && !!opciones.llamamientoId,
+      desdeRedireccion: !!opciones.desdeRedireccion,
       conversacion: opciones.conversacionId
         ? { id: opciones.conversacionId, origen: opciones.origen ?? 'canal' }
         : null,
     })
   },
-  cerrar: () => set({ abierto: false }),
+  cerrar: () => set({ abierto: false, desdeRedireccion: false }),
   setTab: (tab) => set({ tab }),
   elegirConversacion: (conversacion) => set({ conversacion }),
   consumirHilo: () => set({ abrirHilo: false }),

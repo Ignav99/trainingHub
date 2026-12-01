@@ -22,6 +22,7 @@ function Redirige({ pestana }: { pestana: PestanaHub }) {
       llamamientoId: destino?.llamamientoId,
       conversacionId: destino?.conversacionId,
       hilo: destino?.hilo,
+      desdeRedireccion: true,
     })
     // El panel vive en el layout: basta con ir al inicio (la ruta del panel es "/").
     router.replace('/')
