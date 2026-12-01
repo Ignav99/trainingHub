@@ -45,8 +45,10 @@ describe('ficha rival tabs', () => {
     assert.match(tab, /PlanTramoToggle/)
     assert.match(tab, /wrapPlanTramos/)
     assert.match(tab, /inferPlanTramo/)
+    // La semana lee el tramo correcto y nunca escribe el plan del rival.
     const sala = readFileSync(join(src, 'components/microciclos/SalaLunes.tsx'), 'utf8')
-    assert.match(sala, /planTramo/)
-    assert.match(sala, /wrapPlanTramos/)
+    assert.match(sala, /inferPlanTramo/)
+    assert.equal(sala.includes('putPlanPartidoManual'), false)
+    assert.equal(sala.includes('putScoutManual'), false)
   })
 })

@@ -76,6 +76,18 @@ def _fase_notas(fases: Any, limit: int = 3) -> list[str]:
     return out
 
 
+def _scout_has_content(scout: Any) -> bool:
+    if not isinstance(scout, dict):
+        return False
+    estrategia = scout.get("estrategia") if isinstance(scout.get("estrategia"), dict) else {}
+    return bool(
+        _txt(scout.get("sistema") or estrategia.get("sistema"))
+        or as_list(scout.get("fortalezas"), 1)
+        or as_list(scout.get("debilidades"), 1)
+        or (isinstance(scout.get("fases"), list) and scout.get("fases"))
+    )
+
+
 def sintetizar_sala_lunes(
     *,
     micro: dict,
@@ -83,8 +95,14 @@ def sintetizar_sala_lunes(
     sesiones: list[dict],
     reflexion: Optional[dict] = None,
     plantilla: Optional[dict] = None,
+    rival_scout: Optional[dict] = None,
 ) -> dict:
-    """Une Sala del Lunes + sesiones + reflexión en una plantilla fija. Sin vídeo."""
+    """Une Sala del Lunes + sesiones + reflexión en una plantilla fija. Sin vídeo.
+
+    `rival_scout` es el informe del perfil del rival: se usa si la copia de la
+    semana está vacía (la pantalla del microciclo ya no la refresca).
+    El once probable es opcional: si falta o no es un dict, se omite.
+    """
     plan = plan_ct if isinstance(plan_ct, dict) else {}
     objetivos = _uniq(
         as_list(plan.get("objetivos_semana"), 8)
@@ -101,6 +119,8 @@ def sintetizar_sala_lunes(
     rival_nombre = _txt(micro.get("rival"))
 
     scout = plan.get("rival_scout") if isinstance(plan.get("rival_scout"), dict) else {}
+    if not _scout_has_content(scout) and isinstance(rival_scout, dict):
+        scout = rival_scout
     plan_partido = plan.get("plan_partido") if isinstance(plan.get("plan_partido"), dict) else {}
     estrategia = scout.get("estrategia") if isinstance(scout.get("estrategia"), dict) else {}
     sistema_rival = _txt(scout.get("sistema") or estrategia.get("sistema"))

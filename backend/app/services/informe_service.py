@@ -688,7 +688,7 @@ def _build_context(
                 .select(
                     "id, fecha_inicio, fecha_fin, objetivo_principal, objetivo_tactico, objetivo_fisico, "
                     "notas, plan_ct, rival_id, partido_id, equipo_id, "
-                    "rivales(nombre, nombre_corto)"
+                    "rivales(nombre, nombre_corto, scout_manual)"
                 )
                 .eq("id", microciclo_id)
                 .maybe_single()
@@ -804,6 +804,7 @@ def _build_context(
             sesiones=ses_rows,
             reflexion=reflexion,
             plantilla=plantilla_semana,
+            rival_scout=rival.get("scout_manual") if isinstance(rival.get("scout_manual"), dict) else None,
         )
         micro_ctx = {
             "rango": f"{_fmt_fecha(micro.get('fecha_inicio'))} – {_fmt_fecha(micro.get('fecha_fin'))}",

@@ -1,32 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import Image from 'next/image'
 import { useParams, useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import Link from 'next/link'
 import useSWR, { mutate } from 'swr'
-import {
-  ArrowLeft,
-  Calendar,
-  CalendarDays,
-  Target,
-  Brain,
-  Dumbbell,
-  Swords,
-  Users,
-  Edit3,
-  Trash2,
-  Loader2,
-  AlertCircle,
-  ClipboardList,
-  Heart,
-  Trophy,
-} from 'lucide-react'
+import { ArrowLeft, Edit3, Trash2, Loader2, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
+import { BotonVolver } from '@/components/ui/BotonVolver'
+import { useNumeroMicrociclo } from '@/lib/hooks/useNumeroMicrociclo'
 import {
   Dialog,
   DialogContent,
@@ -49,19 +31,6 @@ import {
   ESTADO_MICROCICLO_LABEL,
 } from '@/lib/microcicloEstado'
 
-// ============ Constants ============
-const ESTADO_COLORS: Record<string, string> = {
-  borrador: 'bg-gray-100 text-gray-700',
-  planificado: 'bg-blue-100 text-blue-700',
-  en_curso: 'bg-emerald-100 text-emerald-700',
-  completado: 'bg-violet-100 text-violet-700',
-}
-
-// ============ Helpers ============
-function formatDateShort(dateStr: string): string {
-  return new Date(dateStr + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
-}
-
 // ============ Component ============
 export default function MicrocicloDetallePage() {
   const params = useParams()
@@ -74,6 +43,10 @@ export default function MicrocicloDetallePage() {
     apiKey(`/microciclos/${id}/completo`)
   )
   const error = swrError ? (swrError.message || 'Error al cargar microciclo') : null
+  const numeroMicro = useNumeroMicrociclo(
+    data?.microciclo?.fecha_inicio?.slice(0, 10),
+    data?.microciclo?.fecha_fin?.slice(0, 10),
+  )
 
   // Jugadores for SalaLunes
   const { data: jugadoresResponse } = useSWR<PaginatedResponse<Jugador>>(
@@ -157,7 +130,7 @@ export default function MicrocicloDetallePage() {
     setDeleting(true)
     try {
       await microciclosApi.delete(data.microciclo.id)
-      router.replace('/')
+      router.replace('/microciclos')
     } catch (err: any) {
       toast.error(err.message || 'Error al eliminar')
     } finally {
@@ -182,100 +155,38 @@ export default function MicrocicloDetallePage() {
   }
 
   const micro = data.microciclo
-  const rangeLabel = `${formatDateShort(micro.fecha_inicio.slice(0, 10))} - ${formatDateShort(micro.fecha_fin.slice(0, 10))}`
   const estadoAuto = estadoDeMicrociclo(micro)
+  const numero = numeroMicro(micro)
 
   return (
-    <div className="animate-fade-in space-y-6">
-      {/* ============ HEADER ============ */}
-      <div>
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors mb-3"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Dashboard
-        </Link>
+    <div className="animate-fade-in space-y-3">
+      <BotonVolver href="/microciclos" etiqueta="Microciclos" />
 
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3 mb-2">
-              <CalendarDays className="h-6 w-6 text-primary" />
-              <h1 className="text-2xl font-bold">Microciclo</h1>
-              <span
-                className={`text-xs font-medium px-2.5 py-1 rounded-full ${ESTADO_COLORS[estadoAuto] || ESTADO_COLORS.borrador}`}
-                title="Estado según las fechas de la semana"
-              >
-                {ESTADO_MICROCICLO_LABEL[estadoAuto]}
-              </span>
-              {micro.equipos && (
-                <Badge variant="outline" className="text-xs">{micro.equipos.nombre}</Badge>
-              )}
-            </div>
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Calendar className="h-4 w-4" />
-              <span>{rangeLabel}</span>
-            </div>
-
-            {/* Objectives row */}
-            <div className="flex flex-wrap gap-3 mt-3">
-              {micro.objetivo_principal && (
-                <div className="flex items-center gap-1.5 text-sm">
-                  <Target className="h-4 w-4 text-emerald-600" />
-                  <span className="font-medium">{micro.objetivo_principal}</span>
-                </div>
-              )}
-              {micro.objetivo_tactico && (
-                <div className="flex items-center gap-1.5 text-sm">
-                  <Brain className="h-4 w-4 text-blue-600" />
-                  <span>{micro.objetivo_tactico}</span>
-                </div>
-              )}
-              {micro.objetivo_fisico && (
-                <div className="flex items-center gap-1.5 text-sm">
-                  <Dumbbell className="h-4 w-4 text-orange-600" />
-                  <span>{micro.objetivo_fisico}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Rival + Game Model row */}
-            <div className="flex flex-wrap gap-3 mt-2">
-              {micro.rivales && (
-                <div className="flex items-center gap-1.5 text-sm">
-                  <Swords className="h-4 w-4 text-amber-600" />
-                  <span className="text-muted-foreground">Rival:</span>
-                  <span className="font-medium">{micro.rivales.nombre_corto || micro.rivales.nombre}</span>
-                </div>
-              )}
-              {micro.game_models && (
-                <div className="flex items-center gap-1.5 text-sm">
-                  <Brain className="h-4 w-4 text-violet-600" />
-                  <span className="text-muted-foreground">Modelo:</span>
-                  <span className="font-medium">{micro.game_models.nombre || micro.game_models.sistema_juego}</span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex min-w-0 flex-wrap gap-2">
-            <ExportarInformeButton tipo="microciclo" microcicloId={id} label="Exportar semana" />
-            <Button variant="outline" size="sm" onClick={openEdit}>
-              <Edit3 className="h-4 w-4 mr-1" /> Editar
-            </Button>
-            <Button variant="outline" size="sm" className="text-destructive" onClick={() => setShowDelete(true)}>
-              <Trash2 className="h-4 w-4 mr-1" /> Eliminar
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* ============ WAR ROOM GRID ============ */}
       <SalaLunes
         microcicloId={id}
         data={data}
         jugadores={jugadores}
         onOpenEdit={openEdit}
+        titulo={numero ? `Microciclo ${numero}` : 'Microciclo'}
+        estadoLabel={ESTADO_MICROCICLO_LABEL[estadoAuto]}
+        acciones={
+          <>
+            <ExportarInformeButton tipo="microciclo" microcicloId={id} label="Exportar semana" />
+            <Button variant="outline" size="sm" onClick={openEdit}>
+              <Edit3 className="mr-1 h-4 w-4" strokeWidth={1.5} /> Editar
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-destructive"
+              onClick={() => setShowDelete(true)}
+              aria-label="Eliminar microciclo"
+              title="Eliminar microciclo"
+            >
+              <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+            </Button>
+          </>
+        }
       />
 
       {/* ============ EDIT DIALOG ============ */}
