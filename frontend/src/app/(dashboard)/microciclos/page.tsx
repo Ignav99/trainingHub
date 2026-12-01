@@ -39,7 +39,6 @@ import { PorAspecto } from '@/components/appearance/PorAspecto'
 import { Estado, type EstadoTipo } from '@/components/ui/estado'
 import { useAppearance } from '@/lib/useAppearance'
 import { Localia } from '@/components/ui/localia'
-import { KpiFranja } from '@/components/estadisticas/KpiFranja'
 import { estadoDeMicrociclo } from '@/lib/microcicloEstado'
 import { useNumeroMicrociclo } from '@/lib/hooks/useNumeroMicrociclo'
 import { etiquetaMC, rangoInicios } from '@/lib/microcicloNumero'
@@ -409,50 +408,23 @@ export default function MicrociclosListPage() {
         }
       />
 
-      {/* Atmosphere strip */}
-      <PorAspecto
-        cal={
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground max-w-xl">
-              Por defecto solo ves el microciclo en curso. Usa filtros si necesitas buscar otra semana.
-            </p>
-            <KpiFranja
-              gridClass=""
-              items={[
-                { icon: Target, label: 'En curso', value: counts.en_curso },
-                { icon: Clock, label: 'Planificados', value: counts.planificado },
-                { icon: CheckCircle2, label: 'Completados', value: counts.completado },
-              ]}
-            />
-          </div>
-        }
-        resto={
-        <div className="relative overflow-hidden rounded-2xl border border-emerald-200/60 bg-gradient-to-r from-emerald-50 via-sky-50/70 to-indigo-50 px-5 py-4">
-          <div className="relative z-[1] flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800/70">Semana actual</p>
-              <p className="text-sm mt-1 text-slate-600 max-w-xl">
-                Por defecto solo ves el microciclo en curso. Usa filtros si necesitas buscar otra semana.
-              </p>
-            </div>
-            <div className="flex gap-3 tabular-nums text-sm">
-              <div className="rounded-xl bg-emerald-100/80 border border-emerald-200 px-3 py-2 min-w-[4.5rem]">
-                <p className="text-2xl font-bold leading-none text-emerald-700">{counts.en_curso}</p>
-                <p className="text-[11px] text-emerald-800/70 mt-0.5">en curso</p>
-              </div>
-              <div className="rounded-xl bg-sky-100/80 border border-sky-200 px-3 py-2 min-w-[4.5rem]">
-                <p className="text-2xl font-bold leading-none text-sky-700">{counts.planificado}</p>
-                <p className="text-[11px] text-sky-800/70 mt-0.5">planificados</p>
-              </div>
-              <div className="rounded-xl bg-indigo-100/80 border border-indigo-200 px-3 py-2 min-w-[4.5rem]">
-                <p className="text-2xl font-bold leading-none text-indigo-700">{counts.completado}</p>
-                <p className="text-[11px] text-indigo-800/70 mt-0.5">completados</p>
-              </div>
-            </div>
-          </div>
-        </div>
-        }
-      />
+      {/* KPIs en una línea */}
+      <div className="cal-linea flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 bg-card px-4 py-2.5 text-sm">
+        {[
+          { icon: Target, label: 'En curso', value: counts.en_curso },
+          { icon: Clock, label: 'Planificados', value: counts.planificado },
+          { icon: CheckCircle2, label: 'Completados', value: counts.completado },
+        ].map(({ icon: Icon, label, value }) => (
+          <span key={label} className="inline-flex items-center gap-1.5">
+            <Icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
+            <span className="font-bold tabular-nums">{value}</span>
+            <span className="text-muted-foreground">{label}</span>
+          </span>
+        ))}
+        <span className="text-xs text-muted-foreground sm:ml-auto">
+          Por defecto ves la semana en curso; usa los filtros para buscar otra.
+        </span>
+      </div>
 
       {/* Filters (collapsed by default — normal view is current week only) */}
       <div className="flex flex-col gap-3">
