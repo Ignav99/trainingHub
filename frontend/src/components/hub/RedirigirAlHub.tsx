@@ -8,6 +8,7 @@ import { useHub } from '@/stores/hubStore'
 const RUTA_POR_PESTANA: Record<PestanaHub, string> = {
   mensajes: '/comunicacion',
   llamamientos: '/llamamientos',
+  pagina: '/',
 }
 
 function Redirige({ pestana }: { pestana: PestanaHub }) {

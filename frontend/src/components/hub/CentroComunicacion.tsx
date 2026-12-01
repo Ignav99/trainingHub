@@ -3,6 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MessagesSquare, X } from 'lucide-react'
 import { cifraBadge } from '@/lib/comunicacion'
+import { ATTR_UI } from '@/lib/pins/ancla-dom'
+import { accionBoton, hubVisible, insigniaTotal, pestanaActiva, pestanasVisibles } from '@/lib/hubPestanas'
+import { MenuPaginaPins } from '@/components/pins/MenuPaginaPins'
+import { usePinsStore } from '@/stores/pinsStore'
+import { usePinsHub } from '@/stores/pinsHubStore'
 import {
   TAM_BOTON,
   acotarArrastre,
@@ -19,7 +24,7 @@ import { useHub } from '@/stores/hubStore'
 import type { PestanaHub } from '@/lib/hubNavegacion'
 import { PanelLlamamientos } from './PanelLlamamientos'
 import { PanelMensajes } from './PanelMensajes'
-import { useHayLlamamientos, useHayMensajes, useHubVisible, useTieneCanalClub } from './useHub'
+import { useCapacidadesHub, useHayLlamamientos, useHayMensajes, useHubVisible } from './useHub'
 
 const CLAVE_POSICION = 'hub-posicion'
 /** Alto de la bottom-nav (bottom-20 = 5rem) en móvil. */
@@ -55,8 +60,26 @@ function BotonFlotante() {
   const abrir = useHub((s) => s.abrir)
   const mensajes = useHayMensajes()
   const llamamientos = useHayLlamamientos()
-  const canal = useTieneCanalClub()
-  const total = totalInsignia(mensajes, llamamientos)
+  const caps = useCapacidadesHub()
+  const sinResolver = usePinsHub((s) => s.sinResolver)
+  const resaltado = usePinsHub((s) => s.resaltado)
+  const modo = usePinsStore((s) => s.modo)
+  const comentando = usePinsStore((s) => s.comentando)
+  const modoActivo = modo === 'colocando' || comentando
+  const total = insigniaTotal(mensajes, llamamientos, caps.pagina ? sinResolver : 0)
+  const boton = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!resaltado || sinMovimiento()) return
+    boton.current?.animate(
+      [
+        { transform: 'scale(1)', opacity: 1 },
+        { transform: 'scale(1.18)', opacity: 0.7 },
+        { transform: 'scale(1)', opacity: 1 },
+      ],
+      { duration: 360, iterations: 3, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+    )
+  }, [resaltado])
 
   const [posicion, setPosicion] = useState<PosicionHub | null>(null)
   const [vp, setVp] = useState<Viewport | null>(null)
@@ -71,7 +94,14 @@ function BotonFlotante() {
     return () => window.removeEventListener('resize', alCambiar)
   }, [])
 
-  const abrirPanel = useCallback(() => abrir(canal ? 'mensajes' : 'llamamientos'), [abrir, canal])
+  const abrirPanel = useCallback(() => {
+    // Con un modo de comentarios activo, el clic lo cancela (como hacía el botón de comentarios).
+    const accion = accionBoton(usePinsStore.getState().modo, usePinsStore.getState().comentando)
+    if (accion === 'cancelar-colocando') return usePinsStore.getState().cancelar()
+    if (accion === 'cancelar-comentando') return usePinsStore.getState().comentar(false)
+    const visibles = pestanasVisibles(caps)
+    if (visibles.length > 0) abrir(visibles[0])
+  }, [abrir, caps])
 
   if (!posicion || !vp) return null
   const reposo = aPixeles(posicion, vp)
@@ -79,6 +109,8 @@ function BotonFlotante() {
 
   return (
     <button
+      ref={boton}
+      {...{ [ATTR_UI]: '', 'data-hub-boton': '' }}
       type="button"
       onPointerDown={(e) => {
         if (e.button !== 0 && e.pointerType === 'mouse') return
@@ -115,8 +147,10 @@ function BotonFlotante() {
         // Con ratón o dedo abre onPointerUp; aquí solo el teclado (Intro o Espacio, detail 0).
         if (e.detail === 0) abrirPanel()
       }}
-      aria-label={total > 0 ? `Mensajes y llamamientos: ${total} pendientes` : 'Mensajes y llamamientos'}
-      title="Mensajes y llamamientos"
+      aria-label={
+        modoActivo ? 'Cancelar comentario' : total > 0 ? `Comunicación y comentarios: ${total} pendientes` : 'Comunicación y comentarios'
+      }
+      title={modoActivo ? 'Cancelar comentario (Esc)' : 'Comunicación y comentarios'}
       style={{
         position: 'fixed',
         left: 0,
@@ -128,7 +162,8 @@ function BotonFlotante() {
         touchAction: 'none',
       }}
       className={cn(
-        'z-[45] flex select-none items-center justify-center border border-foreground/40 bg-card text-foreground',
+        'z-[45] flex select-none items-center justify-center border bg-card text-foreground',
+        modoActivo ? 'border-[hsl(var(--club-primary))]' : 'border-foreground/40',
         'rounded-lg shadow-[0_4px_14px_hsl(var(--foreground)/0.22)] [html[data-appearance=cal]_&]:rounded-[2px]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
         arrastre ? 'cursor-grabbing' : 'cursor-grab',
@@ -146,7 +181,8 @@ function BotonFlotante() {
 
 function Panel() {
   const { abierto, tab, setTab, cerrar } = useHub()
-  const canal = useTieneCanalClub()
+  const caps = useCapacidadesHub()
+  const sinResolver = usePinsHub((s) => s.sinResolver)
   const llamamientos = useHayLlamamientos()
   const mensajes = useHayMensajes()
   const [montado, setMontado] = useState(false)
@@ -171,10 +207,15 @@ function Panel() {
 
   if (!montado) return null
 
-  const pestanas: Array<{ id: PestanaHub; label: string; n: number }> = []
-  if (canal) pestanas.push({ id: 'mensajes', label: 'Mensajes', n: mensajes })
-  pestanas.push({ id: 'llamamientos', label: 'Llamamientos', n: llamamientos })
-  const activa: PestanaHub = pestanas.some((p) => p.id === tab) ? tab : pestanas[0].id
+  const visibles = pestanasVisibles(caps)
+  const activa = pestanaActiva(tab, visibles)
+  if (!activa) return null
+  const etiquetas: Record<PestanaHub, { label: string; n: number }> = {
+    mensajes: { label: 'Mensajes', n: mensajes },
+    llamamientos: { label: 'Llamamientos', n: llamamientos },
+    pagina: { label: 'Esta página', n: sinResolver },
+  }
+  const pestanas = visibles.map((id) => ({ id, ...etiquetas[id] }))
 
   return (
     <div className={cn('fixed inset-0 z-[46]', !abierto && 'pointer-events-none')} aria-hidden={!abierto}>
@@ -189,7 +230,8 @@ function Panel() {
         )}
       />
       <aside
-        role="dialog"
+        // Cerrado no es un diálogo: si no, bloquearía el atajo «c» de comentarios.
+        role={abierto ? 'dialog' : undefined}
         aria-label="Comunicación del club"
         className={cn(
           'absolute inset-y-0 right-0 flex w-full flex-col border-l bg-background transition-transform duration-200 ease-out motion-reduce:transition-none sm:w-[440px]',
@@ -234,13 +276,15 @@ function Panel() {
           </div>
         </header>
         {/* Con el panel cerrado no se monta nada: solo corren los contadores del botón. */}
-        {abierto && (activa === 'mensajes' ? <PanelMensajes /> : <PanelLlamamientos />)}
+        {abierto && activa === 'mensajes' && <PanelMensajes />}
+        {abierto && activa === 'llamamientos' && <PanelLlamamientos />}
+        {abierto && activa === 'pagina' && <MenuPaginaPins alElegir={cerrar} />}
       </aside>
     </div>
   )
 }
 
-/** Botón flotante arrastrable y panel derecho con Mensajes y Llamamientos. Jugador y tutor no lo ven. */
+/** Botón flotante arrastrable y panel derecho con Mensajes, Llamamientos y Esta página (comentarios). Sin ninguna pestaña disponible no se muestra. */
 export function CentroComunicacion() {
   const visible = useHubVisible()
   const abierto = useHub((s) => s.abierto)

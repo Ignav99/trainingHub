@@ -14,6 +14,7 @@ import { ETIQUETA_ENTIDAD } from '@/lib/pins/entidad'
 import { useAuthStore } from '@/stores/authStore'
 import { useEquipoStore } from '@/stores/equipoStore'
 import { usePinsStore } from '@/stores/pinsStore'
+import { usePinsHub } from '@/stores/pinsHubStore'
 import { useStaffPanel } from '@/stores/staffPanelStore'
 import { useMiembrosStaff } from '@/components/tablero/useTablero'
 import { puedeModerarTablero } from '@/components/tablero/permisos'
@@ -21,7 +22,6 @@ import type { StaffHilo } from '@/types'
 import { PinBurbuja, PinResumen } from './PinBurbuja'
 import { PinComposer, type EnvioPin } from './PinComposer'
 import { PinMarcador } from './PinMarcador'
-import { PinsFab } from './PinsFab'
 import { useHilosPagina, usePines, usePosiciones, type ListaHilos } from './usePines'
 
 const SIN_PINES = ['/revision/', '/video-analisis', '/pizarra-tactica', '/tablero']
@@ -38,6 +38,9 @@ function reducirMovimiento(): boolean {
 
 /** Esquina del botón flotante: de aquí cuelgan el compositor y la burbuja de los hilos sin ancla. */
 function puntoBoton() {
+  // El botón del hub se arrastra: se cuelga de donde esté ahora.
+  const r = document.querySelector('[data-hub-boton]')?.getBoundingClientRect()
+  if (r && r.width > 0) return { x: Math.min(window.innerWidth - 20, r.right), y: r.top - 12 }
   return { x: window.innerWidth - 20, y: window.innerHeight - (window.innerWidth >= 1024 ? 96 : 164) }
 }
 
@@ -286,6 +289,20 @@ function Capa() {
     usePinsStore.getState().setBorrador({ ancla: construirAncla(punto), punto })
   }
 
+  // El hub pinta el botón y la pestaña «Esta página»: aquí solo se le exponen los datos.
+  const hayPines = pines.length > 0
+  const sinResolver = lista.sinResolver
+  const hiloAbiertoEsPin = Boolean(abierto && pinsOn && pines.some((p) => p.hilo.id === abierto))
+  const pulso = Boolean(resaltado) && !hiloAbiertoEsPin
+  const publicarHub = usePinsHub((s) => s.publicar)
+  useEffect(() => {
+    publicarHub({ activo: activo && Boolean(user), hilos, sinResolver, pinsDisponibles: pinsOn, hayPines, resaltado: pulso })
+  }, [publicarHub, activo, user, hilos, sinResolver, pinsOn, hayPines, pulso])
+  useEffect(
+    () => () => usePinsHub.getState().publicar({ activo: false, hilos: [], sinResolver: 0, pinsDisponibles: false, hayPines: false, resaltado: false }),
+    []
+  )
+
   if (!activo || !contenedor || !user || !equipoId) return null
 
   const contexto = entidad ? `Sobre ${entidad.tipo === 'jugador' ? 'este jugador' : entidad.tipo === 'sesion' ? 'esta sesión' : entidad.tipo === 'partido' ? 'este partido' : 'este rival'}` : 'Sobre esta página'
@@ -296,14 +313,6 @@ function Capa() {
 
   return (
     <>
-      <PinsFab
-        hilos={hilos}
-        sinResolver={lista.sinResolver}
-        resaltado={Boolean(resaltado) && !abiertoPin}
-        pinsDisponibles={pinsOn}
-        hayPines={pines.length > 0}
-        onAbrirHilo={(h) => usePinsStore.getState().abrir(h.id)}
-      />
       {createPortal(
         <>
           {modo === 'colocando' && (
