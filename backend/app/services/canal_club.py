@@ -32,6 +32,7 @@ from app.services.acceso_jugador import (
 )
 from app.services.acceso_recurso import exigir_recurso
 from app.services.sesion_create import is_unique_violation
+from app.services.supabase_retry import ejecutar
 from app.services.supabase_schema import is_missing_column_error
 
 logger = logging.getLogger(__name__)
@@ -86,9 +87,9 @@ def exigir_migracion(supabase) -> None:
     if _migracion_vista:
         return
     try:
-        supabase.table("conversaciones").select("id, organizacion_id, ambito, referencia_id").limit(1).execute()
-        supabase.table("mensajes").select("id, borrado_en, editado_en, entidad_tipo, entidad_id").limit(1).execute()
-        supabase.table("mensajes_ediciones").select("id").limit(1).execute()
+        ejecutar(supabase.table("conversaciones").select("id, organizacion_id, ambito, referencia_id").limit(1))
+        ejecutar(supabase.table("mensajes").select("id, borrado_en, editado_en, entidad_tipo, entidad_id").limit(1))
+        ejecutar(supabase.table("mensajes_ediciones").select("id").limit(1))
     except Exception as exc:
         if is_missing_column_error(exc):
             raise CanalError(503, MSG_SIN_MIGRACION) from exc
@@ -102,17 +103,17 @@ def exigir_migracion(supabase) -> None:
 # ----------------------------------------------------------------- miembros --
 
 def equipos_staff_en_org(supabase, user_id, organizacion_id) -> set[str]:
-    rows = filas(
+    rows = filas(ejecutar(
         supabase.table("usuarios_equipos").select("equipo_id, rol_en_equipo")
-        .eq("usuario_id", str(user_id)).execute()
-    )
+        .eq("usuario_id", str(user_id))
+    ))
     ids = sorted({
         str(r["equipo_id"]) for r in rows
         if r.get("equipo_id") and r.get("rol_en_equipo") not in ROLES_NO_STAFF
     })
     if not ids:
         return set()
-    equipos = filas(supabase.table("equipos").select("id, organizacion_id").in_("id", ids).execute())
+    equipos = filas(ejecutar(supabase.table("equipos").select("id, organizacion_id").in_("id", ids)))
     return {str(e["id"]) for e in equipos if str(e.get("organizacion_id")) == str(organizacion_id)}
 
 
@@ -172,27 +173,28 @@ def _asegurar_participantes(supabase, conversacion_id, usuario_ids: Iterable, *,
     if not ids:
         return
     existentes = {
-        str(p["usuario_id"]) for p in filas(
+        str(p["usuario_id"]) for p in filas(ejecutar(
             supabase.table("conversacion_participantes").select("usuario_id")
-            .eq("conversacion_id", str(conversacion_id)).in_("usuario_id", ids).execute()
-        )
+            .eq("conversacion_id", str(conversacion_id)).in_("usuario_id", ids)
+        ))
     }
     nuevos = [
         {"conversacion_id": str(conversacion_id), "usuario_id": u, "rol": "miembro", "ultimo_leido": ultimo_leido}
         for u in ids if u not in existentes
     ]
     if nuevos:
-        supabase.table("conversacion_participantes").upsert(
+        # El upsert con ignore_duplicates es idempotente: reintentarlo no duplica filas.
+        ejecutar(supabase.table("conversacion_participantes").upsert(
             nuevos, on_conflict="conversacion_id,usuario_id", ignore_duplicates=True,
-        ).execute()
+        ))
 
 
 # ------------------------------------------------------------------ canales --
 
 def _leer_canales(supabase, org: str) -> list[dict]:
-    return filas(
-        supabase.table("conversaciones").select("*").eq("organizacion_id", org).eq("tipo", "club").execute()
-    )
+    return filas(ejecutar(
+        supabase.table("conversaciones").select("*").eq("organizacion_id", org).eq("tipo", "club")
+    ))
 
 
 def canales_del_club(supabase, auth) -> list[dict]:
@@ -247,9 +249,9 @@ def _llamamiento_de(supabase, auth, conversacion: dict) -> dict:
 def _roles_por_equipo(supabase, user_id) -> dict[str, set[str]]:
     """Roles del usuario en cada equipo (una consulta, para juzgar varios llamamientos)."""
     roles: dict[str, set[str]] = {}
-    for r in filas(
-        supabase.table("usuarios_equipos").select("equipo_id, rol_en_equipo").eq("usuario_id", str(user_id)).execute()
-    ):
+    for r in filas(ejecutar(
+        supabase.table("usuarios_equipos").select("equipo_id, rol_en_equipo").eq("usuario_id", str(user_id))
+    )):
         if r.get("equipo_id") and r.get("rol_en_equipo"):
             roles.setdefault(str(r["equipo_id"]), set()).add(r["rol_en_equipo"])
     return roles
@@ -399,7 +401,7 @@ def _no_leidos(supabase, conversacion_id, user_id, ultimo_leido) -> int:
     )
     if ultimo_leido:
         q = q.gt("created_at", str(ultimo_leido))
-    resp = q.limit(1).execute()
+    resp = ejecutar(q.limit(1))
     return int(getattr(resp, "count", None) or 0)
 
 
@@ -434,10 +436,10 @@ def _hilos_vigentes(supabase, auth, hilos: list[dict]) -> list[dict]:
         return []
     try:
         llamamientos = {
-            str(ll["id"]): ll for ll in filas(
+            str(ll["id"]): ll for ll in filas(ejecutar(
                 supabase.table("llamamientos_jugador").select("*")
-                .in_("id", refs).eq("organizacion_id", _org(auth)).execute()
-            )
+                .in_("id", refs).eq("organizacion_id", _org(auth))
+            ))
         }
     except Exception as exc:
         if is_missing_column_error(exc):
@@ -456,10 +458,10 @@ def listar(supabase, auth) -> dict:
     """#general, #avisos y mis hilos de llamamiento (los 20 más recientes) con no leídos."""
     org = _org(auth)
     canales = canales_del_club(supabase, auth) if org and es_miembro_club(supabase, auth) else []
-    mias = filas(
+    mias = filas(ejecutar(
         supabase.table("conversacion_participantes").select("conversacion_id, ultimo_leido")
-        .eq("usuario_id", str(auth.user_id)).execute()
-    )
+        .eq("usuario_id", str(auth.user_id))
+    ))
     leido = {str(p["conversacion_id"]): p.get("ultimo_leido") for p in mias}
     for c in canales:
         cid = str(c["id"])
@@ -470,10 +472,10 @@ def listar(supabase, auth) -> dict:
             leido[cid] = ahora
     ids_canales = {str(c["id"]) for c in canales}
     otros = [cid for cid in leido if cid not in ids_canales]
-    hilos = _hilos_vigentes(supabase, auth, filas(
+    hilos = _hilos_vigentes(supabase, auth, filas(ejecutar(
         supabase.table("conversaciones").select("*").in_("id", otros).eq("organizacion_id", org)
-        .eq("ambito", "llamamiento").order("updated_at", desc=True).limit(MAX_PAGINA).execute()
-    )) if otros and org else []
+        .eq("ambito", "llamamiento").order("updated_at", desc=True).limit(MAX_PAGINA)
+    ))) if otros and org else []
 
     def resumen(c: dict) -> dict:
         ultimo = leido.get(str(c["id"]))
