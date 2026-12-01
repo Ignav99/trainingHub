@@ -694,7 +694,7 @@ export default function PlantillaPage() {
   return (
     <div className="space-y-3">
       {/* Cabecera en una sola fila: título, contadores, buscador y acciones */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="min-w-0">
           <h1 className="text-xl font-bold tracking-tight">Plantilla</h1>
           {mostrarSelectorEquipo && (
@@ -724,27 +724,27 @@ export default function PlantillaPage() {
           </p>
         )}
         <div className="relative ml-auto w-full min-w-0 sm:w-56">
-          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder="Buscar jugador..."
             aria-label="Buscar jugador"
-            className="h-9 w-full rounded-[var(--radius)] border border-border bg-card pl-8 pr-3 text-sm outline-none focus:border-transparent focus:ring-2 focus:ring-primary"
+            className="h-10 w-full rounded-[var(--radius)] border border-border bg-card pl-9 pr-3 text-sm outline-none focus:border-transparent focus:ring-2 focus:ring-primary"
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/base-club"
-            className="inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-sunken"
+            className="inline-flex h-10 items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-sunken"
           >
             <Building2 className="h-4 w-4" />
             Base del club
           </Link>
           <Link
             href="/plantilla/nuevo"
-            className={`inline-flex h-9 items-center gap-2 rounded-[var(--radius)] bg-primary px-3 text-sm font-medium text-white transition-colors hover:bg-primary/90 ${!equipoActivo ? 'pointer-events-none opacity-50' : ''}`}
+            className={`inline-flex h-10 items-center gap-2 rounded-[var(--radius)] bg-primary px-3 text-sm font-medium text-white transition-colors hover:bg-primary/90 ${!equipoActivo ? 'pointer-events-none opacity-50' : ''}`}
           >
             <Plus className="h-4 w-4" />
             Nuevo jugador
@@ -756,7 +756,7 @@ export default function PlantillaPage() {
               aria-expanded={masOpen}
               aria-label="Más acciones"
               onClick={() => setMasOpen((v) => !v)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius)] border border-border bg-card text-foreground hover:bg-sunken"
+              className="inline-flex h-10 w-9 items-center justify-center rounded-[var(--radius)] border border-border bg-card text-foreground hover:bg-sunken"
             >
               <MoreHorizontal className="h-4 w-4" />
             </button>
