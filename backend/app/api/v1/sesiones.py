@@ -232,7 +232,6 @@ from app.models import (
     AsistenciaResumen,
     AsistenciaHistoricoJugador,
     AsistenciaHistoricoResponse,
-    JugadorInvitadoCreate,
     JugadorResponse,
 )
 from app.database import get_supabase
@@ -242,6 +241,7 @@ from app.security.permissions import Permission
 from app.services.pdf_service import generate_sesion_pdf_v2
 from app.services.storage_service import upload_file
 from app.services.audit_service import log_create, log_update, log_delete
+from app.services import sesion_invitados
 from app.services.notification_service import notify_sesion_created
 from app.services.duracion_efectiva import player_session_minutes
 from app.services.rpe_sync import (
@@ -965,6 +965,11 @@ def get_sesion(
             sesion_data["tareas"].append(SesionTareaResponse(**st))
         except Exception as e:
             logger.warning("SesionTareaResponse skip %s: %s", st.get("id"), e)
+
+    # Invitados externos (migración 096): sin la tabla se sirve la sesión como antes.
+    invitados_externos = sesion_invitados.listar(supabase, sesion_id, auth.organizacion_id)
+    if invitados_externos is not None:
+        sesion_data["invitados_externos"] = invitados_externos
 
     return SesionResponse(**normalize_sesion_row(sesion_data))
 
@@ -2815,87 +2820,63 @@ def add_invitado_from_org(
     return AsistenciaResponse(**result)
 
 
-@router.post("/{sesion_id}/invitados/quick-add")
+class SesionInvitadoCreate(BaseModel):
+    """Invitado externo: solo un nombre dentro de la sesión (posición opcional)."""
+
+    nombre: str = Field(..., max_length=200)
+    posicion: Optional[str] = Field(None, max_length=200)
+
+
+@router.post("/{sesion_id}/invitados/quick-add", status_code=status.HTTP_201_CREATED)
 def quick_add_invitado(
     sesion_id: UUID,
-    data: JugadorInvitadoCreate,
+    data: SesionInvitadoCreate,
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
-    """Crea un jugador temporal invitado y lo anade a la sesion (solo sesiones del club)."""
-    exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
+    """Anade un invitado externo (solo nombre) a la sesion. No crea ficha, carga ni historial."""
     supabase = get_supabase()
+    exigir_recurso(supabase, auth, "sesion", sesion_id)
 
-    sesion = contexto_sesion(supabase, str(sesion_id), auth.organizacion_id, auth=auth)
-    equipo_id = sesion["equipo_id"]
+    nombre = sesion_invitados.limpiar_texto(data.nombre, sesion_invitados.MAX_NOMBRE + 1)
+    if not nombre or len(nombre) > sesion_invitados.MAX_NOMBRE:
+        raise HTTPException(
+            status_code=422,
+            detail=f"El nombre es obligatorio y admite hasta {sesion_invitados.MAX_NOMBRE} caracteres",
+        )
+    posicion = sesion_invitados.limpiar_texto(data.posicion, sesion_invitados.MAX_POSICION + 1)
+    if posicion and len(posicion) > sesion_invitados.MAX_POSICION:
+        raise HTTPException(
+            status_code=422,
+            detail=f"La posición admite hasta {sesion_invitados.MAX_POSICION} caracteres",
+        )
 
-    # Create the guest jugador (tipología: invitado / prueba / juvenil)
-    tipo = getattr(data.tipo_jugador, "value", None) or str(data.tipo_jugador or "invitado")
-    ficha_defaults = {"plantilla": "completa", "juvenil": "pre_ficha", "prueba": "pre_ficha", "invitado": "minima"}
-    ficha = getattr(getattr(data, "ficha_estado", None), "value", None) or ficha_defaults.get(tipo, "minima")
-
-    jugador_data = {
-        "nombre": data.nombre,
-        "apellidos": data.apellidos,
-        "posicion_principal": data.posicion_principal.value,
-        "nivel_tecnico": data.nivel_tecnico,
-        "nivel_tactico": data.nivel_tactico,
-        "nivel_fisico": data.nivel_fisico,
-        "nivel_mental": data.nivel_mental,
-        "notas": data.notas,
-        "equipo_id": equipo_id,
-        "es_invitado": tipo != "plantilla",
-        "tipo_jugador": tipo,
-        "ficha_estado": ficha,
-        "es_convocable": tipo != "invitado",
-        "estado": "activo",
-        "pierna_dominante": "derecha",
-        "posiciones_secundarias": [],
-    }
-    if getattr(data, "equipo_origen_id", None):
-        jugador_data["equipo_origen_id"] = str(data.equipo_origen_id)
-
-    try:
-        jug_response = supabase.table("jugadores").insert(jugador_data).execute()
-    except Exception:
-        # Compat si aún no se aplicó migración 059
-        legacy = {k: v for k, v in jugador_data.items() if k not in ("tipo_jugador", "ficha_estado", "fecha_fin_prueba")}
-        jug_response = supabase.table("jugadores").insert(legacy).execute()
-
-    if not jug_response.data:
-        raise HTTPException(status_code=400, detail="Error al crear jugador invitado")
-
-    jugador = jug_response.data[0]
-
-    # Create asistencia
-    asist_data = {
+    invitado = sesion_invitados.crear(
+        supabase, sesion_id, auth.organizacion_id, auth.user_id, nombre, posicion,
+    )
+    log_create(auth.user_id, "invitado_sesion", invitado["id"], {
         "sesion_id": str(sesion_id),
-        "jugador_id": jugador["id"],
-        "presente": True,
-    }
-    asist_response = supabase.table("asistencias_sesion").insert(asist_data).execute()
-
-    if not asist_response.data:
-        raise HTTPException(status_code=400, detail="Error al registrar asistencia")
-
-    asistencia = asist_response.data[0]
-    asistencia["jugador"] = {
-        "id": jugador["id"],
-        "nombre": jugador.get("nombre"),
-        "apellidos": jugador.get("apellidos"),
-        "dorsal": jugador.get("dorsal"),
-        "posicion_principal": jugador.get("posicion_principal"),
-    }
-
-    log_create(auth.user_id, "invitado_sesion", asistencia["id"], {
-        "sesion_id": str(sesion_id),
-        "jugador_id": jugador["id"],
-        "tipo": "quick_add",
+        "nombre": nombre,
+        "tipo": "externo",
     })
+    return invitado
 
-    return {
-        "jugador": jugador,
-        "asistencia": asistencia,
-    }
+
+@router.delete("/{sesion_id}/invitados-externos/{invitado_id}")
+def delete_invitado_externo(
+    sesion_id: UUID,
+    invitado_id: UUID,
+    auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
+):
+    """Quita un invitado externo de la sesion."""
+    supabase = get_supabase()
+    exigir_recurso(supabase, auth, "sesion", sesion_id)
+    borrado = sesion_invitados.borrar(supabase, sesion_id, auth.organizacion_id, invitado_id)
+    log_delete(auth.user_id, "invitado_sesion", borrado["id"], {
+        "sesion_id": str(sesion_id),
+        "nombre": borrado.get("nombre"),
+        "tipo": "externo",
+    })
+    return {"ok": True, "id": borrado["id"]}
 
 
 # ============ AI Session Design Chat ============

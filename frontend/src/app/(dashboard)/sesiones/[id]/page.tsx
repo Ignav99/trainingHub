@@ -60,6 +60,8 @@ import { SesionDefinirForm } from '@/components/sesiones/SesionDefinirForm'
 import { SesionMaterialMinimo } from '@/components/sesiones/SesionMaterialMinimo'
 import { SesionBloquesPanel } from '@/components/sesiones/SesionBloquesPanel'
 import { ConvocatoriaSesionCal } from '@/components/sesiones/ConvocatoriaSesionCal'
+import { InvitadosExternosLista } from '@/components/sesiones/InvitadosExternosLista'
+import { conInvitado, prepararInvitado, sinInvitado } from '@/lib/invitadosExternos'
 import { OtrosEquiposPicker, baseDesdeJugador } from '@/components/llamamientos/OtrosEquiposPicker'
 import { useBaseClub } from '@/lib/hooks/useLlamamientos'
 import type { BaseJugadorItem } from '@/lib/llamamientos'
@@ -92,7 +94,7 @@ import { entrenamientosMargenApi } from '@/lib/api/entrenamientosMargen'
 import { suggestAttendanceFromDisponibilidad, isPlantilla, isFilial, resolveTipoJugador, splitSesionAsistenciaRoster, TIPO_JUGADOR_LABELS } from '@/lib/jugadorTipo'
 import { MOTIVOS_AUSENCIA as MOTIVOS_AUSENCIA_CATALOGO } from '@/lib/catalogos/canonico'
 import { MostrarFilialToggle } from '@/components/jugadores/MostrarFilialToggle'
-import type { CargaJugador } from '@/types'
+import type { CargaJugador, InvitadoExterno } from '@/types'
 import { MATCH_DAYS as MATCH_DAYS_CATALOG, DIAS_CARGA } from '@/lib/catalogos/canonico'
 import { TaskPickerDialog } from '@/components/tareas/TaskPickerDialog'
 import MargenPanel from '@/components/margen/MargenPanel'
@@ -258,6 +260,11 @@ export default function SesionDetailPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sesionData])
 
+  // Invitados externos: vienen del GET de la sesión (null si la migración 096 no está aplicada).
+  useEffect(() => {
+    if (sesionData) setInvitadosExternos(sesionData.invitados_externos ?? [])
+  }, [sesionData])
+
   // Action states
   const [deleting, setDeleting] = useState(false)
   const [generatingPdf, setGeneratingPdf] = useState(false)
@@ -304,11 +311,10 @@ export default function SesionDetailPage() {
   const [orgJugadoresLoading, setOrgJugadoresLoading] = useState(false)
   const [orgSearchQuery, setOrgSearchQuery] = useState('')
   const [addingInvitado, setAddingInvitado] = useState(false)
-  const [quickAddForm, setQuickAddForm] = useState({
-    nombre: '',
-    apellidos: '',
-    posicion_principal: 'MC',
-  })
+  // Invitados externos: solo un nombre dentro de la sesión (sin ficha, carga ni historial).
+  const [quickAddForm, setQuickAddForm] = useState({ nombre: '', posicion: '' })
+  const [invitadosExternos, setInvitadosExternos] = useState<InvitadoExterno[]>([])
+  const [quitandoInvitado, setQuitandoInvitado] = useState<string | null>(null)
 
   // Jugadores de otros equipos del club: procedencia en la lista y selector con llamamientos.
   type ConEquipos = { equipos?: { nombre?: string | null; categoria?: string | null } | null }
@@ -1149,28 +1155,35 @@ export default function SesionDetailPage() {
   }
 
   const handleQuickAddGuest = async () => {
-    if (!quickAddForm.nombre.trim()) return
+    const datos = prepararInvitado(quickAddForm.nombre, quickAddForm.posicion)
+    if (!datos.ok) {
+      toast.error(datos.error)
+      return
+    }
     setAddingInvitado(true)
     try {
-      const result = await sesionesApi.quickAddGuest(sesionId, {
-        nombre: quickAddForm.nombre.trim(),
-        apellidos: quickAddForm.apellidos.trim(),
-        posicion_principal: quickAddForm.posicion_principal,
-      })
-      // Add to local lists
-      setJugadores((prev) => [...prev, result.jugador])
-      setAsistencias((prev) => {
-        const next = new Map(prev)
-        next.set(result.jugador.id, { presente: true, tipo_participacion: ['sesion'] })
-        return next
-      })
+      const creado = await sesionesApi.quickAddGuest(sesionId, { nombre: datos.nombre, posicion: datos.posicion })
+      setInvitadosExternos((prev) => conInvitado(prev, creado))
       setQuickAddDialogOpen(false)
-      setQuickAddForm({ nombre: '', apellidos: '', posicion_principal: 'MC' })
+      setQuickAddForm({ nombre: '', posicion: '' })
     } catch (err: any) {
-      console.error('Error quick-adding guest:', err)
-      toast.error(err?.message || 'Error al crear jugador')
+      console.error('Error adding guest:', err)
+      toast.error(err?.message || 'No se pudo añadir el invitado')
     } finally {
       setAddingInvitado(false)
+    }
+  }
+
+  const handleQuitarInvitado = async (invitadoId: string) => {
+    setQuitandoInvitado(invitadoId)
+    try {
+      await sesionesApi.removeGuest(sesionId, invitadoId)
+      setInvitadosExternos((prev) => sinInvitado(prev, invitadoId))
+    } catch (err: any) {
+      console.error('Error removing guest:', err)
+      toast.error(err?.message || 'No se pudo quitar el invitado')
+    } finally {
+      setQuitandoInvitado(null)
     }
   }
 
@@ -1832,6 +1845,9 @@ export default function SesionDetailPage() {
                         loadOrgJugadores()
                       }}
                       onManual={() => setQuickAddDialogOpen(true)}
+                      invitadosExternos={invitadosExternos}
+                      quitandoInvitado={quitandoInvitado}
+                      onQuitarInvitado={handleQuitarInvitado}
                       procedenciaDe={procedenciaDe}
                     />
                   }
@@ -2038,6 +2054,12 @@ export default function SesionDetailPage() {
                   )}
 
                   {/* Invitados section */}
+                  <InvitadosExternosLista
+                    className="mt-4"
+                    invitados={invitadosExternos}
+                    quitando={quitandoInvitado}
+                    onQuitar={handleQuitarInvitado}
+                  />
                   <div className="border-t pt-4 mt-4">
                     <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
                       <Plus className="h-4 w-4" />
@@ -2056,12 +2078,13 @@ export default function SesionDetailPage() {
                         De otro equipo
                       </Button>
                       <Button
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
+                        className="text-muted-foreground"
                         onClick={() => setQuickAddDialogOpen(true)}
                       >
                         <Plus className="h-4 w-4 mr-1" />
-                        Jugador manual
+                        Añadir invitado
                       </Button>
                     </div>
                   </div>
@@ -2263,58 +2286,54 @@ export default function SesionDetailPage() {
       <Dialog open={quickAddDialogOpen} onOpenChange={setQuickAddDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Anadir jugador manual</DialogTitle>
-            <DialogDescription>Crea un jugador temporal para esta sesion (pruebas, invitados, etc.)</DialogDescription>
+            <DialogTitle>Añadir invitado</DialogTitle>
+            <DialogDescription>
+              Solo un nombre dentro de esta sesión. No se guarda ficha, carga ni historial: si viene a otra sesión, se vuelve a añadir.
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-2">
+          <form
+            id="form-invitado-externo"
+            className="space-y-4 py-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!addingInvitado) void handleQuickAddGuest()
+            }}
+          >
             <div>
-              <label className="text-sm font-medium mb-1 block">Nombre *</label>
+              <label htmlFor="invitado-nombre" className="text-sm font-medium mb-1 block">Nombre *</label>
               <Input
+                id="invitado-nombre"
                 value={quickAddForm.nombre}
+                maxLength={80}
+                autoFocus
                 onChange={(e) => setQuickAddForm((f) => ({ ...f, nombre: e.target.value }))}
-                placeholder="Nombre del jugador"
+                placeholder="Nombre del invitado"
               />
             </div>
             <div>
-              <label className="text-sm font-medium mb-1 block">Apellidos</label>
+              <label htmlFor="invitado-posicion" className="text-sm font-medium mb-1 block">Posición (opcional)</label>
               <Input
-                value={quickAddForm.apellidos}
-                onChange={(e) => setQuickAddForm((f) => ({ ...f, apellidos: e.target.value }))}
-                placeholder="Apellidos"
+                id="invitado-posicion"
+                value={quickAddForm.posicion}
+                maxLength={40}
+                onChange={(e) => setQuickAddForm((f) => ({ ...f, posicion: e.target.value }))}
+                placeholder="Ej. Portero, Lateral, Delantero"
               />
             </div>
-            <div>
-              <label className="text-sm font-medium mb-1 block">Posicion</label>
-              <select
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                value={quickAddForm.posicion_principal}
-                onChange={(e) => setQuickAddForm((f) => ({ ...f, posicion_principal: e.target.value }))}
-              >
-                <option value="POR">Portero</option>
-                <option value="DFC">Defensa Central</option>
-                <option value="LTD">Lateral Derecho</option>
-                <option value="LTI">Lateral Izquierdo</option>
-                <option value="MCD">Mediocentro Defensivo</option>
-                <option value="MC">Mediocentro</option>
-                <option value="MCO">Mediocentro Ofensivo</option>
-                <option value="EXD">Extremo Derecho</option>
-                <option value="EXI">Extremo Izquierdo</option>
-                <option value="DC">Delantero Centro</option>
-              </select>
-            </div>
-          </div>
+          </form>
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setQuickAddDialogOpen(false)}>
               Cancelar
             </Button>
             <Button
-              onClick={handleQuickAddGuest}
+              type="submit"
+              form="form-invitado-externo"
               disabled={addingInvitado || !quickAddForm.nombre.trim()}
             >
               {addingInvitado ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Plus className="h-4 w-4 mr-1" />}
-              Anadir
+              Añadir
             </Button>
           </DialogFooter>
         </DialogContent>

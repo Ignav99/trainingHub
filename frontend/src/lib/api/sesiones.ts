@@ -12,7 +12,7 @@ import {
   AsistenciaResumen,
   SugerirEquiposResponse,
   FormacionEquipos,
-  Jugador,
+  InvitadoExterno,
   PorteroTarea,
   PorteroTareaCreate,
 } from '@/types'
@@ -359,17 +359,16 @@ export const sesionesApi = {
     return api.post<Asistencia>(`/sesiones/${sesionId}/invitados/from-org`, { jugador_id: jugadorId })
   },
 
+  /** Invitado externo: solo un nombre dentro de la sesión (no crea ficha, carga ni historial). */
   async quickAddGuest(sesionId: string, data: {
     nombre: string
-    apellidos?: string
-    posicion_principal?: string
-    nivel_tecnico?: number
-    nivel_tactico?: number
-    nivel_fisico?: number
-    nivel_mental?: number
-    notas?: string
-  }): Promise<{ jugador: Jugador; asistencia: Asistencia }> {
-    return api.post<{ jugador: Jugador; asistencia: Asistencia }>(`/sesiones/${sesionId}/invitados/quick-add`, data)
+    posicion?: string | null
+  }): Promise<InvitadoExterno> {
+    return api.post<InvitadoExterno>(`/sesiones/${sesionId}/invitados/quick-add`, data)
+  },
+
+  async removeGuest(sesionId: string, invitadoId: string): Promise<void> {
+    return api.delete(`/sesiones/${sesionId}/invitados-externos/${invitadoId}`)
   },
 
   // Create task from scratch in session
