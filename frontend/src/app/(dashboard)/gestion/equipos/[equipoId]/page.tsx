@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import useSWR from 'swr'
 import { ArrowLeft, LayoutDashboard, Users, UserCog, ClipboardList, Calendar, Loader2 } from 'lucide-react'
+import { BotonVolver } from '@/components/ui/BotonVolver'
 import type { EquipoDetalle } from '@/lib/api/clubAdmin'
 import ResumenTab from './components/ResumenTab'
 import PlantillaTab from './components/PlantillaTab'
@@ -55,12 +56,7 @@ export default function EquipoDetallePage() {
     <div className="min-h-screen bg-gray-50/50">
       <div className="bg-white border-b px-4 sm:px-6 py-4">
         <div className="max-w-7xl [[data-banda=plegada]_&]:max-w-none mx-auto">
-          <button
-            onClick={() => router.push('/gestion?tab=equipos')}
-            className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-2"
-          >
-            <ArrowLeft className="h-4 w-4" /> Volver a Equipos
-          </button>
+          <BotonVolver href="/gestion?tab=equipos" etiqueta="Equipos" className="mb-1" />
           <h1 className="text-2xl font-bold">{equipo.nombre}</h1>
           {equipo.categoria && (
             <p className="text-sm text-muted-foreground">

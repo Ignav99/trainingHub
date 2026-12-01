@@ -3,7 +3,7 @@
  * Lógica pura: se prueba con node --test.
  */
 
-export type PestanaHub = 'mensajes' | 'llamamientos'
+export type PestanaHub = 'mensajes' | 'llamamientos' | 'pagina'
 
 export interface DestinoHub {
   tab: PestanaHub

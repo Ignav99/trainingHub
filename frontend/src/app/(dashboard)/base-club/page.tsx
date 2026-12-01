@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { BotonVolver } from '@/components/ui/BotonVolver'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuthStore } from '@/stores/authStore'
 import { useEquipoStore } from '@/stores/equipoStore'
@@ -47,9 +48,10 @@ export default function BaseClubPage() {
   const hayFiltros = JSON.stringify(filtros) !== JSON.stringify(FILTROS_VACIOS)
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 [[data-banda=plegada]_&]:max-w-none">
+    <div className="mx-auto max-w-6xl space-y-6 [[data-banda=plegada]_&]:max-w-none">
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
+          <BotonVolver href="/plantilla" etiqueta="Plantilla" className="mb-1" />
           <h1 className="cal-titulo text-2xl text-foreground">Base del club</h1>
           <p className="text-sm text-muted-foreground">Todos los jugadores del club. Pide a su mister los que necesites.</p>
         </div>
@@ -60,7 +62,7 @@ export default function BaseClubPage() {
         )}
       </header>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3">
         <label className="relative min-w-[12rem] flex-1">
           <span className="sr-only">Buscar jugador</span>
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

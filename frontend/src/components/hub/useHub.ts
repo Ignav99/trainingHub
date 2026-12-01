@@ -4,6 +4,8 @@ import { useAuthStore } from '@/stores/authStore'
 import { useNoLeidos } from '@/lib/hooks/useComunicacion'
 import { usePendientesLlamamientos } from '@/lib/hooks/useLlamamientos'
 import { tieneCanalClub } from '@/lib/comunicacion'
+import { hubVisible, type CapacidadesHub } from '@/lib/hubPestanas'
+import { usePinsHub } from '@/stores/pinsHubStore'
 
 /** Roles con club.canal: ven Mensajes y sondean el contador. */
 export function useTieneCanalClub(): boolean {
@@ -26,9 +28,16 @@ export function useHayLlamamientos(): number {
   return usePendientesLlamamientos(useTieneLlamamientos())
 }
 
-/** El hub existe solo si hay algo que mostrar: jugador y tutor no lo ven. */
-export function useHubVisible(): boolean {
+/** Capacidades del usuario: mensajes, llamamientos y comentarios de la página actual. */
+export function useCapacidadesHub(): CapacidadesHub {
   const canal = useTieneCanalClub()
   const llamamientos = useTieneLlamamientos()
-  return canal || llamamientos
+  const pagina = usePinsHub((s) => s.activo)
+  return { canal, llamamientos, pagina }
+}
+
+/** El hub existe si hay algo que mostrar: jugador y tutor no lo ven (salvo comentarios de página). */
+export function useHubVisible(): boolean {
+  const c = useCapacidadesHub()
+  return hubVisible(c)
 }

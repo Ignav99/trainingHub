@@ -6,6 +6,7 @@ import { mutate } from 'swr'
 import { Bell, Check, CheckCheck, Trash2 } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import { BotonVolver } from '@/components/ui/BotonVolver'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { notificacionesApi, type AmbitoNotificaciones } from '@/lib/api/notificaciones'
@@ -77,6 +78,7 @@ export default function NotificacionesPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
+      <BotonVolver href="/" className="mb-1" />
       <PageHeader
         title="Notificaciones"
         description="Menciones, tareas y respuestas del staff, y los avisos automáticos del equipo."

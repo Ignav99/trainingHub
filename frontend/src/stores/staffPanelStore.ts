@@ -6,8 +6,10 @@ interface StaffPanelState {
   abierto: boolean
   vista: VistaPanelStaff
   postId: string | null
-  abrir: (vista?: VistaPanelStaff) => void
-  verHilo: (postId: string) => void
+  /** Llegó por una ruta antigua (/tablero) redirigida a «/». */
+  desdeRedireccion: boolean
+  abrir: (vista?: VistaPanelStaff, desdeRedireccion?: boolean) => void
+  verHilo: (postId: string, desdeRedireccion?: boolean) => void
   cerrarHilo: () => void
   setVista: (vista: VistaPanelStaff) => void
   cerrar: () => void
@@ -17,11 +19,12 @@ export const useStaffPanel = create<StaffPanelState>()((set) => ({
   abierto: false,
   vista: 'pendiente',
   postId: null,
-  abrir: (vista = 'pendiente') => set({ abierto: true, vista, postId: null }),
-  verHilo: (postId) => set({ abierto: true, postId }),
+  desdeRedireccion: false,
+  abrir: (vista = 'pendiente', desdeRedireccion = false) => set({ abierto: true, vista, postId: null, desdeRedireccion }),
+  verHilo: (postId, desdeRedireccion = false) => set({ abierto: true, postId, desdeRedireccion }),
   cerrarHilo: () => set({ postId: null }),
   setVista: (vista) => set({ vista, postId: null }),
-  cerrar: () => set({ abierto: false, postId: null }),
+  cerrar: () => set({ abierto: false, postId: null, desdeRedireccion: false }),
 }))
 
 const HILO_RE = /^\/tablero\?(?:.*&)?post=([0-9a-f-]{36})/i

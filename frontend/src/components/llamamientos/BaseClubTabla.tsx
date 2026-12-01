@@ -60,7 +60,7 @@ export function BaseClubTabla({ jugadores, equipoActivoId, fichaLibre, onPedir }
     const a = accionBase(j, equipoActivoId)
     return fichaLibre || a === 'propio' || a === 'llamado'
   }
-  const cab = 'h-9 px-2 text-xs font-semibold text-muted-foreground [font-stretch:75%]'
+  const cab = 'h-10 px-3 text-xs font-semibold text-muted-foreground [font-stretch:75%]'
 
   return (
     <>
@@ -79,17 +79,17 @@ export function BaseClubTabla({ jugadores, equipoActivoId, fichaLibre, onPedir }
           <tbody>
             {jugadores.map((j) => (
               <tr key={j.id} className="h-11 border-b border-border last:border-b-0">
-                <td className="px-2">
+                <td className="px-3">
                   <span className="flex min-w-0 items-center gap-2">
                     <PlayerAvatar player={j} size="sm" preferDorsalFallback />
                     <Nombre j={j} abre={abre(j)} />
                     <Disponibilidad disponible={j.disponible} />
                   </span>
                 </td>
-                <td className="px-2">{j.posicion_principal ?? '–'}</td>
-                <td className="px-2 text-right tabular-nums">{j.anio_nacimiento ?? '–'}</td>
-                <td className="px-2"><Procedencia equipo={j.equipo} className="text-sm" /></td>
-                <td className="whitespace-nowrap px-2 text-right">
+                <td className="px-3">{j.posicion_principal ?? '–'}</td>
+                <td className="px-3 text-right tabular-nums">{j.anio_nacimiento ?? '–'}</td>
+                <td className="px-3"><Procedencia equipo={j.equipo} className="text-sm" /></td>
+                <td className="whitespace-nowrap px-3 text-right">
                   <Accion j={j} equipoActivoId={equipoActivoId} onPedir={onPedir} />
                 </td>
               </tr>

@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import useSWR, { mutate } from 'swr'
+import { BotonVolver } from '@/components/ui/BotonVolver'
 import {
   ArrowLeft,
   Edit,
@@ -315,9 +316,7 @@ export default function JugadorDetailPage() {
       {/* Header */}
       {cal ? (
         <>
-          <nav className="mb-2 text-sm text-muted-foreground" aria-label="Ruta">
-            <Link href="/plantilla" className="hover:text-foreground">Plantilla</Link>
-          </nav>
+          <BotonVolver href="/plantilla" etiqueta="Plantilla" className="mb-1" />
           <JugadorCabeceraCal
             jugador={jugador}
             amarillas={amarillasCabecera}

@@ -312,14 +312,14 @@ export function PlantillaTablaCal({
     jugadores: jugadores.filter((j) => zonaDe(j) === g.zona),
   })).filter((g) => g.jugadores.length > 0)
 
-  const cab = 'h-8 px-2 text-xs font-semibold text-muted-foreground [font-stretch:75%]'
-  const cifra = 'px-2 text-right tabular-nums'
+  const cab = 'h-10 px-3 text-xs font-semibold text-muted-foreground [font-stretch:75%]'
+  const cifra = 'px-3 text-right tabular-nums'
   const columnas = 15
 
   return (
     <div className="space-y-3">
       <div className="cal-linea overflow-x-auto bg-card">
-        <table className="w-full min-w-[1080px] border-collapse text-sm">
+        <table className="w-full min-w-[1180px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-border">
               <th scope="col" className={`${cab} text-left`}>Jugador</th>
@@ -344,7 +344,7 @@ export function PlantillaTablaCal({
           {grupos.map((g) => (
             <tbody key={g.zona}>
               <tr className="border-b border-border bg-sunken">
-                <th scope="colgroup" colSpan={columnas} className="h-7 px-3 [@media(pointer:coarse)]:h-9 text-left font-normal">
+                <th scope="colgroup" colSpan={columnas} className="h-9 px-3 [@media(pointer:coarse)]:h-10 text-left font-normal">
                   <span className="cal-rotulo">{g.rotulo}</span>
                   <span className="ml-2 text-xs tabular-nums text-muted-foreground">{g.jugadores.length}</span>
                 </th>
@@ -381,9 +381,9 @@ export function PlantillaTablaCal({
                       router.prefetch(destino)
                       prefetchRecord(`/jugadores/${j.id}`)
                     }}
-                    className="h-10 cursor-pointer [@media(pointer:coarse)]:h-[52px] border-b border-border last:border-b-0 hover:bg-sunken focus-within:bg-sunken"
+                    className="h-11 cursor-pointer [@media(pointer:coarse)]:h-[52px] border-b border-border last:border-b-0 hover:bg-sunken focus-within:bg-sunken"
                   >
-                    <td className="px-2">
+                    <td className="px-3">
                       <div className="flex items-center gap-3">
                         <Ficha dorsal={j.dorsal} estado={est.ficha} size="xl" fotoUrl={j.foto_url} label={nombre} className="mr-1" />
                         <Link
@@ -406,7 +406,7 @@ export function PlantillaTablaCal({
                         )}
                       </div>
                     </td>
-                    <td className="px-2">
+                    <td className="px-3">
                       <span className="inline-flex items-center gap-2 font-mono text-xs">
                         {meta && (
                           <span
@@ -418,7 +418,7 @@ export function PlantillaTablaCal({
                         {j.posicion_principal}
                       </span>
                     </td>
-                    <td className="w-px whitespace-nowrap px-2" title={tituloEstado(j, est.texto, amarillas, rojas, cumple, apercibido, sancion.restantes)}>
+                    <td className="w-px whitespace-nowrap px-3" title={tituloEstado(j, est.texto, amarillas, rojas, cumple, apercibido, sancion.restantes)}>
                       <span className="inline-flex items-center gap-1.5">
                         {est.texto === 'disponible' ? (
                           <Estado tipo="disponible" className="shrink-0 px-0.5">
@@ -473,10 +473,10 @@ export function PlantillaTablaCal({
                     <td className={cifra}>
                       {asistencias > 0 ? asistencias : <span className="text-muted-foreground">–</span>}
                     </td>
-                    <td className="px-2">
+                    <td className="px-3">
                       {racha.length > 0 ? <FormGuide racha={racha} /> : <span className="text-muted-foreground">–</span>}
                     </td>
-                    <td className="px-2" title={rinde ? `${rinde.partidos} partidos con nota` : 'Sin dos notas de partido'}>
+                    <td className="px-3" title={rinde ? `${rinde.partidos} partidos con nota` : 'Sin dos notas de partido'}>
                       {rinde ? (
                         <span className="inline-flex items-baseline gap-1.5">
                           <span className={`font-semibold ${tonoRinde(rinde.tono)}`}>{rinde.texto}</span>
@@ -490,7 +490,7 @@ export function PlantillaTablaCal({
                         <span className="text-muted-foreground">–</span>
                       )}
                     </td>
-                    <td className="px-2">
+                    <td className="px-3">
                       {perfil.kind === 'clase' ? (
                         <span className="font-semibold">{perfil.texto}</span>
                       ) : perfil.kind === 'media' ? (
