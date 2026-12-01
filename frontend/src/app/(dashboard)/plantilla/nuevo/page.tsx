@@ -12,6 +12,7 @@ import {
   AlertCircle,
   Users
 } from 'lucide-react'
+import { BotonVolver } from '@/components/ui/BotonVolver'
 import { CardGridSkeleton } from '@/components/ui/page-skeletons'
 import { jugadoresApi, JugadorCreate, POSICIONES } from '@/lib/api/jugadores'
 import { useEquipoStore } from '@/stores/equipoStore'
@@ -153,17 +154,10 @@ export default function NuevoJugadorPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4">
-        <Link
-          href="/plantilla"
-          className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-        >
-          <ArrowLeft className="h-5 w-5 text-gray-500" />
-        </Link>
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Nuevo Jugador</h1>
-          <p className="text-gray-500">Añade un jugador a tu plantilla</p>
-        </div>
+      <div>
+        <BotonVolver href="/plantilla" />
+        <h1 className="text-2xl font-bold text-gray-900">Nuevo Jugador</h1>
+        <p className="text-gray-500">Añade un jugador a tu plantilla</p>
       </div>
 
       {/* Error */}

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { BotonVolver } from '@/components/ui/BotonVolver'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuthStore } from '@/stores/authStore'
 import { useEquipoStore } from '@/stores/equipoStore'
@@ -50,6 +51,7 @@ export default function BaseClubPage() {
     <div className="mx-auto max-w-6xl space-y-6 [[data-banda=plegada]_&]:max-w-none">
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
+          <BotonVolver href="/plantilla" etiqueta="Plantilla" className="mb-1" />
           <h1 className="cal-titulo text-2xl text-foreground">Base del club</h1>
           <p className="text-sm text-muted-foreground">Todos los jugadores del club. Pide a su mister los que necesites.</p>
         </div>
