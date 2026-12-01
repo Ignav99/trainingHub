@@ -104,6 +104,10 @@ export default function NuevaSesionPage() {
   const microcicloIdFromQuery = searchParams.get('microciclo_id')
   const planPartidoIdFromQuery = searchParams.get('plan_partido_id')
   const fechaFromQuery = searchParams.get('fecha')
+  const matchDayParam = searchParams.get('match_day')
+  const matchDayFromQuery = matchDayParam && /^MD([+-][1-5])?$/.test(matchDayParam)
+    ? (matchDayParam as import('@/types').MatchDay)
+    : null
   const { equipoActivo } = useEquipoStore()
 
   const [loading, setLoading] = useState(false)
@@ -117,7 +121,7 @@ export default function NuevaSesionPage() {
     titulo: '',
     fecha: fechaFromQuery || new Date().toISOString().split('T')[0],
     equipo_id: '', // TODO: Obtener del contexto
-    match_day: 'MD-3',
+    match_day: matchDayFromQuery || 'MD-3',
     rival: '',
     rival_id: undefined,
     competicion: 'liga',
@@ -159,7 +163,7 @@ export default function NuevaSesionPage() {
   // Contexto desde microciclo/plan
   const [microcicloContexto, setMicrocicloContexto] = useState<Microciclo | null>(null)
   const [planContexto, setPlanContexto] = useState<PlanPartido | null>(null)
-  const matchDayTouched = useRef(false)
+  const matchDayTouched = useRef(Boolean(matchDayFromQuery))
   const contextoTouched = useRef(false)
   const rivalTouched = useRef(false)
   const creatingRef = useRef(false)
