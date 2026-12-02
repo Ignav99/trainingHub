@@ -82,7 +82,7 @@ _DB_COLUMNS = {
     "nivel_tecnico_comentario", "nivel_tactico_comentario",
     "nivel_fisico_comentario", "nivel_mental_comentario",
     "estado", "fecha_lesion", "fecha_vuelta_estimada", "motivo_baja",
-    "es_capitan", "es_convocable", "es_portero", "es_invitado",
+    "es_capitan", "es_convocable", "es_portero", "es_invitado", "convocable_superior",
     "tipo_jugador", "ficha_estado", "fecha_fin_prueba",
     "notas", "foto_url",
     "equipo_id", "equipo_origen_id",

@@ -199,6 +199,7 @@ export default function JugadorDetailPage() {
         nivel_mental_comentario: jugador.nivel_mental_comentario,
         es_capitan: jugador.es_capitan,
         es_convocable: jugador.es_convocable,
+        convocable_superior: jugador.convocable_superior ?? false,
         notas: jugador.notas,
       })
     }
@@ -243,6 +244,10 @@ export default function JugadorDetailPage() {
       }
       // Confirmación en segundo plano de todo lo que se corrigió a mano.
       if (cambiaEquipo) void mutate(claveAfectadaPorTraslado)
+      // La casilla "convocable" cambia a quién ofrece la Base del club.
+      if ('convocable_superior' in resto && resto.convocable_superior !== original.convocable_superior) {
+        void mutate((k: unknown) => typeof k === 'string' && k.indexOf('/club/base-jugadores') !== -1)
+      }
       invalidateJugadores()
       setIsEditing(false)
       toast.success('Cambios guardados')
@@ -595,6 +600,11 @@ export default function JugadorDetailPage() {
                 </span>
                 <span className="text-gray-500">{pos?.nombre}</span>
               </div>
+              {jugador.convocable_superior && (
+                <p className="mt-2 inline-block rounded-full border border-gray-200 px-2.5 py-0.5 text-xs text-gray-600">
+                  Convocable a categorías superiores
+                </p>
+              )}
             </div>
 
             {/* Estado */}
@@ -938,6 +948,21 @@ export default function JugadorDetailPage() {
                   <span className="text-sm">Convocable</span>
                 </label>
               </div>
+
+              <label className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={formData.convocable_superior === true}
+                  onChange={(e) => setFormData({ ...formData, convocable_superior: e.target.checked })}
+                  className="mt-0.5 w-4 h-4 text-primary rounded focus:ring-primary"
+                />
+                <span>
+                  <span className="block text-sm">Convocable para categorías superiores</span>
+                  <span className="block text-xs text-gray-500">
+                    Si está marcada, los equipos de nivel superior podrán llamarle si el club lo permite en Gestión → Reglas.
+                  </span>
+                </span>
+              </label>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>

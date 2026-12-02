@@ -12,12 +12,13 @@ from typing import Optional
 
 from fastapi import HTTPException, status
 
+from app.services import reglas_convocatoria
 from app.services.acceso_jugador import equipos_staff, filas
 from app.services.jugador_tipo import resolve_tipo_jugador
 
 _CAMPOS = (
     "id, nombre, apellidos, apodo, foto_url, dorsal, posicion_principal, fecha_nacimiento, "
-    "tipo_jugador, es_invitado, estado, disponibilidad, equipo_id"
+    "tipo_jugador, es_invitado, estado, disponibilidad, equipo_id, convocable_superior"
 )
 
 
@@ -58,11 +59,22 @@ def base_jugadores(supabase, auth, *, busqueda: Optional[str] = None, equipo_id:
             j for j in jugadores
             if texto in _normalizar(f"{j.get('nombre') or ''} {j.get('apellidos') or ''} {j.get('apodo') or ''}")
         ]
+    # Normas del club: con ellas activas, a quien tiene equipo solo se le ofrece lo que sus equipos pueden convocar.
+    mis_equipos = equipos_staff(supabase, auth.user_id)
+    normas = reglas_convocatoria.hay_que_exigir(supabase, auth.organizacion_id) if mis_equipos else None
+    convocable_para: dict[str, list[str]] = {}
+    if normas is not None:
+        visibles = []
+        for j in jugadores:
+            destinos = reglas_convocatoria.equipos_a_los_que_puede_subir(j, mis_equipos, *normas)
+            if destinos:
+                convocable_para[str(j["id"])] = destinos
+                visibles.append(j)
+        jugadores = visibles
     jugadores.sort(key=lambda j: (_normalizar(j.get("apellidos")), _normalizar(j.get("nombre"))))
     total = len(jugadores)
     pagina = jugadores[(page - 1) * limit: page * limit]
 
-    mis_equipos = equipos_staff(supabase, auth.user_id)
     llamados: dict[str, dict] = {}
     if mis_equipos and pagina:
         try:
@@ -100,5 +112,6 @@ def base_jugadores(supabase, auth, *, busqueda: Optional[str] = None, equipo_id:
                        "temporada": equipo.get("temporada"), "activo": equipo.get("activo")},
             "es_de_mi_equipo": str(j["equipo_id"]) in mis_equipos,
             "llamamiento": {k: ll[k] for k in ("id", "estado", "tipo", "fecha_desde", "fecha_hasta")} if ll else None,
+            "convocable_para": convocable_para.get(str(j["id"])) if normas is not None else None,
         })
     return {"data": data, "total": total, "page": page, "limit": limit}

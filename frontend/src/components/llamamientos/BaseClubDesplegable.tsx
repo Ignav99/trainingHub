@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState, type ComponentProps } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useBaseClub } from '@/lib/hooks/useLlamamientos'
-import { equiposDeLaBase, type BaseJugadorItem } from '@/lib/llamamientos'
+import { equiposDeLaBase, esConvocableParaEquipo, type BaseJugadorItem } from '@/lib/llamamientos'
 import { cn } from '@/lib/utils'
 import { OtrosEquiposPicker } from './OtrosEquiposPicker'
 
@@ -19,9 +19,11 @@ export function BaseClubDesplegable({ admite, ...picker }: Props) {
   const base = useBaseClub()
   const equipos = useMemo(() => equiposDeLaBase(base.data, picker.equipoId), [base.data, picker.equipoId])
   const admiteEquipo = useCallback(
-    (j: BaseJugadorItem) => (!equipo || j.equipo?.id === equipo) && (!admite || admite(j)),
-    [equipo, admite],
+    (j: BaseJugadorItem) => (!equipo || j.equipo?.id === equipo) && esConvocableParaEquipo(j, picker.equipoId) && (!admite || admite(j)),
+    [equipo, admite, picker.equipoId],
   )
+
+  const hayNormas = useMemo(() => (base.data ?? []).some((j) => Array.isArray(j.convocable_para)), [base.data])
 
   return (
     <section aria-label="Base del club" className="border-t-[1.5px] border-line pt-3">
@@ -57,6 +59,11 @@ export function BaseClubDesplegable({ admite, ...picker }: Props) {
             </select>
           </label>
           <OtrosEquiposPicker {...picker} admite={admiteEquipo} />
+          {hayNormas && (
+            <p className="text-xs text-muted-foreground">
+              Solo se ofrecen los jugadores que las normas del club permiten convocar.
+            </p>
+          )}
         </div>
       )}
     </section>

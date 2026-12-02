@@ -3,6 +3,7 @@ import { describe, it } from 'node:test'
 import {
   ESTADO_TEXTO,
   equiposDeLaBase,
+  esConvocableParaEquipo,
   TIPO_TEXTO,
   abierto,
   accionesDisponibles,
@@ -388,5 +389,17 @@ describe('equiposDeLaBase', () => {
   })
   it('sin base devuelve vacío', () => {
     assert.deepEqual(equiposDeLaBase(undefined, 'P'), [])
+  })
+})
+
+describe('esConvocableParaEquipo', () => {
+  it('sin lista (null/ausente) no restringe', () => {
+    assert.equal(esConvocableParaEquipo({}, 'e1'), true)
+    assert.equal(esConvocableParaEquipo({ convocable_para: null }, 'e1'), true)
+  })
+  it('con lista exige que incluya el equipo', () => {
+    assert.equal(esConvocableParaEquipo({ convocable_para: ['e1', 'e2'] }, 'e2'), true)
+    assert.equal(esConvocableParaEquipo({ convocable_para: ['e1'] }, 'e2'), false)
+    assert.equal(esConvocableParaEquipo({ convocable_para: [] }, 'e1'), false)
   })
 })

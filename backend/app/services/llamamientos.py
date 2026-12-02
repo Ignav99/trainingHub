@@ -14,6 +14,7 @@ from datetime import date, datetime, timezone
 from typing import Iterable, Optional
 
 from app.security.permissions import CLUB_ROLE_PERMISSIONS, DEFAULT_PERMISSIONS, Permission
+from app.services import reglas_convocatoria
 from app.services.acceso_jugador import (
     ROLES_CLUB,
     ROLES_NO_STAFF,
@@ -176,6 +177,9 @@ def crear(supabase, auth, datos: dict, *, hoy: date) -> dict:
     origen_id = str(jugador["equipo_id"])
     if origen_id == str(destino["id"]):
         raise LlamamientoError(400, "El jugador ya es de este equipo")
+    normas = reglas_convocatoria.hay_que_exigir(supabase, auth.organizacion_id)
+    if normas is not None and not reglas_convocatoria.puede_subir(jugador, destino["id"], *normas):
+        raise LlamamientoError(403, reglas_convocatoria.DETALLE_SIN_REGLA)
 
     tipo = datos.get("tipo")
     if tipo not in TIPOS:

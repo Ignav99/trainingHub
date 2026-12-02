@@ -95,6 +95,8 @@ class BaseJugadorItem(BaseModel):
     equipo: ResumenEquipo
     es_de_mi_equipo: bool
     llamamiento: Optional[LlamamientoResumen] = None
+    # Ids de MIS equipos que pueden convocarle según las normas del club; None = sin restricción
+    convocable_para: Optional[List[str]] = None
 
 
 class BaseJugadoresResponse(BaseModel):
