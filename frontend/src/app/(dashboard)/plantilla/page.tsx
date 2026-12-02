@@ -692,7 +692,7 @@ export default function PlantillaPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Cabecera en una sola fila: título, contadores, buscador y acciones */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="min-w-0">
@@ -777,6 +777,17 @@ export default function PlantillaPage() {
                     <CalendarPlus className="h-4 w-4" />
                     Nueva temporada
                   </button>
+                  {(isClubAdminRole(user?.rol) || isSuperadminRole(user?.rol)) && (
+                    <Link
+                      role="menuitem"
+                      href="/gestion"
+                      onClick={() => setMasOpen(false)}
+                      className="flex h-10 w-full items-center gap-2 px-3 text-left text-sm hover:bg-sunken"
+                    >
+                      <Users className="h-4 w-4" />
+                      Crear o gestionar equipos
+                    </Link>
+                  )}
                 </div>
               </>
             )}

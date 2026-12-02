@@ -181,6 +181,7 @@ export default function JugadorDetailPage() {
         apodo: jugador.apodo,
         fecha_nacimiento: jugador.fecha_nacimiento,
         dorsal: jugador.dorsal,
+        equipo_id: jugador.equipo_id,
         posicion_principal: jugador.posicion_principal,
         posiciones_secundarias: jugador.posiciones_secundarias,
         pierna_dominante: jugador.pierna_dominante,
@@ -208,7 +209,14 @@ export default function JugadorDetailPage() {
 
     setSaving(true)
     try {
-      await jugadoresApi.update(jugador.id, formData)
+      // El equipo va por su propia ruta (la directiva puede moverlo sin editar el resto de la ficha).
+      const { equipo_id: equipoNuevo, ...resto } = formData
+      const original = jugador as unknown as Record<string, unknown>
+      const hayOtrosCambios = Object.keys(resto).some(
+        (k) => JSON.stringify((resto as Record<string, unknown>)[k] ?? null) !== JSON.stringify(original[k] ?? null),
+      )
+      if (hayOtrosCambios) await jugadoresApi.update(jugador.id, resto)
+      if (equipoNuevo && equipoNuevo !== jugador.equipo_id) await jugadoresApi.moverEquipo(jugador.id, equipoNuevo)
       invalidateJugadores()
       setIsEditing(false)
       toast.success('Cambios guardados')
@@ -805,6 +813,24 @@ export default function JugadorDetailPage() {
                     placeholder="Nombre preferente (opcional)"
                   />
                 </div>
+                {!esAjeno && misEquipos.length > 0 && misEquipos.some((e) => e.id === jugador.equipo_id) && misEquipos.length > 1 && (
+                  <div className="col-span-2">
+                    <label htmlFor="jugador-equipo" className="block text-sm font-medium text-gray-700 mb-1">Equipo</label>
+                    <select
+                      id="jugador-equipo"
+                      value={formData.equipo_id || jugador.equipo_id}
+                      onChange={(e) => setFormData({ ...formData, equipo_id: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                    >
+                      {misEquipos.map((eq) => (
+                        <option key={eq.id} value={eq.id}>
+                          {eq.nombre}{eq.categoria ? ` (${eq.categoria})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-xs text-gray-500">Si cambia de equipo, queda anotado en su trayectoria.</p>
+                  </div>
+                )}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Dorsal</label>
                   <input

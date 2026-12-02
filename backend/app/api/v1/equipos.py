@@ -19,7 +19,7 @@ from app.models import (
 from app.models.temporada import PlantillaTemporadaResponse
 from app.database import get_supabase
 from app.dependencies import require_permission, AuthContext
-from app.security.permissions import DIRECTIVA_CIERRE_TEMPORADA, Permission
+from app.security.permissions import DIRECTIVA_CIERRE_TEMPORADA, ROLES_DIRECTIVA_DEPORTIVA, Permission
 from app.security.license_checker import LicenseChecker
 from app.services.temporadas import (
     activar_si_mas_reciente,
@@ -33,15 +33,20 @@ router = APIRouter()
 
 
 @router.get("", response_model=EquipoListResponse)
-def list_equipos(auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ))):
-    """Lista los equipos a los que el usuario esta vinculado (usuarios_equipos).
+def list_equipos(auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_READ, directiva=DIRECTIVA_CIERRE_TEMPORADA))):
+    """Lista los equipos del usuario (usuarios_equipos).
 
-    Solo el staff de club-admin gestiona todos los equipos de la organizacion,
-    y lo hace desde /club/equipos (panel de gestion), no desde aqui. El staff
-    de un equipo (entrenador, delegado, fisio, etc.) unicamente debe ver los
-    equipos a los que esta realmente asignado.
+    El staff de un equipo (entrenador, delegado, fisio, etc.) unicamente ve los equipos a los que
+    esta realmente asignado. La directiva deportiva ve TODOS los equipos activos del club, tengan
+    o no cuerpo tecnico: asi puede dar de alta y mover jugadores en un equipo sin entrenador.
     """
     supabase = get_supabase()
+
+    if auth.rol_organizacion in ROLES_DIRECTIVA_DEPORTIVA and auth.organizacion_id:
+        todos = supabase.table("equipos").select("*").eq(
+            "organizacion_id", auth.organizacion_id
+        ).eq("activo", True).order("nombre").execute()
+        return EquipoListResponse(data=todos.data or [], total=len(todos.data or []))
 
     membresias = (
         supabase.table("usuarios_equipos")

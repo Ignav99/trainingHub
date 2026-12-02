@@ -261,3 +261,8 @@ class PosicionResponse(BaseModel):
 class PosicionListResponse(BaseModel):
     """Lista de posiciones."""
     data: List[PosicionResponse]
+
+
+class JugadorMoverEquipo(BaseModel):
+    """Cuerpo de ``PUT /jugadores/{id}/equipo``."""
+    equipo_id: UUID

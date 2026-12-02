@@ -106,6 +106,7 @@ from app.models.jugador import (
     JugadorBase,
     JugadorCreate,
     JugadorUpdate,
+    JugadorMoverEquipo,
     JugadorResponse,
     JugadorListResponse,
     JugadorFiltros,
