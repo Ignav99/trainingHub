@@ -57,7 +57,8 @@ import { FORMATIONS } from '@/lib/formations'
 import { SlotPlayerSelect } from '@/components/sesion/SlotPlayerSelect'
 import { isPortero, jugadorZona, type SlotPlayer } from '@/lib/slotPlayerGroups'
 import { cn, formatDate } from '@/lib/utils'
-import { OtrosEquiposPicker, baseDesdeJugador } from '@/components/llamamientos/OtrosEquiposPicker'
+import { baseDesdeJugador } from '@/components/llamamientos/OtrosEquiposPicker'
+import { BaseClubDesplegable } from '@/components/llamamientos/BaseClubDesplegable'
 import type { BaseJugadorItem } from '@/lib/llamamientos'
 import { cleanEstadioNombre, partidoLugarArbitro, splitCampoArbitro } from '@/lib/convocatoriaCartel'
 import {
@@ -410,9 +411,10 @@ export function MatchDetailPanel({
   const filialJugadores = useMemo(
     () =>
       sortJugadoresByPosition(
-        jugadores.filter((j) => isFilial(j) && isOperativamenteConvocable(j))
+        // Solo los del propio equipo: los de otros equipos entran por la Base del club (llamamiento).
+        jugadores.filter((j) => j.equipo_id === equipoActivo?.id && isFilial(j) && isOperativamenteConvocable(j))
       ),
-    [jugadores] // eslint-disable-line react-hooks/exhaustive-deps
+    [jugadores, equipoActivo?.id] // eslint-disable-line react-hooks/exhaustive-deps
   )
   const extraplantillaJugadores = useMemo(
     () =>
@@ -430,7 +432,7 @@ export function MatchDetailPanel({
   const crossTeamJugadores = useMemo(
     () =>
       sortJugadoresByPosition(
-        jugadores.filter((j) => j.equipo_id !== equipoActivo?.id && isPlantilla(j) && isOperativamenteConvocable(j))
+        jugadores.filter((j) => j.equipo_id !== equipoActivo?.id && (isPlantilla(j) || isFilial(j)) && isOperativamenteConvocable(j))
       ),
     [jugadores, equipoActivo?.id] // eslint-disable-line react-hooks/exhaustive-deps
   )
@@ -443,7 +445,7 @@ export function MatchDetailPanel({
     for (const j of jugadores) visibles.set(j.id, j)
     const convocables = new Set(crossTeamJugadores.map((j) => j.id))
     const admite = (b: BaseJugadorItem) =>
-      visibles.has(b.id) ? convocables.has(b.id) : b.tipo_jugador === 'plantilla' && b.disponible
+      visibles.has(b.id) ? convocables.has(b.id) : (b.tipo_jugador === 'plantilla' || b.tipo_jugador === 'juvenil') && b.disponible
     const excluir = new Set<string>([
       ...convocados.map((c) => c.jugador_id),
       ...ownJugadores.map((j) => j.id),
@@ -1729,7 +1731,7 @@ export function MatchDetailPanel({
                     <div className="flex items-center gap-2 pt-3 pb-1">
                       <div className="h-px flex-1 bg-border" />
                       <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
-                        Filial
+                        Pruebas y juveniles del equipo
                       </span>
                       <div className="h-px flex-1 bg-border" />
                     </div>
@@ -1769,8 +1771,7 @@ export function MatchDetailPanel({
                 )}
                 {selectedPartido && equipoActivo?.id && (
                   <div className="pt-3">
-                    <h5 className="cal-rotulo pb-1 text-muted-foreground">Otros equipos del club</h5>
-                    <OtrosEquiposPicker
+                    <BaseClubDesplegable
                       modo="seleccionar"
                       equipoId={equipoActivo.id}
                       fecha={selectedPartido.fecha}

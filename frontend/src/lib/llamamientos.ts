@@ -493,3 +493,14 @@ export function equipoParaPermisos(
   if (equipoActivoId && equipoActivoId !== jugadorEquipoId) return equipoActivoId
   return jugadorEquipoId
 }
+
+/** Equipos del club con jugadores en la base, sin el propio, por nombre. */
+export function equiposDeLaBase(base: BaseJugadorItem[] | undefined, propioId: string) {
+  const mapa = new Map<string, { id: string; nombre: string }>()
+  for (const j of base ?? []) {
+    const id = j.equipo?.id
+    if (!id || id === propioId || mapa.has(id)) continue
+    mapa.set(id, { id, nombre: [j.equipo.nombre, j.equipo.categoria].filter(Boolean).join(' · ') || 'Equipo' })
+  }
+  return Array.from(mapa.values()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+}
