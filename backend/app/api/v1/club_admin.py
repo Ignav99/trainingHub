@@ -5,6 +5,7 @@ Accessible by presidente, director_deportivo, secretario, admin, superadmin_plat
 """
 
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 import logging
 import secrets
 from datetime import date, datetime, timedelta, timezone
@@ -23,7 +24,7 @@ from app.security.permissions import Permission
 from app.services.base_jugadores import base_jugadores
 from app.services.audit_service import log_action
 from app.services.busqueda import limpiar_busqueda
-from app.services.temporadas import nombre_temporada
+from app.services.temporadas import asegurar_temporada, nombre_temporada
 
 logger = logging.getLogger(__name__)
 
@@ -113,9 +114,8 @@ def club_dashboard(user: UsuarioResponse = Depends(require_club_admin)):
             supabase.table("jugadores")
             .select("id", count="exact")
             .in_("equipo_id", team_ids)
-            .eq("es_invitado", False)
-            .execute()
         )
+        jug = _sin_invitados(jug).execute()
         total_jugadores = jug.count or 0
 
     # Total staff (excluding jugador and tutor roles — those aren't staff)
@@ -188,6 +188,31 @@ def club_dashboard(user: UsuarioResponse = Depends(require_club_admin)):
 
 # ============ Equipos ============
 
+def _sin_invitados(consulta):
+    """Jugadores del equipo salvo los invitados puntuales (juvenil y prueba sí cuentan).
+
+    ``es_invitado`` es la marca antigua y vale true para todo lo que no es plantilla: un juvenil
+    que pasa a otro equipo llegaba con esa marca y el contador lo dejaba en 0.
+    """
+    return consulta.or_("tipo_jugador.neq.invitado,and(tipo_jugador.is.null,es_invitado.eq.false)")
+
+
+def _temporada_para_equipo(supabase, org_id: str, nombre: Optional[str]) -> Optional[str]:
+    """``temporada_id`` del equipo: la de su nombre de temporada o, sin él, la activa del club."""
+    try:
+        if nombre:
+            t = asegurar_temporada(supabase, org_id, nombre)
+            return str(t["id"]) if t else None
+        activas = (
+            supabase.table("temporadas").select("id").eq("organizacion_id", org_id)
+            .eq("activa", True).limit(1).execute()
+        ).data or []
+        return str(activas[0]["id"]) if activas else None
+    except Exception:
+        logger.warning("No se pudo resolver la temporada del equipo", exc_info=True)
+        return None
+
+
 @router.get("/equipos")
 def club_list_equipos(user: UsuarioResponse = Depends(require_club_admin)):
     """Lista todos los equipos de la org con stats por equipo."""
@@ -203,55 +228,37 @@ def club_list_equipos(user: UsuarioResponse = Depends(require_club_admin)):
         .execute()
     )
 
-    result = []
-    for team in (teams.data or []):
+    def _conteo(tabla: str, tid: str, **filtros) -> int:
+        q = supabase.table(tabla).select("id", count="exact").eq("equipo_id", tid)
+        for campo, valor in filtros.items():
+            q = q.eq(campo, valor)
+        if tabla == "jugadores":
+            q = _sin_invitados(q)
+        return q.execute().count or 0
+
+    def _staff(tid: str) -> int:
+        return (
+            supabase.table("usuarios_equipos").select("id", count="exact")
+            .eq("equipo_id", tid).neq("rol_en_equipo", "jugador").execute().count or 0
+        )
+
+    def _stats(team: dict) -> dict:
         tid = team["id"]
-
-        jugadores = (
-            supabase.table("jugadores")
-            .select("id", count="exact")
-            .eq("equipo_id", tid)
-            .eq("es_invitado", False)
-            .execute()
-        )
-
-        staff = (
-            supabase.table("usuarios_equipos")
-            .select("id", count="exact")
-            .eq("equipo_id", tid)
-            .neq("rol_en_equipo", "jugador")
-            .execute()
-        )
-
-        sesiones = (
-            supabase.table("sesiones")
-            .select("id", count="exact")
-            .eq("equipo_id", tid)
-            .execute()
-        )
-
-        tareas = (
-            supabase.table("tareas")
-            .select("id", count="exact")
-            .eq("equipo_id", tid)
-            .execute()
-        )
-
-        partidos = (
-            supabase.table("partidos")
-            .select("id", count="exact")
-            .eq("equipo_id", tid)
-            .execute()
-        )
-
-        result.append({
+        return {
             **team,
-            "num_jugadores": jugadores.count or 0,
-            "num_staff": staff.count or 0,
-            "total_sesiones": sesiones.count or 0,
-            "total_tareas": tareas.count or 0,
-            "num_partidos": partidos.count or 0,
-        })
+            "num_jugadores": _conteo("jugadores", tid),
+            "num_staff": _staff(tid),
+            "total_sesiones": _conteo("sesiones", tid),
+            "total_tareas": _conteo("tareas", tid),
+            "num_partidos": _conteo("partidos", tid),
+        }
+
+    # Cada equipo hace cinco conteos independientes: en paralelo, no uno detrás de otro.
+    equipos_org = teams.data or []
+    if not equipos_org:
+        return []
+    with ThreadPoolExecutor(max_workers=min(8, len(equipos_org))) as pool:
+        result = list(pool.map(_stats, equipos_org))
 
     return result
 
@@ -300,7 +307,18 @@ def club_create_equipo(
     if data.temporada:
         team_data["temporada"] = data.temporada
 
-    result = supabase.table("equipos").insert(team_data).execute()
+    # Sin temporada_id el equipo no sale en los listados de Gestión filtrados por temporada.
+    temporada_id = _temporada_para_equipo(supabase, org_id, data.temporada)
+    if temporada_id:
+        team_data["temporada_id"] = temporada_id
+    try:
+        result = supabase.table("equipos").insert(team_data).execute()
+    except Exception as exc:
+        # Sin la migración 094 la columna no existe; cualquier otro error se propaga.
+        if "temporada_id" not in team_data or "temporada_id" not in str(exc):
+            raise
+        team_data.pop("temporada_id", None)
+        result = supabase.table("equipos").insert(team_data).execute()
     if not result.data:
         raise HTTPException(status_code=500, detail="Error al crear equipo")
 
@@ -346,6 +364,9 @@ def club_update_equipo(
         update_fields["categoria"] = data.categoria
     if data.temporada is not None:
         update_fields["temporada"] = data.temporada
+        nueva = _temporada_para_equipo(supabase, org_id, data.temporada)
+        if nueva:
+            update_fields["temporada_id"] = nueva
     if data.sistema_juego is not None:
         update_fields["sistema_juego"] = data.sistema_juego
 
@@ -353,7 +374,13 @@ def club_update_equipo(
         raise HTTPException(status_code=400, detail="No hay cambios")
 
     update_fields["updated_at"] = datetime.now(timezone.utc).isoformat()
-    result = supabase.table("equipos").update(update_fields).eq("id", equipo_id).execute()
+    try:
+        result = supabase.table("equipos").update(update_fields).eq("id", equipo_id).execute()
+    except Exception as exc:
+        if "temporada_id" not in update_fields or "temporada_id" not in str(exc):
+            raise
+        update_fields.pop("temporada_id", None)
+        result = supabase.table("equipos").update(update_fields).eq("id", equipo_id).execute()
 
     log_action(
         usuario_id=str(user.id),
@@ -391,16 +418,12 @@ def club_get_equipo_detalle(
     equipo = team.data
 
     # Real player headcount — mirrors the filter used by the club-wide
-    # /club/equipos list (es_invitado=False) so both views agree on what
+    # /club/equipos list (_sin_invitados) so both views agree on what
     # "Jugadores" means. `num_jugadores_plantilla` on `equipo` is a separate,
     # editable target roster size and must never be used as a live count.
-    num_jugadores = (
-        supabase.table("jugadores")
-        .select("id", count="exact")
-        .eq("equipo_id", equipo_id)
-        .eq("es_invitado", False)
-        .execute()
-    )
+    num_jugadores = _sin_invitados(
+        supabase.table("jugadores").select("id", count="exact").eq("equipo_id", equipo_id)
+    ).execute()
     num_staff = (
         supabase.table("usuarios_equipos")
         .select("id", count="exact")
@@ -983,7 +1006,7 @@ def club_list_jugadores(
     if temporada_id is not None:
         try:
             propia = (
-                supabase.table("temporadas").select("id").eq("id", str(temporada_id))
+                supabase.table("temporadas").select("id, nombre").eq("id", str(temporada_id))
                 .eq("organizacion_id", org_id).limit(1).execute()
             ).data or []
         except Exception:
@@ -993,6 +1016,7 @@ def club_list_jugadores(
             raise HTTPException(status_code=404, detail="Temporada no encontrada")
 
     # temporada_id solo existe tras la migración 094 (si se pidió, la temporada ya se resolvió).
+    nombre_de_la_temporada = nombre_temporada(propia[0].get("nombre")) if temporada_id is not None else None
     columnas = "id, categoria, temporada, activo" + (", temporada_id" if temporada_id is not None else "")
     equipos = (
         supabase.table("equipos").select(columnas).eq("organizacion_id", org_id).execute()
@@ -1008,7 +1032,12 @@ def club_list_jugadores(
         str(t["id"]) for t in equipos
         if (not equipo_id or str(t["id"]) == equipo_id)
         and (not categoria or (t.get("categoria") or "") == categoria)
-        and (temporada_id is None or str(t.get("temporada_id") or "") == str(temporada_id))
+        and (
+            temporada_id is None
+            or str(t.get("temporada_id") or "") == str(temporada_id)
+            # Equipos creados sin temporada_id: valen por el nombre de su temporada.
+            or (not t.get("temporada_id") and nombre_temporada(t.get("temporada")) == nombre_de_la_temporada)
+        )
         and (temporada_id is not None or objetivo is None or nombre_temporada(t.get("temporada")) == objetivo)
     ]
     if not candidatos:

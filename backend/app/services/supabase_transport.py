@@ -4,7 +4,12 @@ Supabase cierra las conexiones HTTP/2 inactivas y el pool puede reutilizar una y
 ``httpx.RemoteProtocolError: Server disconnected``. La pantalla de un microciclo hace ~15
 consultas seguidas, así que cualquiera de ellas podía tumbar toda la respuesta con un 500.
 
-Reglas del reintento (una sola vez, tras una pausa corta):
+El cliente usa HTTP/1.1: con HTTP/2 todas las peticiones concurrentes comparten UNA conexión y, si
+Supabase la corta, mueren todas a la vez (y el reintento caía en la misma conexión agonizante: en
+producción fallaban los dos intentos). Con HTTP/1.1 cada petición tiene la suya y el reintento abre
+una conexión nueva.
+
+Reglas del reintento (hasta dos veces, con una pausa creciente):
 - ``RemoteProtocolError`` y ``ConnectError``: la petición no llegó a procesarse (la conexión
   estaba muerta), así que se reintenta en cualquier método.
 - ``ReadError``, ``WriteError``, ``CloseError``: pueden ocurrir con la petición ya enviada, así que
@@ -24,7 +29,7 @@ logger = logging.getLogger(__name__)
 SIEMPRE = (httpx.RemoteProtocolError, httpx.ConnectError)
 SOLO_IDEMPOTENTES = (httpx.ReadError, httpx.WriteError, httpx.CloseError)
 METODOS_IDEMPOTENTES = {"GET", "HEAD", "PUT", "DELETE", "OPTIONS"}
-PAUSA_SEGUNDOS = 0.15
+PAUSAS_SEGUNDOS = (0.1, 0.3)
 # Menos que lo que Supabase tarda en cerrar una conexión ociosa: evita reutilizar una muerta.
 KEEPALIVE_SEGUNDOS = 10.0
 
@@ -32,8 +37,8 @@ KEEPALIVE_SEGUNDOS = 10.0
 class TransporteConReintento(httpx.BaseTransport):
     def __init__(self, interno: httpx.BaseTransport | None = None):
         self._interno = interno or httpx.HTTPTransport(
-            http2=True,
-            limits=httpx.Limits(keepalive_expiry=KEEPALIVE_SEGUNDOS),
+            http2=False,
+            limits=httpx.Limits(max_keepalive_connections=20, keepalive_expiry=KEEPALIVE_SEGUNDOS),
         )
 
     def _reintentable(self, error: Exception, metodo: str) -> bool:
@@ -42,14 +47,15 @@ class TransporteConReintento(httpx.BaseTransport):
         return isinstance(error, SOLO_IDEMPOTENTES) and metodo.upper() in METODOS_IDEMPOTENTES
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
-        try:
-            return self._interno.handle_request(request)
-        except (*SIEMPRE, *SOLO_IDEMPOTENTES) as exc:
-            if not self._reintentable(exc, request.method):
-                raise
-            logger.warning("Supabase: conexión cortada (%s); reintentando una vez", exc.__class__.__name__)
-            time.sleep(PAUSA_SEGUNDOS)
-            return self._interno.handle_request(request)
+        for pausa in PAUSAS_SEGUNDOS:
+            try:
+                return self._interno.handle_request(request)
+            except (*SIEMPRE, *SOLO_IDEMPOTENTES) as exc:
+                if not self._reintentable(exc, request.method):
+                    raise
+                logger.warning("Supabase: conexión cortada (%s); reintentando", exc.__class__.__name__)
+                time.sleep(pausa)
+        return self._interno.handle_request(request)
 
     def close(self) -> None:
         self._interno.close()

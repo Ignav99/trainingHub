@@ -45,7 +45,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { equiposApi } from '@/lib/api/equipos'
-import { claveAfectadaPorTraslado } from '@/lib/trasladoCache'
+import { aplicarTrasladoEnCache, claveAfectadaPorTraslado } from '@/lib/trasladoCache'
 import { jugadoresApi, POSICIONES, ESTADOS_JUGADOR } from '@/lib/api/jugadores'
 import type { Jugador, JugadorUpdate } from '@/lib/api/jugadores'
 import { PlayerAvatar } from '@/components/player/PlayerAvatar'
@@ -219,15 +219,30 @@ export default function JugadorDetailPage() {
       const hayOtrosCambios = Object.keys(resto).some(
         (k) => JSON.stringify((resto as Record<string, unknown>)[k] ?? null) !== JSON.stringify(original[k] ?? null),
       )
-      if (hayOtrosCambios) await jugadoresApi.update(jugador.id, resto)
-      let movido: Jugador | null = null
-      if (equipoNuevo && equipoNuevo !== jugador.equipo_id) movido = await jugadoresApi.moverEquipo(jugador.id, equipoNuevo)
-      if (movido) {
-        // La ficha enseña ya el equipo nuevo; el resto de pantallas (Equipos, Base del club, control) se refrescan.
-        // Se descarta lo guardado (también lo que no está en pantalla) y se vuelve a pedir al abrirlo.
-        await mutate(claveAfectadaPorTraslado, undefined, { revalidate: true })
-        await mutate(`/jugadores/${jugador.id}`, movido, { revalidate: false })
+      const cambiaEquipo = !!equipoNuevo && equipoNuevo !== jugador.equipo_id
+      const destino = cambiaEquipo ? opcionesEquipo.find((e) => e.id === equipoNuevo) : undefined
+      // Se pinta el traslado YA (ficha, tablas, contadores, Base del club); el servidor lo confirma después.
+      if (cambiaEquipo && destino) {
+        await aplicarTrasladoEnCache(mutate as never, {
+          jugador: { ...(jugador as unknown as Record<string, unknown>), id: jugador.id, equipo_id: destino.id, equipos: { nombre: destino.nombre, categoria: destino.categoria ?? null } },
+          origenId: jugador.equipo_id,
+          destino: { id: destino.id, nombre: destino.nombre, categoria: destino.categoria ?? null },
+        })
+        setIsEditing(false)
       }
+      try {
+        if (hayOtrosCambios) await jugadoresApi.update(jugador.id, resto)
+        if (cambiaEquipo) {
+          const movido = await jugadoresApi.moverEquipo(jugador.id, equipoNuevo as string)
+          await mutate(`/jugadores/${jugador.id}`, movido, { revalidate: false })
+        }
+      } catch (err) {
+        // Si el servidor lo rechaza se deshace lo pintado: vuelve lo que hay de verdad.
+        await mutate(claveAfectadaPorTraslado)
+        throw err
+      }
+      // Confirmación en segundo plano de todo lo que se corrigió a mano.
+      if (cambiaEquipo) void mutate(claveAfectadaPorTraslado)
       invalidateJugadores()
       setIsEditing(false)
       toast.success('Cambios guardados')

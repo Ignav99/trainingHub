@@ -43,11 +43,17 @@ def test_read_error_solo_se_reintenta_si_es_idempotente():
     assert interno.llamadas == 1
 
 
-def test_solo_un_reintento():
+def test_se_recupera_si_fallan_dos_intentos_seguidos():
     interno = Interno([httpx.RemoteProtocolError("a"), httpx.RemoteProtocolError("b")])
+    assert _enviar(interno, "GET").status_code == 200
+    assert interno.llamadas == 3
+
+
+def test_tras_dos_reintentos_se_rinde():
+    interno = Interno([httpx.RemoteProtocolError(str(i)) for i in range(3)])
     with pytest.raises(httpx.RemoteProtocolError):
         _enviar(interno, "GET")
-    assert interno.llamadas == 2
+    assert interno.llamadas == 3
 
 
 def test_otros_errores_no_se_reintentan():
