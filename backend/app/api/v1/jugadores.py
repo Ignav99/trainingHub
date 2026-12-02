@@ -19,7 +19,7 @@ from app.models import (
 )
 from app.database import get_supabase
 from app.dependencies import require_permission, require_any_permission, AuthContext
-from app.security.permissions import DIRECTIVA_LECTURA_FICHA, Permission
+from app.security.permissions import DIRECTIVA_LECTURA_FICHA, ROLES_GESTION_CLUB, Permission
 from app.services.audit_service import log_create, log_update, log_delete
 from app.services.medical_availability_service import sync_jugador_disponibilidad
 from app.services.notification_service import notify_jugador_lesion
@@ -34,6 +34,7 @@ from app.services.acceso_jugador import (
     org_de_equipo,
 )
 from app.services.auditoria_clinica import auditar_lectura_clinica, es_directiva_deportiva
+from app.services.acceso_jugador import rol_de
 from app.services.busqueda import limpiar_busqueda
 from app.services.historial_club import historial_club
 from app.services.temporadas import sincronizar_pertenencia
@@ -178,7 +179,7 @@ def _validar_traslado(supabase, auth, data: dict, actual: dict):
         data.pop("equipo_id")
         return None
     exigir_equipo_en_org(supabase, auth, destino)
-    if not es_directiva_deportiva(auth):
+    if not (es_directiva_deportiva(auth) or rol_de(auth) in ROLES_GESTION_CLUB):
         mios = supabase.table("usuarios_equipos").select("equipo_id").eq("usuario_id", auth.user_id).execute()
         if destino not in {str(m["equipo_id"]) for m in (mios.data or [])}:
             raise HTTPException(
