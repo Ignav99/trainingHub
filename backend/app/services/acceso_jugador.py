@@ -21,6 +21,8 @@ from uuid import UUID
 
 from fastapi import HTTPException, status
 
+from app.services import reglas_convocatoria
+
 logger = logging.getLogger(__name__)
 
 ROLES_CLUB = frozenset({
@@ -44,6 +46,7 @@ MOTIVO_EQUIPO = "equipo_principal"
 MOTIVO_HISTORICO = "equipo_otra_temporada"
 MOTIVO_LLAMAMIENTO = "llamamiento"
 MOTIVO_SIN_ACCESO = "sin_acceso"
+MOTIVO_SIN_REGLA = "sin_regla"
 
 _MOTIVOS_404 = (MOTIVO_NO_EXISTE, MOTIVO_OTRA_ORGANIZACION)
 _MOTIVOS_GESTION = (MOTIVO_CLUB, MOTIVO_HEREDADO, MOTIVO_EQUIPO)
@@ -478,7 +481,7 @@ def filtrar_convocables(supabase, auth, jugador_ids: Iterable, *, equipo_destino
         return set(), {}
     jugadores = {
         str(j["id"]): j
-        for j in filas(supabase.table("jugadores").select("id, equipo_id").in_("id", ids).execute())
+        for j in filas(supabase.table("jugadores").select("id, equipo_id, convocable_superior").in_("id", ids).execute())
     }
     equipos_ids = sorted({str(j["equipo_id"]) for j in jugadores.values() if j.get("equipo_id")})
     org_de = {}
@@ -490,6 +493,8 @@ def filtrar_convocables(supabase, auth, jugador_ids: Iterable, *, equipo_destino
     destino = str(equipo_destino_id)
     directiva = es_directiva(auth)
     superadmin = es_superadmin(auth)
+    # Normas del club (Gestión → Reglas): solo si están activas; también atan a la directiva.
+    normas = None if superadmin else reglas_convocatoria.hay_que_exigir(supabase, auth.organizacion_id)
     permitidos: set[str] = set()
     rechazados: dict[str, str] = {}
     pendientes: list[str] = []
@@ -500,7 +505,11 @@ def filtrar_convocables(supabase, auth, jugador_ids: Iterable, *, equipo_destino
             rechazados[jid] = MOTIVO_NO_EXISTE
             if jugador:
                 otra_org.append(jid)
-        elif str(jugador.get("equipo_id")) == destino or directiva:
+        elif str(jugador.get("equipo_id")) == destino:
+            permitidos.add(jid)
+        elif normas is not None and not reglas_convocatoria.puede_subir(jugador, destino, *normas):
+            rechazados[jid] = MOTIVO_SIN_REGLA
+        elif directiva:
             permitidos.add(jid)
         else:
             pendientes.append(jid)
@@ -546,5 +555,7 @@ def exigir_convocable(supabase, auth, jugador_id, *, equipo_destino_id, fecha: d
     motivo = rechazados.get(str(jugador_id))
     if motivo == MOTIVO_NO_EXISTE:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=DETALLE_NO_ENCONTRADO)
+    if motivo == MOTIVO_SIN_REGLA:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=reglas_convocatoria.DETALLE_SIN_REGLA)
     if motivo:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=DETALLE_SIN_CONVOCATORIA)

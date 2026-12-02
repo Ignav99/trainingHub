@@ -32,6 +32,7 @@ export interface Jugador {
   motivo_baja?: string
   es_capitan: boolean
   es_convocable: boolean
+  convocable_superior?: boolean
   es_portero: boolean
   es_invitado?: boolean
   tipo_jugador?: 'plantilla' | 'juvenil' | 'prueba' | 'invitado'
@@ -71,6 +72,7 @@ export interface JugadorCreate {
   estado?: 'activo' | 'lesionado' | 'en_recuperacion' | 'enfermo' | 'sancionado' | 'viaje' | 'permiso' | 'seleccion' | 'baja' | 'invitado'
   es_capitan?: boolean
   es_convocable?: boolean
+  convocable_superior?: boolean
   es_invitado?: boolean
   tipo_jugador?: 'plantilla' | 'juvenil' | 'prueba' | 'invitado'
   ficha_estado?: 'completa' | 'pre_ficha' | 'minima'

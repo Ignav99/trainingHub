@@ -10,6 +10,7 @@ import {
   Trophy,
   Users,
   FileText,
+  Scale,
   Loader2,
 } from 'lucide-react'
 import { useAppearance } from '@/lib/useAppearance'
@@ -19,6 +20,7 @@ import { SelectorTemporadaClub } from './components/SelectorTemporadaClub'
 import ClubDashboardTab from './components/ClubDashboardTab'
 import TeamsTab from './components/TeamsTab'
 import JugadoresClubTab from './components/JugadoresClubTab'
+import ReglasTab from './components/ReglasTab'
 import AuditTab from './components/AuditTab'
 import MiCuentaTab from './components/MiCuentaTab'
 
@@ -26,6 +28,7 @@ const TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'equipos', label: 'Equipos', icon: Trophy },
   { id: 'jugadores', label: 'Jugadores', icon: Users },
+  { id: 'reglas', label: 'Reglas', icon: Scale },
   { id: 'auditoria', label: 'Auditoria', icon: FileText },
   { id: 'mi-cuenta', label: 'Mi cuenta', icon: Crown },
 ] as const
@@ -129,6 +132,7 @@ export default function GestionPage() {
         {activeTab === 'dashboard' && <ClubDashboardTab />}
         {activeTab === 'equipos' && <TeamsTab />}
         {activeTab === 'jugadores' && <JugadoresClubTab />}
+        {activeTab === 'reglas' && <ReglasTab />}
         {activeTab === 'auditoria' && <AuditTab />}
         {activeTab === 'mi-cuenta' && <MiCuentaTab />}
       </div>

@@ -92,6 +92,8 @@ export interface BaseJugadorItem {
   equipo: ResumenEquipoClub
   es_de_mi_equipo: boolean
   llamamiento: LlamamientoResumen | null
+  /** Ids de MIS equipos para los que es convocable según las normas; null/ausente = sin restricción. */
+  convocable_para?: string[] | null
 }
 
 export interface BaseJugadoresRespuesta {
@@ -503,4 +505,11 @@ export function equiposDeLaBase(base: BaseJugadorItem[] | undefined, propioId: s
     mapa.set(id, { id, nombre: [j.equipo.nombre, j.equipo.categoria].filter(Boolean).join(' · ') || 'Equipo' })
   }
   return Array.from(mapa.values()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+}
+
+/** ¿Las normas del club permiten convocar a este jugador para ese equipo? (sin normas = sí). */
+export function esConvocableParaEquipo(j: Pick<BaseJugadorItem, 'convocable_para'>, equipoId: string): boolean {
+  const lista = j.convocable_para
+  if (!Array.isArray(lista)) return true
+  return lista.indexOf(equipoId) !== -1
 }

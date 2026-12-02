@@ -13,7 +13,7 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.database import get_supabase
 from app.dependencies import AuthContext, get_current_user, require_permission
@@ -24,6 +24,7 @@ from app.security.permissions import Permission
 from app.services.base_jugadores import base_jugadores
 from app.services.audit_service import log_action
 from app.services.busqueda import limpiar_busqueda
+from app.services import reglas_convocatoria as reglas
 from app.services.temporadas import asegurar_temporada, nombre_temporada
 
 logger = logging.getLogger(__name__)
@@ -1084,6 +1085,145 @@ def club_base_jugadores(
         posicion=posicion, page=page, limit=limit, hoy=date.today(),
     )
     return BaseJugadoresResponse(**datos)
+
+
+# ============ Normas para convocar ============
+
+class NivelEquipoRequest(BaseModel):
+    nivel: Optional[int] = Field(None, ge=1, le=99, description="1 = el equipo más alto; null = sin nivel")
+
+
+class ReglaConvocatoriaRequest(BaseModel):
+    origen_id: UUID
+    destino_id: UUID
+    permitida: bool
+
+
+class ReglasActivasRequest(BaseModel):
+    activas: bool
+
+
+def _equipos_con_nivel(supabase, org_id: str) -> list[dict]:
+    return (
+        supabase.table("equipos").select("id, nombre, categoria, nivel")
+        .eq("organizacion_id", org_id).eq("activo", True).order("nombre").execute()
+    ).data or []
+
+
+def _pares_de_la_org(supabase, org_id: str) -> list[dict]:
+    return (
+        supabase.table("reglas_convocatoria").select("id, equipo_origen_id, equipo_destino_id")
+        .eq("organizacion_id", org_id).execute()
+    ).data or []
+
+
+@router.get("/reglas-convocatoria")
+def club_get_reglas_convocatoria(user: UsuarioResponse = Depends(require_club_admin)):
+    """Niveles de los equipos, reglas origen -> destino y si el club las exige."""
+    supabase = get_supabase()
+    org_id = str(user.organizacion_id)
+    return {
+        "activas": reglas.reglas_activas(supabase, org_id),
+        "equipos": _equipos_con_nivel(supabase, org_id),
+        "reglas": [
+            {"origen_id": str(r["equipo_origen_id"]), "destino_id": str(r["equipo_destino_id"])}
+            for r in _pares_de_la_org(supabase, org_id)
+        ],
+    }
+
+
+@router.put("/equipos/{equipo_id}/nivel")
+def club_set_nivel_equipo(
+    equipo_id: UUID,
+    data: NivelEquipoRequest,
+    user: UsuarioResponse = Depends(require_club_admin),
+):
+    """Fija el nivel de un equipo. Las reglas que pasen a "bajar" se borran (nunca se baja)."""
+    supabase = get_supabase()
+    org_id = str(user.organizacion_id)
+    equipos = _equipos_con_nivel(supabase, org_id)
+    if str(equipo_id) not in {str(e["id"]) for e in equipos}:
+        raise HTTPException(status_code=404, detail="Equipo no encontrado en tu organizacion")
+
+    supabase.table("equipos").update({"nivel": data.nivel}).eq("id", str(equipo_id)).eq("organizacion_id", org_id).execute()
+    niveles = {str(e["id"]): e.get("nivel") for e in equipos}
+    niveles[str(equipo_id)] = data.nivel
+
+    invalidas = [
+        r for r in _pares_de_la_org(supabase, org_id)
+        if not reglas.nivel_valido_para_subir(niveles.get(str(r["equipo_origen_id"])), niveles.get(str(r["equipo_destino_id"])))
+    ]
+    for r in invalidas:
+        supabase.table("reglas_convocatoria").delete().eq("id", r["id"]).execute()
+
+    log_action(
+        usuario_id=str(user.id), accion="actualizar", entidad_tipo="equipo", entidad_id=str(equipo_id),
+        datos_nuevos={"nivel": data.nivel, "reglas_eliminadas": len(invalidas)},
+        organizacion_id=org_id, severidad="info",
+    )
+    return {"id": str(equipo_id), "nivel": data.nivel, "reglas_eliminadas": len(invalidas)}
+
+
+@router.put("/reglas-convocatoria/regla")
+def club_set_regla_convocatoria(
+    data: ReglaConvocatoriaRequest,
+    user: UsuarioResponse = Depends(require_club_admin),
+):
+    """Permite o quita que los jugadores de un equipo suban a otro."""
+    supabase = get_supabase()
+    org_id = str(user.organizacion_id)
+    origen, destino = str(data.origen_id), str(data.destino_id)
+    if origen == destino:
+        raise HTTPException(status_code=400, detail="Origen y destino deben ser equipos distintos")
+    equipos = {str(e["id"]): e for e in _equipos_con_nivel(supabase, org_id)}
+    if origen not in equipos or destino not in equipos:
+        raise HTTPException(status_code=404, detail="Equipo no encontrado en tu organizacion")
+
+    if data.permitida:
+        n_origen, n_destino = equipos[origen].get("nivel"), equipos[destino].get("nivel")
+        if n_origen is None or n_destino is None:
+            raise HTTPException(status_code=400, detail="Define primero el nivel de los dos equipos")
+        if not reglas.nivel_valido_para_subir(n_origen, n_destino):
+            raise HTTPException(status_code=400, detail="Solo se puede subir: el destino no puede ser de un nivel más bajo")
+        ya = (
+            supabase.table("reglas_convocatoria").select("id")
+            .eq("equipo_origen_id", origen).eq("equipo_destino_id", destino).limit(1).execute()
+        ).data
+        if not ya:
+            supabase.table("reglas_convocatoria").insert({
+                "organizacion_id": org_id, "equipo_origen_id": origen, "equipo_destino_id": destino,
+                "creado_por": str(user.id),
+            }).execute()
+    else:
+        supabase.table("reglas_convocatoria").delete().eq("organizacion_id", org_id)             .eq("equipo_origen_id", origen).eq("equipo_destino_id", destino).execute()
+
+    log_action(
+        usuario_id=str(user.id), accion="actualizar", entidad_tipo="reglas_convocatoria", entidad_id=origen,
+        datos_nuevos={"origen_id": origen, "destino_id": destino, "permitida": data.permitida},
+        organizacion_id=org_id, severidad="info",
+    )
+    return {"ok": True}
+
+
+@router.put("/reglas-convocatoria/activas")
+def club_set_reglas_activas(
+    data: ReglasActivasRequest,
+    user: UsuarioResponse = Depends(require_club_admin),
+):
+    """Enciende o apaga la exigencia de las normas (apagado: todo el club se puede convocar)."""
+    supabase = get_supabase()
+    org_id = str(user.organizacion_id)
+    fila = (
+        supabase.table("organizaciones").select("config").eq("id", org_id).limit(1).execute()
+    ).data or []
+    config = dict((fila[0].get("config") if fila else None) or {})
+    config[reglas.CLAVE_CONFIG] = data.activas
+    supabase.table("organizaciones").update({"config": config}).eq("id", org_id).execute()
+    log_action(
+        usuario_id=str(user.id), accion="actualizar", entidad_tipo="organizacion", entidad_id=org_id,
+        datos_nuevos={reglas.CLAVE_CONFIG: data.activas}, organizacion_id=org_id, severidad="warning",
+    )
+    return {"activas": data.activas}
 
 
 # ============ Temporadas y control ============
