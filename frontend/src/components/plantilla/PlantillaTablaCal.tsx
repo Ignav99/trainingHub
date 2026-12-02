@@ -13,6 +13,7 @@ import { Tirita } from '@/components/ui/tirita'
 import { FormGuide } from '@/components/player/FormGuide'
 import { POSICIONES, posicionMeta, jugadorNombreVisible, type Jugador } from '@/lib/api/jugadores'
 import { prefetchRecord } from '@/lib/prefetchRecord'
+import { columnasVisibles, totalColumnas, type ColumnaOpcional } from '@/lib/plantillaAncho'
 import {
   TIPO_JUGADOR_LABELS,
   etiquetaPrograma,
@@ -312,30 +313,45 @@ export function PlantillaTablaCal({
     jugadores: jugadores.filter((j) => zonaDe(j) === g.zona),
   })).filter((g) => g.jugadores.length > 0)
 
+  const contenedor = useRef<HTMLDivElement>(null)
+  const [ancho, setAncho] = useState(100000)
+  useLayoutEffect(() => {
+    const el = contenedor.current
+    if (!el) return
+    const medir = () => setAncho(el.clientWidth)
+    medir()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(medir)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const vis = columnasVisibles(ancho)
+  const columnas = totalColumnas(vis)
+  const oc = (k: ColumnaOpcional) => (vis[k] ? '' : 'hidden')
+
   const cab = 'h-10 px-3 text-xs font-semibold text-muted-foreground [font-stretch:75%]'
   const cifra = 'px-3 text-right tabular-nums'
-  const columnas = 15
-
+  
   return (
     <div className="space-y-3">
-      <div className="cal-linea overflow-x-auto bg-card">
-        <table className="w-full min-w-[1180px] border-collapse text-sm">
+      <div ref={contenedor} className="cal-linea bg-card">
+        <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-border">
               <th scope="col" className={`${cab} text-left`}>Jugador</th>
               <th scope="col" className={`${cab} text-left`}>Pos.</th>
               <th scope="col" className={`${cab} w-px whitespace-nowrap text-left`} title="Disponibilidad, tarjetas que lleva y si cumple sanción">Estado</th>
-              <th scope="col" className={`${cab} text-right`}>Edad</th>
-              <th scope="col" className={`${cab} text-right`}>Min.</th>
-              <th scope="col" className={`${cab} text-right`} title="Minutos por partido jugado">Min/p</th>
-              <th scope="col" className={`${cab} text-right`} title="Titularidades / suplencias. Convocado y no titular cuenta, aunque no juegue">T/S</th>
-              <th scope="col" className={`${cab} text-right`}>Gol</th>
-              <th scope="col" className={`${cab} text-right`}>Ast</th>
-              <th scope="col" className={`${cab} text-left`}>Racha</th>
-              <th scope="col" className={`${cab} text-left`} title="Cómo rinde en los partidos, media de las últimas notas">Rinde</th>
-              <th scope="col" className={`${cab} text-left`} title="De qué lado destaca, o la media si va parejo">Perfil</th>
-              <th scope="col" className={`${cab} text-right`} title="Wellness, media de 7 días o el último registro">Well.</th>
-              <th scope="col" className={`${cab} text-right`} title="Carga actual (ACWR)">Carga</th>
+              <th scope="col" className={`${cab} text-right ${oc('edad')}`}>Edad</th>
+              <th scope="col" className={`${cab} text-right ${oc('min')}`}>Min.</th>
+              <th scope="col" className={`${cab} text-right ${oc('minp')}`} title="Minutos por partido jugado">Min/p</th>
+              <th scope="col" className={`${cab} text-right ${oc('ts')}`} title="Titularidades / suplencias. Convocado y no titular cuenta, aunque no juegue">T/S</th>
+              <th scope="col" className={`${cab} text-right ${oc('gol')}`}>Gol</th>
+              <th scope="col" className={`${cab} text-right ${oc('ast')}`}>Ast</th>
+              <th scope="col" className={`${cab} text-left ${oc('racha')}`}>Racha</th>
+              <th scope="col" className={`${cab} text-left ${oc('rinde')}`} title="Cómo rinde en los partidos, media de las últimas notas">Rinde</th>
+              <th scope="col" className={`${cab} text-left ${oc('perfil')}`} title="De qué lado destaca, o la media si va parejo">Perfil</th>
+              <th scope="col" className={`${cab} text-right ${oc('well')}`} title="Wellness, media de 7 días o el último registro">Well.</th>
+              <th scope="col" className={`${cab} text-right ${oc('carga')}`} title="Carga actual (ACWR)">Carga</th>
               <th scope="col" className="w-12 px-1">
                 <span className="sr-only">Acciones</span>
               </th>
@@ -452,13 +468,13 @@ export function PlantillaTablaCal({
                         )}
                       </span>
                     </td>
-                    <td className={cifra}>{num(j.edad)}</td>
-                    <td className={cifra}>{resumen?.minutos_totales ?? 0}</td>
-                    <td className={cifra}>
+                    <td className={`${cifra} ${oc('edad')}`}>{num(j.edad)}</td>
+                    <td className={`${cifra} ${oc('min')}`}>{resumen?.minutos_totales ?? 0}</td>
+                    <td className={`${cifra} ${oc('minp')}`}>
                       {minPartido == null ? <span className="text-muted-foreground">–</span> : minPartido}
                     </td>
                     <td
-                      className={cifra}
+                      className={`${cifra} ${oc('ts')}`}
                       title={
                         ts
                           ? `${resumen?.titularidades ?? 0} titular, ${resumen?.suplencias ?? 0} suplente`
@@ -467,16 +483,16 @@ export function PlantillaTablaCal({
                     >
                       {ts ?? <span className="text-muted-foreground">–</span>}
                     </td>
-                    <td className={cifra}>
+                    <td className={`${cifra} ${oc('gol')}`}>
                       {goles > 0 ? goles : <span className="text-muted-foreground">–</span>}
                     </td>
-                    <td className={cifra}>
+                    <td className={`${cifra} ${oc('ast')}`}>
                       {asistencias > 0 ? asistencias : <span className="text-muted-foreground">–</span>}
                     </td>
-                    <td className="px-3">
+                    <td className={`px-3 ${oc('racha')}`}>
                       {racha.length > 0 ? <FormGuide racha={racha} /> : <span className="text-muted-foreground">–</span>}
                     </td>
-                    <td className="px-3" title={rinde ? `${rinde.partidos} partidos con nota` : 'Sin dos notas de partido'}>
+                    <td className={`px-3 ${oc('rinde')}`} title={rinde ? `${rinde.partidos} partidos con nota` : 'Sin dos notas de partido'}>
                       {rinde ? (
                         <span className="inline-flex items-baseline gap-1.5">
                           <span className={`font-semibold ${tonoRinde(rinde.tono)}`}>{rinde.texto}</span>
@@ -490,7 +506,7 @@ export function PlantillaTablaCal({
                         <span className="text-muted-foreground">–</span>
                       )}
                     </td>
-                    <td className="px-3">
+                    <td className={`px-3 ${oc('perfil')}`}>
                       {perfil.kind === 'clase' ? (
                         <span className="font-semibold">{perfil.texto}</span>
                       ) : perfil.kind === 'media' ? (
@@ -500,7 +516,7 @@ export function PlantillaTablaCal({
                       )}
                     </td>
                     <td
-                      className={cifra}
+                      className={`${cifra} ${oc('well')}`}
                       title={
                         well
                           ? well.reciente
@@ -517,7 +533,7 @@ export function PlantillaTablaCal({
                         <span className="text-muted-foreground">–</span>
                       )}
                     </td>
-                    <td className={cifra}>
+                    <td className={`${cifra} ${oc('carga')}`}>
                       {carga && (carga.ratio_acwr != null || alerta) ? (
                         <span className="inline-flex items-center justify-end gap-1.5">
                           <span className="sr-only">ACWR: </span>

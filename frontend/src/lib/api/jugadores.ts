@@ -134,6 +134,11 @@ export const jugadoresApi = {
     return api.put<Jugador>(`/jugadores/${id}`, data)
   },
 
+  /** Mueve al jugador a otro equipo del club (lo hace su equipo o la directiva). */
+  async moverEquipo(id: string, equipoId: string): Promise<Jugador> {
+    return api.put<Jugador>(`/jugadores/${id}/equipo`, { equipo_id: equipoId })
+  },
+
   async uploadPhoto(id: string, file: File): Promise<Jugador> {
     const formData = new FormData()
     formData.append('file', file)

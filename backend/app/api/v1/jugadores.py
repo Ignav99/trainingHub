@@ -11,6 +11,7 @@ import logging
 from app.models import (
     JugadorCreate,
     JugadorUpdate,
+    JugadorMoverEquipo,
     JugadorResponse,
     JugadorListResponse,
     PosicionListResponse,
@@ -147,6 +148,30 @@ def _registrar_pertenencia(supabase, organizacion_id: str, jugador: dict) -> Non
         )
 
 
+def _validar_traslado(supabase, auth, data: dict, actual: dict):
+    """Si ``data`` cambia el equipo: destino del club y permiso sobre él. Devuelve el destino o None."""
+    if "equipo_id" not in data:
+        return None
+    destino = data.get("equipo_id")
+    if not destino:
+        data.pop("equipo_id")
+        return None
+    destino = str(destino)
+    data["equipo_id"] = destino
+    if destino == str(actual.get("equipo_id")):
+        data.pop("equipo_id")
+        return None
+    exigir_equipo_en_org(supabase, auth, destino)
+    if not es_directiva_deportiva(auth):
+        mios = supabase.table("usuarios_equipos").select("equipo_id").eq("usuario_id", auth.user_id).execute()
+        if destino not in {str(m["equipo_id"]) for m in (mios.data or [])}:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Solo puedes mover jugadores a un equipo en el que trabajas, o pídeselo a la directiva.",
+            )
+    return destino
+
+
 @router.get("", response_model=JugadorListResponse)
 def list_jugadores(
     equipo_id: Optional[UUID] = Query(None, description="Filtrar por equipo"),
@@ -275,8 +300,8 @@ def get_historial_club(
 
 
 @router.post("", response_model=JugadorResponse, status_code=status.HTTP_201_CREATED)
-def create_jugador(jugador: JugadorCreate, auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_MANAGE))):
-    """Crea un nuevo jugador."""
+def create_jugador(jugador: JugadorCreate, auth: AuthContext = Depends(require_permission(Permission.PLANTILLA_MANAGE, directiva=frozenset({Permission.PLANTILLA_MANAGE})))):
+    """Crea un nuevo jugador (su equipo o la directiva, aunque el equipo no tenga entrenador)."""
     supabase = get_supabase()
 
     data = jugador.model_dump(mode='json', exclude_none=True)
@@ -338,6 +363,35 @@ def update_jugador(jugador_id: UUID, jugador: JugadorUpdate, auth: AuthContext =
     log_update(auth.user_id, "jugador", str(jugador_id), datos_nuevos=data)
 
     return JugadorResponse(**enrich_jugador(response.data))
+
+
+@router.put("/{jugador_id}/equipo", response_model=JugadorResponse)
+def mover_jugador_de_equipo(
+    jugador_id: UUID,
+    cuerpo: JugadorMoverEquipo,
+    auth: AuthContext = Depends(require_permission(
+        Permission.JUGADOR_UPDATE, directiva=frozenset({Permission.JUGADOR_UPDATE}),
+    )),
+):
+    """Mueve un jugador a otro equipo del club (ascenso, cesión interna, equipo sin entrenador...).
+
+    Lo hace su equipo actual o la directiva deportiva; el destino debe ser del club y, si no eres
+    directiva, un equipo en el que trabajas. Cierra su pertenencia anterior y abre la nueva.
+    Esta ruta no edita nada más: el resto de la ficha sigue en ``PUT /jugadores/{id}``.
+    """
+    supabase = get_supabase()
+    actual = exigir_gestion(supabase, auth, str(jugador_id))
+    data = {"equipo_id": str(cuerpo.equipo_id)}
+    destino = _validar_traslado(supabase, auth, data, actual)
+    if destino:
+        supabase.table("jugadores").update({"equipo_id": destino}).eq("id", str(jugador_id)).execute()
+        log_update(auth.user_id, "jugador", str(jugador_id), datos_nuevos={"equipo_id": destino})
+    fila = supabase.table("jugadores").select("*").eq("id", str(jugador_id)).single().execute()
+    if not fila.data:
+        raise HTTPException(status_code=404, detail="Jugador no encontrado")
+    if destino and auth.organizacion_id:
+        _registrar_pertenencia(supabase, auth.organizacion_id, fila.data)
+    return JugadorResponse(**enrich_jugador(fila.data))
 
 
 @router.post("/{jugador_id}/foto", response_model=JugadorResponse)
