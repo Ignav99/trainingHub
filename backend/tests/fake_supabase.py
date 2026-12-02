@@ -99,15 +99,35 @@ class _Query:
         return self
 
     def or_(self, expresion):
-        """Solo ``col.eq.valor`` y ``col.is.null`` separados por comas (OR)."""
+        """``col.eq.v``, ``col.neq.v``, ``col.is.null`` y ``and(...)`` separados por comas (OR)."""
+        def partir(texto):
+            partes, nivel, actual = [], 0, ""
+            for c in texto:
+                if c == "(":
+                    nivel += 1
+                elif c == ")":
+                    nivel -= 1
+                if c == "," and nivel == 0:
+                    partes.append(actual)
+                    actual = ""
+                else:
+                    actual += c
+            partes.append(actual)
+            return partes
+
         def condicion(parte):
+            if parte.startswith("and(") and parte.endswith(")"):
+                internas = [condicion(p) for p in partir(parte[4:-1])]
+                return lambda r: all(c(r) for c in internas)
             col, op, val = parte.split(".", 2)
             if op == "eq":
-                return lambda r: r.get(col) is not None and str(r.get(col)) == val
+                return lambda r: r.get(col) is not None and str(r.get(col)).lower() == val.lower()
+            if op == "neq":
+                return lambda r: r.get(col) is not None and str(r.get(col)).lower() != val.lower()
             if op == "is" and val == "null":
                 return lambda r: r.get(col) is None
             raise NotImplementedError(f"or_ no soporta {parte}")
-        condiciones = [condicion(p) for p in expresion.split(",")]
+        condiciones = [condicion(p) for p in partir(expresion)]
         self.filters.append(lambda r: any(c(r) for c in condiciones))
         return self
 
