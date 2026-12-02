@@ -692,7 +692,7 @@ export default function PlantillaPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       {/* Cabecera en una sola fila: título, contadores, buscador y acciones */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="min-w-0">
