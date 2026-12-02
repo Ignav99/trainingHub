@@ -207,6 +207,8 @@ class JugadorResponse(JugadorBase):
     foto_url: Optional[str] = None
     created_at: datetime
     updated_at: datetime
+    # Nombre y categoría del equipo al que pertenece (para la cabecera de la ficha)
+    equipos: Optional[dict] = None
 
     # Calculados
     edad: Optional[int] = None

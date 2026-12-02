@@ -61,3 +61,12 @@ def test_mover_deja_trayectoria_y_la_directiva_sigue_sin_editar_la_ficha():
         assert http.put(f"/v1/jugadores/{JUG_A}/equipo", json={"equipo_id": EQ_B}).status_code == 200
     assert _jugador(fake).get("apodo") is None
     assert _jugador(fake)["equipo_id"] == EQ_B
+
+
+def test_la_ficha_devuelve_el_equipo_del_jugador():
+    fake = club()
+    with cliente(fake, usuario(ENT_A)) as http:
+        resp = http.get(f"/v1/jugadores/{JUG_A}")
+    assert resp.status_code == 200, resp.text
+    equipo = resp.json().get("equipos")
+    assert equipo and equipo.get("nombre"), resp.json()
