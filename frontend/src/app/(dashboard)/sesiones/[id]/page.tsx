@@ -62,7 +62,7 @@ import { SesionBloquesPanel } from '@/components/sesiones/SesionBloquesPanel'
 import { ConvocatoriaSesionCal } from '@/components/sesiones/ConvocatoriaSesionCal'
 import { InvitadosExternosLista } from '@/components/sesiones/InvitadosExternosLista'
 import { conInvitado, prepararInvitado, sinInvitado } from '@/lib/invitadosExternos'
-import { OtrosEquiposPicker, baseDesdeJugador } from '@/components/llamamientos/OtrosEquiposPicker'
+import { BaseClubDesplegable } from '@/components/llamamientos/BaseClubDesplegable'
 import { useBaseClub } from '@/lib/hooks/useLlamamientos'
 import type { BaseJugadorItem } from '@/lib/llamamientos'
 import { sesionesApi, SesionUpdateData } from '@/lib/api/sesiones'
@@ -305,10 +305,8 @@ export default function SesionDetailPage() {
   } | null>(null)
 
   // Invitados state
-  const [crossTeamDialogOpen, setCrossTeamDialogOpen] = useState(false)
   const [quickAddDialogOpen, setQuickAddDialogOpen] = useState(false)
   const [orgJugadores, setOrgJugadores] = useState<Jugador[]>([])
-  const [orgJugadoresLoading, setOrgJugadoresLoading] = useState(false)
   const [orgSearchQuery, setOrgSearchQuery] = useState('')
   const [addingInvitado, setAddingInvitado] = useState(false)
   // Invitados externos: solo un nombre dentro de la sesión (sin ficha, carga ni historial).
@@ -336,16 +334,6 @@ export default function SesionDetailPage() {
       return (j.equipo_id ? equiposClub.get(j.equipo_id) : undefined) ?? null
     },
     [equiposClub]
-  )
-  const excluirOtrosEquipos = useMemo(() => new Set(jugadores.map((j) => j.id)), [jugadores])
-  const respaldoOtrosEquipos = useMemo(() => orgJugadores.map((j) => baseDesdeJugador(j as unknown as Parameters<typeof baseDesdeJugador>[0])), [orgJugadores])
-  // Invitados/pruebas de este mismo equipo (de otras sesiones): la base del club no los ofrece aquí.
-  const invitadosPropios = useMemo(
-    () =>
-      orgJugadores.filter(
-        (j) => j.equipo_id === sesion?.equipo_id && !isPlantilla(j) && !isFilial(j) && !excluirOtrosEquipos.has(j.id)
-      ),
-    [orgJugadores, sesion?.equipo_id, excluirOtrosEquipos]
   )
 
   // Task creation state
@@ -1073,20 +1061,6 @@ export default function SesionDetailPage() {
   }
 
   // ============ Invitados ============
-  const loadOrgJugadores = async () => {
-    if (orgJugadores.length > 0) return
-    setOrgJugadoresLoading(true)
-    try {
-      const response = await jugadoresApi.list({ organizacion_completa: true })
-      setOrgJugadores(response.data as unknown as Jugador[])
-    } catch (err: any) {
-      console.error('Error loading org jugadores:', err)
-      toast.error(err?.message || 'Error al cargar jugadores de la organización')
-    } finally {
-      setOrgJugadoresLoading(false)
-    }
-  }
-
   const handleAddCrossTeamPlayer = async (jugadorId: string, desdeBase?: BaseJugadorItem) => {
     setAddingInvitado(true)
     try {
@@ -1101,7 +1075,6 @@ export default function SesionDetailPage() {
           }
           return next
         })
-        setCrossTeamDialogOpen(false)
         return
       }
 
@@ -1145,7 +1118,6 @@ export default function SesionDetailPage() {
           return next
         })
       }
-      setCrossTeamDialogOpen(false)
     } catch (err: any) {
       console.error('Error adding cross-team player:', err)
       toast.error(err?.message || 'Error al anadir jugador')
@@ -1247,6 +1219,21 @@ export default function SesionDetailPage() {
     () => splitSesionAsistenciaRoster(jugadores, explicitAsistenciaIds),
     [jugadores, explicitAsistenciaIds]
   )
+
+  // Base del club bajo los jugadores: otros equipos, se llama o se añade directo si ya hay llamamiento aceptado.
+  const excluirEnBase = new Set(jugadoresEnConvocatoria.map((j) => j.id))
+  const desplegableBaseClub =
+    sesion?.equipo_id && sesion?.fecha ? (
+      <BaseClubDesplegable
+        modo="anadir"
+        equipoId={sesion.equipo_id}
+        fecha={sesion.fecha}
+        sesionId={sesionId}
+        excluir={excluirEnBase}
+        ocupado={addingInvitado}
+        onElegir={(j) => handleAddCrossTeamPlayer(j.id, j)}
+      />
+    ) : null
 
   const presentesCount = jugadoresEnConvocatoria.filter((j) => {
     const a = asistencias.get(j.id)
@@ -1840,10 +1827,7 @@ export default function SesionDetailPage() {
                       onRemove={handleRemoveFromSession}
                       onOpenMargen={() => setConvocatoriaTab('margen')}
                       onAddFilial={handleAddFilialToSession}
-                      onOtroEquipo={() => {
-                        setCrossTeamDialogOpen(true)
-                        loadOrgJugadores()
-                      }}
+                      baseClub={desplegableBaseClub}
                       onManual={() => setQuickAddDialogOpen(true)}
                       invitadosExternos={invitadosExternos}
                       quitandoInvitado={quitandoInvitado}
@@ -2025,7 +2009,7 @@ export default function SesionDetailPage() {
                     <div className="border-t pt-4 mt-4">
                       <h4 className="text-sm font-semibold mb-1 flex items-center gap-2">
                         <Plus className="h-4 w-4" />
-                        Añadir del filial ({filialDisponibles.length})
+                        Pruebas y juveniles del equipo ({filialDisponibles.length})
                       </h4>
                       <p className="text-xs text-muted-foreground mb-3">
                         No entran solos. Toca uno para meterlo en la convocatoria.
@@ -2060,34 +2044,16 @@ export default function SesionDetailPage() {
                     quitando={quitandoInvitado}
                     onQuitar={handleQuitarInvitado}
                   />
-                  <div className="border-t pt-4 mt-4">
-                    <h4 className="text-sm font-semibold mb-3 flex items-center gap-2">
-                      <Plus className="h-4 w-4" />
-                      Anadir jugadores
-                    </h4>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setCrossTeamDialogOpen(true)
-                          loadOrgJugadores()
-                        }}
-                      >
-                        <Users className="h-4 w-4 mr-1" />
-                        De otro equipo
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-muted-foreground"
-                        onClick={() => setQuickAddDialogOpen(true)}
-                      >
-                        <Plus className="h-4 w-4 mr-1" />
-                        Añadir invitado
-                      </Button>
-                    </div>
-                  </div>
+                  <div className="mt-4">{desplegableBaseClub}</div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mt-2 text-muted-foreground"
+                    onClick={() => setQuickAddDialogOpen(true)}
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    Añadir invitado
+                  </Button>
                 </div>
                   }
                 />
@@ -2236,51 +2202,6 @@ export default function SesionDetailPage() {
         onAiCreate={handleAiCreateTask}
         aiCreating={aiCreating}
       />
-
-      {/* ==================== CROSS-TEAM PLAYER DIALOG ==================== */}
-      <Dialog open={crossTeamDialogOpen} onOpenChange={setCrossTeamDialogOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[80vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle>Jugadores de otros equipos</DialogTitle>
-            <DialogDescription>Con llamamiento aceptado entran directos. Al resto, pídeselos a su míster.</DialogDescription>
-          </DialogHeader>
-
-          <div className="min-h-[150px] flex-1 space-y-4 overflow-y-auto">
-            {invitadosPropios.length > 0 && (
-              <section aria-label="Invitados de este equipo">
-                <h5 className="cal-rotulo py-1 text-muted-foreground">Invitados de este equipo</h5>
-                <ul className="border-t border-border">
-                  {invitadosPropios.map((j) => (
-                    <li key={j.id} className="flex min-h-11 items-center gap-3 border-b border-border px-1 py-1.5">
-                      <PlayerAvatar player={j} size="sm" preferDorsalFallback />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{j.nombre} {j.apellidos}</p>
-                        <p className="text-xs text-muted-foreground">{j.posicion_principal}</p>
-                      </div>
-                      <Button size="sm" variant="outline" className="min-h-10" disabled={addingInvitado} onClick={() => handleAddCrossTeamPlayer(j.id)}>
-                        <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
-                        Añadir
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {sesion?.equipo_id && sesion?.fecha ? (
-              <OtrosEquiposPicker
-                modo="anadir"
-                equipoId={sesion.equipo_id}
-                fecha={sesion.fecha}
-                sesionId={sesionId}
-                excluir={excluirOtrosEquipos}
-                respaldo={orgJugadoresLoading ? undefined : respaldoOtrosEquipos}
-                ocupado={addingInvitado}
-                onElegir={(j) => handleAddCrossTeamPlayer(j.id, j)}
-              />
-            ) : null}
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* ==================== QUICK-ADD GUEST DIALOG ==================== */}
       <Dialog open={quickAddDialogOpen} onOpenChange={setQuickAddDialogOpen}>

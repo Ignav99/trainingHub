@@ -1,6 +1,7 @@
 'use client'
 
-import { Check, Plus, UserPlus, Users, X } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Check, Plus, UserPlus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Ficha } from '@/components/ui/ficha'
 import { Estado } from '@/components/ui/estado'
@@ -44,7 +45,8 @@ interface Props {
   onRemove: (jugadorId: string) => void
   onOpenMargen: () => void
   onAddFilial: (jugador: Jugador) => void
-  onOtroEquipo: () => void
+  /** "Base del club" desplegable bajo los jugadores del equipo. */
+  baseClub?: ReactNode
   /** Abre el formulario de "Añadir invitado" (solo nombre, posición opcional). */
   onManual: () => void
   /** Invitados externos de la sesión (sin ficha). */
@@ -90,7 +92,7 @@ export function ConvocatoriaSesionCal({
   onRemove,
   onOpenMargen,
   onAddFilial,
-  onOtroEquipo,
+  baseClub,
   onManual,
   procedenciaDe,
   invitadosExternos = [],
@@ -260,10 +262,10 @@ export function ConvocatoriaSesionCal({
       ))}
 
       {filialDisponibles.length > 0 && (
-        <section aria-label="Añadir del filial">
+        <section aria-label="Pruebas y juveniles del equipo">
           <h4 className="cal-rotulo mb-1 flex items-center gap-1.5 border-b-[1.5px] border-line pb-1 text-muted-foreground">
             <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-            Añadir del filial ({filialDisponibles.length})
+            Pruebas y juveniles del equipo ({filialDisponibles.length})
           </h4>
           <p className="mb-1 text-xs text-muted-foreground">No entran solos. Pulsa uno para meterlo en la convocatoria.</p>
           <ul className="divide-y divide-border">
@@ -291,12 +293,9 @@ export function ConvocatoriaSesionCal({
 
       <InvitadosExternosLista invitados={invitadosExternos} quitando={quitandoInvitado} onQuitar={onQuitarInvitado} />
 
-      <section aria-label="Añadir jugadores" className="flex flex-wrap items-center gap-2 border-t-[1.5px] border-line pt-3">
-        <h4 className="cal-rotulo mr-2 text-muted-foreground">Añadir jugadores</h4>
-        <Button variant="outline" size="sm" onClick={onOtroEquipo}>
-          <Users className="mr-1 h-4 w-4" />
-          De otro equipo
-        </Button>
+      {baseClub}
+
+      <section aria-label="Invitado de un día" className="flex flex-wrap items-center gap-2">
         <Button
           variant="ghost"
           size="sm"

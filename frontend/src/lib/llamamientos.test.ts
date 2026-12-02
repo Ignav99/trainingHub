@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   ESTADO_TEXTO,
+  equiposDeLaBase,
   TIPO_TEXTO,
   abierto,
   accionesDisponibles,
@@ -370,5 +371,22 @@ describe('ficha de un jugador de otro equipo', () => {
     assert.equal(equipoParaEscritura('eA', false), 'eA')
     assert.equal(equipoParaEscritura('eA', true), undefined)
     assert.equal(equipoParaEscritura(undefined, false), undefined)
+  })
+})
+
+describe('equiposDeLaBase', () => {
+  const j = (id: string, eq: string | null, nombre: string, categoria: string | null = null) =>
+    ({ id, equipo: { id: eq ?? '', nombre, categoria } }) as never
+
+  it('lista los equipos sin repetir, sin el propio y ordenados', () => {
+    const r = equiposDeLaBase(
+      [j('1', 'B', 'Juvenil', 'Liga'), j('2', 'B', 'Juvenil', 'Liga'), j('3', 'A', 'Filial'), j('4', 'P', 'Mío')],
+      'P',
+    )
+    assert.deepEqual(r.map((e) => e.id), ['A', 'B'])
+    assert.equal(r[1].nombre, 'Juvenil · Liga')
+  })
+  it('sin base devuelve vacío', () => {
+    assert.deepEqual(equiposDeLaBase(undefined, 'P'), [])
   })
 })
