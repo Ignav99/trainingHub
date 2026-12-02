@@ -126,8 +126,8 @@ class JugadorBase(BaseModel):
     es_convocable: bool = Field(default=True)
     es_portero: bool = Field(default=False)
     es_invitado: bool = Field(default=False)
-    # Los equipos de nivel superior pueden llamarle si el club lo permite (Gestión → Reglas)
-    convocable_superior: bool = Field(default=False)
+    # Por defecto se le puede convocar desde equipos superiores; Gestión → Reglas limita quién sube a dónde
+    convocable_superior: bool = Field(default=True)
 
     # Tipología (plantilla / juvenil / prueba / invitado)
     tipo_jugador: TipoJugador = Field(default=TipoJugador.PLANTILLA)

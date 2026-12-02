@@ -448,9 +448,7 @@ export function MatchDetailPanel({
       const j = visibles.get(b.id)
       const disponible = j ? isOperativamenteConvocable(j) : b.disponible
       if (!disponible) return 'No está disponible ahora (lesión, sanción o baja).'
-      const tipo = j ? resolveTipoJugador(j) : b.tipo_jugador
-      if (tipo === 'invitado') return 'Es un invitado de su equipo. Para convocarlo, promuévelo a plantilla desde su ficha.'
-      if (tipo === 'prueba') return 'Está a prueba. Para convocarlo, promuévelo a plantilla desde su ficha.'
+      // Todo jugador asociado a un equipo se puede convocar; solo lo limitan la disponibilidad y las normas del club.
       return null
     }
     const excluir = new Set<string>([
