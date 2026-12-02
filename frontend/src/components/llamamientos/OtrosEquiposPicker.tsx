@@ -35,6 +35,8 @@ interface Props {
   ocupado?: boolean
   /** Filtro extra de quién se ofrece (p. ej. solo convocables en partido). */
   admite?: (jugador: BaseJugadorItem) => boolean
+  /** Motivo por el que NO se le puede convocar aquí. Se le muestra aparte, con el motivo, en vez de ocultarlo. */
+  motivoBloqueo?: (jugador: BaseJugadorItem) => string | null
   /** Lista de reserva si la base del club no responde (la lista de la organización de siempre). */
   respaldo?: BaseJugadorItem[]
   /** Control extra en la fila de un jugador ya marcado (modo seleccionar), p. ej. titular. */
@@ -93,6 +95,7 @@ export function OtrosEquiposPicker({
   seleccionados,
   ocupado,
   admite,
+  motivoBloqueo,
   respaldo,
   extraSeleccionado,
   onElegir,
@@ -106,17 +109,29 @@ export function OtrosEquiposPicker({
   const usaRespaldo = !base.data && !!base.error && !!respaldo && respaldo.length > 0
   const fuente = base.data ?? (usaRespaldo ? respaldo : undefined)
 
-  const grupos = useMemo(() => {
+  const { grupos, bloqueados } = useMemo(() => {
     const q = normalizarTexto(texto)
     const items = (fuente ?? []).filter(
       (j) =>
         (!admite || admite(j)) &&
         (!q || normalizarTexto(`${j.nombre ?? ''} ${j.apellidos ?? ''} ${j.apodo ?? ''}`).includes(q)),
     )
-    return clasificarOtrosEquipos(items, bandeja.data?.enviados ?? [], { equipoId, fecha, sesionId, partidoId, obligatorios, excluir })
-  }, [fuente, admite, bandeja.data, texto, equipoId, fecha, sesionId, partidoId, obligatorios, excluir])
+    const bloqueados: { jugador: BaseJugadorItem; motivo: string }[] = []
+    const libres = motivoBloqueo
+      ? items.filter((j) => {
+          const motivo = motivoBloqueo(j)
+          if (!motivo) return true
+          if (j.equipo.id !== equipoId && !excluir.has(j.id)) bloqueados.push({ jugador: j, motivo })
+          return false
+        })
+      : items
+    return {
+      grupos: clasificarOtrosEquipos(libres, bandeja.data?.enviados ?? [], { equipoId, fecha, sesionId, partidoId, obligatorios, excluir }),
+      bloqueados,
+    }
+  }, [fuente, admite, motivoBloqueo, bandeja.data, texto, equipoId, fecha, sesionId, partidoId, obligatorios, excluir])
 
-  const total = grupos.convocable.length + grupos.pendiente.length + grupos.pedir.length
+  const total = grupos.convocable.length + grupos.pendiente.length + grupos.pedir.length + bloqueados.length
 
   return (
     <div className="space-y-3">
@@ -161,6 +176,27 @@ export function OtrosEquiposPicker({
             </section>
           ),
         )
+      )}
+
+      {bloqueados.length > 0 && (
+        <section aria-label="No se pueden convocar">
+          <h5 className="cal-rotulo py-1 text-muted-foreground">No se pueden convocar</h5>
+          <ul className="border-t border-border">
+            {bloqueados.map(({ jugador: j, motivo }) => (
+              <li key={j.id} className="flex min-h-11 items-center gap-3 border-b border-border px-1 py-1.5 opacity-80">
+                <PlayerAvatar player={j} size="sm" preferDorsalFallback />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{nombreJugador(j)}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                    <span>{j.posicion_principal ?? '–'}</span>
+                    <Procedencia equipo={j.equipo} />
+                  </p>
+                  <p className="text-xs text-warning">{motivo}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <PedirLlamamientoDialog
