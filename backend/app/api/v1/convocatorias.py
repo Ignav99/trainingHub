@@ -36,6 +36,7 @@ from app.services.partido_ambito import (
     filtrar_por_ambito,
     normalize_ambito,
     rendimiento_reciente,
+    tendencia_rendimiento,
 )
 from app.security.permissions import DIRECTIVA_LECTURA_FICHA, Permission
 from app.services.load_calculation_service import recalculate_player_load
@@ -235,6 +236,7 @@ def resumen_convocatorias_equipo(
             racha=racha,
             rendimiento_reciente=nota,
             rendimiento_partidos=partidos_con_nota,
+            tendencia_rendimiento=tendencia_rendimiento(convocatorias_ordenadas),
         ))
 
     return ResumenEquipoConvocatoriasResponse(data=resumenes)

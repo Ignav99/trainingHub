@@ -97,6 +97,8 @@ class JugadorResumenConvocatorias(BaseModel):
     racha: List[str] = Field(default_factory=list)  # ["V","V","E","D","V"], más reciente al final
     rendimiento_reciente: Optional[float] = None
     rendimiento_partidos: int = 0
+    # "sube" | "baja" | "igual"; None si hay menos de 3 notas
+    tendencia_rendimiento: Optional[str] = None
 
 
 class ResumenEquipoConvocatoriasResponse(BaseModel):
