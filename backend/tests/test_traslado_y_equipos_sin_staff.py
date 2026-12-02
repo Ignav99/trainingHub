@@ -70,3 +70,12 @@ def test_la_ficha_devuelve_el_equipo_del_jugador():
     assert resp.status_code == 200, resp.text
     equipo = resp.json().get("equipos")
     assert equipo and equipo.get("nombre"), resp.json()
+
+
+def test_el_administrador_del_club_ve_todos_los_equipos_y_mueve_jugadores():
+    fake = club()
+    with cliente(fake, usuario(DIR, rol="admin")) as http:
+        ids = {e["id"] for e in http.get("/v1/equipos").json()["data"]}
+        assert {EQ_A, EQ_B} <= ids and EQ_X not in ids
+        assert http.put(f"/v1/jugadores/{JUG_A}/equipo", json={"equipo_id": EQ_B}).status_code == 200
+    assert _jugador(fake)["equipo_id"] == EQ_B

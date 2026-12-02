@@ -19,7 +19,7 @@ from app.models import (
 from app.models.temporada import PlantillaTemporadaResponse
 from app.database import get_supabase
 from app.dependencies import require_permission, AuthContext
-from app.security.permissions import DIRECTIVA_CIERRE_TEMPORADA, ROLES_DIRECTIVA_DEPORTIVA, Permission
+from app.security.permissions import DIRECTIVA_CIERRE_TEMPORADA, ROLES_GESTION_CLUB, Permission
 from app.security.license_checker import LicenseChecker
 from app.services.temporadas import (
     activar_si_mas_reciente,
@@ -42,7 +42,7 @@ def list_equipos(auth: AuthContext = Depends(require_permission(Permission.PLANT
     """
     supabase = get_supabase()
 
-    if auth.rol_organizacion in ROLES_DIRECTIVA_DEPORTIVA and auth.organizacion_id:
+    if auth.rol_organizacion in ROLES_GESTION_CLUB and auth.organizacion_id:
         todos = supabase.table("equipos").select("*").eq(
             "organizacion_id", auth.organizacion_id
         ).eq("activo", True).order("nombre").execute()

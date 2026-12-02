@@ -320,6 +320,11 @@ ROLES_DIRECTIVA_DEPORTIVA: frozenset[str] = frozenset({
     "presidente", "coordinador_club", "administrador_club", "director_deportivo",
 })
 
+# Quien gestiona los equipos del club: la directiva deportiva y el administrador del club ("admin",
+# que ya tiene todos los permisos). Ve todos los equipos y mueve jugadores entre ellos. No amplía
+# la lectura clínica: ROLES_DIRECTIVA_DEPORTIVA no cambia.
+ROLES_GESTION_CLUB: frozenset[str] = ROLES_DIRECTIVA_DEPORTIVA | frozenset({"admin"})
+
 # Ficha completa de un jugador en lectura, clínica incluida (decisión de producto: la
 # directiva ve "todos los datos"; cada lectura clínica queda auditada en la ruta).
 DIRECTIVA_LECTURA_FICHA: frozenset[Permission] = frozenset({

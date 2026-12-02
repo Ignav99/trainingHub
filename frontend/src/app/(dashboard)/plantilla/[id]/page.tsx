@@ -44,6 +44,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { equiposApi } from '@/lib/api/equipos'
 import { jugadoresApi, POSICIONES, ESTADOS_JUGADOR } from '@/lib/api/jugadores'
 import type { Jugador, JugadorUpdate } from '@/lib/api/jugadores'
 import { PlayerAvatar } from '@/components/player/PlayerAvatar'
@@ -121,6 +122,8 @@ export default function JugadorDetailPage() {
   const esClubSolo = isClubAdminRole(rolUsuario) || isSuperadminRole(rolUsuario)
   const equipoActivoStore = useEquipoStore((s) => s.equipoActivo?.id)
   const misEquipos = useEquipoStore((s) => s.equipos)
+  // Lista fresca al editar: la del store se guarda en el navegador y no conoce los equipos creados después
+  const { data: equiposFrescos } = useSWR(isEditing ? '/equipos?selector-ficha' : null, () => equiposApi.list())
   const obligatorios = useClubStore((s) => s.organizacion?.config?.llamamientos_obligatorios === true)
   const miEquipoId = esClubSolo ? undefined : equipoActivoStore
   const esAjeno =
@@ -317,12 +320,13 @@ export default function JugadorDetailPage() {
 
   const pos = POSICIONES[jugador.posicion_principal as keyof typeof POSICIONES]
   const estadoConfig = ESTADOS_JUGADOR[jugador.estado as keyof typeof ESTADOS_JUGADOR]
-  const equipoActual = misEquipos.find((e) => e.id === jugador.equipo_id)
+  const listaEquipos = equiposFrescos?.data?.length ? equiposFrescos.data : misEquipos
+  const equipoActual = listaEquipos.find((e) => e.id === jugador.equipo_id)
   const nombreEquipo = jugador.equipos?.nombre ?? equipoActual?.nombre
   // Equipos a los que se puede mover: los suyos, más el actual aunque no esté en la lista
   const opcionesEquipo = equipoActual
-    ? misEquipos
-    : [{ id: jugador.equipo_id, nombre: nombreEquipo ?? 'Equipo actual', categoria: jugador.equipos?.categoria }, ...misEquipos]
+    ? listaEquipos
+    : [{ id: jugador.equipo_id, nombre: nombreEquipo ?? 'Equipo actual', categoria: jugador.equipos?.categoria }, ...listaEquipos]
   const caja = cal ? 'cal-linea bg-card p-6' : 'bg-white rounded-xl border border-gray-200 p-6 card-hover'
 
   return (
