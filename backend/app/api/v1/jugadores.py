@@ -119,6 +119,22 @@ def _apply_tipo_defaults(data: dict) -> dict:
     return data
 
 
+def con_equipo(supabase, jugador: dict) -> dict:
+    """Añade ``equipos`` {nombre, categoria} a la fila; si falla la consulta, la deja como está."""
+    if jugador.get("equipos") or not jugador.get("equipo_id"):
+        return jugador
+    try:
+        eq = (
+            supabase.table("equipos").select("nombre, categoria")
+            .eq("id", str(jugador["equipo_id"])).limit(1).execute()
+        )
+        if eq.data:
+            return {**jugador, "equipos": eq.data[0]}
+    except Exception:
+        logger.exception("No se pudo leer el equipo del jugador %s", jugador.get("id"))
+    return jugador
+
+
 def enrich_jugador(jugador: dict) -> dict:
     """Enriquece los datos del jugador con campos calculados."""
     if jugador.get('fecha_nacimiento'):
@@ -275,7 +291,7 @@ def get_jugador(
         except Exception:
             logger.exception("Error sync disponibilidad al leer jugador %s", jugador_id)
 
-    return JugadorResponse(**enrich_jugador(row))
+    return JugadorResponse(**enrich_jugador(con_equipo(supabase, row)))
 
 
 @router.get("/{jugador_id}/historial-club", response_model=HistorialClubResponse)
@@ -362,7 +378,7 @@ def update_jugador(jugador_id: UUID, jugador: JugadorUpdate, auth: AuthContext =
 
     log_update(auth.user_id, "jugador", str(jugador_id), datos_nuevos=data)
 
-    return JugadorResponse(**enrich_jugador(response.data))
+    return JugadorResponse(**enrich_jugador(con_equipo(supabase, response.data)))
 
 
 @router.put("/{jugador_id}/equipo", response_model=JugadorResponse)
@@ -391,7 +407,7 @@ def mover_jugador_de_equipo(
         raise HTTPException(status_code=404, detail="Jugador no encontrado")
     if destino and auth.organizacion_id:
         _registrar_pertenencia(supabase, auth.organizacion_id, fila.data)
-    return JugadorResponse(**enrich_jugador(fila.data))
+    return JugadorResponse(**enrich_jugador(con_equipo(supabase, fila.data)))
 
 
 @router.post("/{jugador_id}/foto", response_model=JugadorResponse)

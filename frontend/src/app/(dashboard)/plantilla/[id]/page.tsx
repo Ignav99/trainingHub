@@ -317,6 +317,12 @@ export default function JugadorDetailPage() {
 
   const pos = POSICIONES[jugador.posicion_principal as keyof typeof POSICIONES]
   const estadoConfig = ESTADOS_JUGADOR[jugador.estado as keyof typeof ESTADOS_JUGADOR]
+  const equipoActual = misEquipos.find((e) => e.id === jugador.equipo_id)
+  const nombreEquipo = jugador.equipos?.nombre ?? equipoActual?.nombre
+  // Equipos a los que se puede mover: los suyos, más el actual aunque no esté en la lista
+  const opcionesEquipo = equipoActual
+    ? misEquipos
+    : [{ id: jugador.equipo_id, nombre: nombreEquipo ?? 'Equipo actual', categoria: jugador.equipos?.categoria }, ...misEquipos]
   const caja = cal ? 'cal-linea bg-card p-6' : 'bg-white rounded-xl border border-gray-200 p-6 card-hover'
 
   return (
@@ -338,13 +344,14 @@ export default function JugadorDetailPage() {
             onPhotoUpload={handlePhotoUpload}
             onPhotoDelete={handlePhotoDelete}
             soloLectura={soloLectura}
+            equipoNombre={nombreEquipo}
           />
           <ProcedenciaBanner jugador={jugador} equipoActivoId={esAjeno ? miEquipoId : undefined} />
         </>
       ) : (
       <PageHeader
         title={jugador.apodo || `${jugador.nombre} ${jugador.apellidos}`}
-        description={jugador.apodo ? `${jugador.nombre} ${jugador.apellidos}` : 'Ficha del jugador'}
+        description={[jugador.apodo ? `${jugador.nombre} ${jugador.apellidos}` : 'Ficha del jugador', nombreEquipo].filter(Boolean).join(' · ')}
         breadcrumbs={[
           { label: 'Plantilla', href: '/plantilla' },
           { label: jugador.apodo || `${jugador.nombre} ${jugador.apellidos}` },
@@ -813,24 +820,29 @@ export default function JugadorDetailPage() {
                     placeholder="Nombre preferente (opcional)"
                   />
                 </div>
-                {!esAjeno && misEquipos.length > 0 && misEquipos.some((e) => e.id === jugador.equipo_id) && misEquipos.length > 1 && (
-                  <div className="col-span-2">
-                    <label htmlFor="jugador-equipo" className="block text-sm font-medium text-gray-700 mb-1">Equipo</label>
-                    <select
-                      id="jugador-equipo"
-                      value={formData.equipo_id || jugador.equipo_id}
-                      onChange={(e) => setFormData({ ...formData, equipo_id: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
-                    >
-                      {misEquipos.map((eq) => (
-                        <option key={eq.id} value={eq.id}>
-                          {eq.nombre}{eq.categoria ? ` (${eq.categoria})` : ''}
-                        </option>
-                      ))}
-                    </select>
-                    <p className="mt-1 text-xs text-gray-500">Si cambia de equipo, queda anotado en su trayectoria.</p>
-                  </div>
-                )}
+                <div className="col-span-2">
+                  <label htmlFor="jugador-equipo" className="block text-sm font-medium text-gray-700 mb-1">Equipo</label>
+                  <select
+                    id="jugador-equipo"
+                    value={formData.equipo_id || jugador.equipo_id}
+                    disabled={esAjeno || opcionesEquipo.length < 2}
+                    onChange={(e) => setFormData({ ...formData, equipo_id: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-transparent outline-none disabled:bg-gray-50 disabled:text-gray-600"
+                  >
+                    {opcionesEquipo.map((eq) => (
+                      <option key={eq.id} value={eq.id}>
+                        {eq.nombre}{eq.categoria ? ` (${eq.categoria})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-gray-500">
+                    {esAjeno
+                      ? 'Este jugador es de otro equipo: solo su equipo puede cambiarlo.'
+                      : opcionesEquipo.length < 2
+                        ? 'No hay otro equipo al que moverlo. Créalo en Gestión → Equipos.'
+                        : 'Si cambia de equipo, queda anotado en su trayectoria.'}
+                  </p>
+                </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Dorsal</label>
                   <input

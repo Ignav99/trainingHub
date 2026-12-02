@@ -24,6 +24,8 @@ interface Props {
   onPhotoDelete: () => void
   /** Jugador de otro equipo (llamamiento): se ve todo, no se edita. */
   soloLectura?: boolean
+  /** Equipo al que pertenece, bajo el nombre. */
+  equipoNombre?: string
 }
 
 const PIE: Record<string, string> = {
@@ -48,6 +50,7 @@ export function JugadorCabeceraCal({
   onPhotoUpload,
   onPhotoDelete,
   soloLectura = false,
+  equipoNombre,
 }: Props) {
   const nombre = jugador.apodo || `${jugador.nombre} ${jugador.apellidos}`
   const pos = POSICIONES[jugador.posicion_principal as keyof typeof POSICIONES]
@@ -101,6 +104,11 @@ export function JugadorCabeceraCal({
               {jugador.apodo && (
                 <p className="text-sm text-muted-foreground">
                   {jugador.nombre} {jugador.apellidos}
+                </p>
+              )}
+              {equipoNombre && (
+                <p className="mt-1 text-sm font-semibold text-foreground" data-testid="jugador-equipo-cabecera">
+                  {equipoNombre}
                 </p>
               )}
               <p className="mt-2 text-sm text-foreground">
