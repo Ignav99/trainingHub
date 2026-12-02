@@ -45,6 +45,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { equiposApi } from '@/lib/api/equipos'
+import { claveAfectadaPorTraslado } from '@/lib/trasladoCache'
 import { jugadoresApi, POSICIONES, ESTADOS_JUGADOR } from '@/lib/api/jugadores'
 import type { Jugador, JugadorUpdate } from '@/lib/api/jugadores'
 import { PlayerAvatar } from '@/components/player/PlayerAvatar'
@@ -219,7 +220,14 @@ export default function JugadorDetailPage() {
         (k) => JSON.stringify((resto as Record<string, unknown>)[k] ?? null) !== JSON.stringify(original[k] ?? null),
       )
       if (hayOtrosCambios) await jugadoresApi.update(jugador.id, resto)
-      if (equipoNuevo && equipoNuevo !== jugador.equipo_id) await jugadoresApi.moverEquipo(jugador.id, equipoNuevo)
+      let movido: Jugador | null = null
+      if (equipoNuevo && equipoNuevo !== jugador.equipo_id) movido = await jugadoresApi.moverEquipo(jugador.id, equipoNuevo)
+      if (movido) {
+        // La ficha enseña ya el equipo nuevo; el resto de pantallas (Equipos, Base del club, control) se refrescan.
+        // Se descarta lo guardado (también lo que no está en pantalla) y se vuelve a pedir al abrirlo.
+        await mutate(claveAfectadaPorTraslado, undefined, { revalidate: true })
+        await mutate(`/jugadores/${jugador.id}`, movido, { revalidate: false })
+      }
       invalidateJugadores()
       setIsEditing(false)
       toast.success('Cambios guardados')
