@@ -199,7 +199,7 @@ export default function JugadorDetailPage() {
         nivel_mental_comentario: jugador.nivel_mental_comentario,
         es_capitan: jugador.es_capitan,
         es_convocable: jugador.es_convocable,
-        convocable_superior: jugador.convocable_superior ?? false,
+        convocable_superior: jugador.convocable_superior ?? true,
         notas: jugador.notas,
       })
     }
@@ -600,9 +600,9 @@ export default function JugadorDetailPage() {
                 </span>
                 <span className="text-gray-500">{pos?.nombre}</span>
               </div>
-              {jugador.convocable_superior && (
+              {jugador.convocable_superior === false && (
                 <p className="mt-2 inline-block rounded-full border border-gray-200 px-2.5 py-0.5 text-xs text-gray-600">
-                  Convocable a categorías superiores
+                  No convocable a categorías superiores
                 </p>
               )}
             </div>
@@ -952,14 +952,14 @@ export default function JugadorDetailPage() {
               <label className="flex items-start gap-2">
                 <input
                   type="checkbox"
-                  checked={formData.convocable_superior === true}
+                  checked={formData.convocable_superior !== false}
                   onChange={(e) => setFormData({ ...formData, convocable_superior: e.target.checked })}
                   className="mt-0.5 w-4 h-4 text-primary rounded focus:ring-primary"
                 />
                 <span>
                   <span className="block text-sm">Convocable para categorías superiores</span>
                   <span className="block text-xs text-gray-500">
-                    Si está marcada, los equipos de nivel superior podrán llamarle si el club lo permite en Gestión → Reglas.
+                    Viene marcada: los equipos de nivel superior pueden llamarle según las normas de Gestión → Reglas. Desmárcala para impedirlo.
                   </span>
                 </span>
               </label>
