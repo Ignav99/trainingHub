@@ -443,9 +443,16 @@ export function MatchDetailPanel({
   const otrosEquipos = useMemo(() => {
     const visibles = new Map<string, Jugador>()
     for (const j of jugadores) visibles.set(j.id, j)
-    const convocables = new Set(crossTeamJugadores.map((j) => j.id))
-    const admite = (b: BaseJugadorItem) =>
-      visibles.has(b.id) ? convocables.has(b.id) : (b.tipo_jugador === 'plantilla' || b.tipo_jugador === 'juvenil') && b.disponible
+    // En vez de ocultarlos, los que no se pueden convocar salen aparte con el motivo.
+    const motivoBloqueo = (b: BaseJugadorItem): string | null => {
+      const j = visibles.get(b.id)
+      const disponible = j ? isOperativamenteConvocable(j) : b.disponible
+      if (!disponible) return 'No está disponible ahora (lesión, sanción o baja).'
+      const tipo = j ? resolveTipoJugador(j) : b.tipo_jugador
+      if (tipo === 'invitado') return 'Es un invitado de su equipo. Para convocarlo, promuévelo a plantilla desde su ficha.'
+      if (tipo === 'prueba') return 'Está a prueba. Para convocarlo, promuévelo a plantilla desde su ficha.'
+      return null
+    }
     const excluir = new Set<string>([
       ...convocados.map((c) => c.jugador_id),
       ...ownJugadores.map((j) => j.id),
@@ -453,8 +460,8 @@ export function MatchDetailPanel({
       ...extraplantillaJugadores.map((j) => j.id),
     ])
     const respaldo = jugadores.map((j) => baseDesdeJugador(j))
-    return { admite, excluir, respaldo }
-  }, [jugadores, crossTeamJugadores, convocados, ownJugadores, filialJugadores, extraplantillaJugadores])
+    return { motivoBloqueo, excluir, respaldo }
+  }, [jugadores, convocados, ownJugadores, filialJugadores, extraplantillaJugadores])
   const seleccionadosIds = useMemo(() => new Set(Object.keys(selected)), [selected])
 
   const togglePlayer = (jugador: Jugador) => {
@@ -1777,7 +1784,7 @@ export function MatchDetailPanel({
                       fecha={selectedPartido.fecha}
                       partidoId={selectedPartido.id}
                       excluir={otrosEquipos.excluir}
-                      admite={otrosEquipos.admite}
+                      motivoBloqueo={otrosEquipos.motivoBloqueo}
                       respaldo={otrosEquipos.respaldo}
                       seleccionados={seleccionadosIds}
                       ocupado={saving}
