@@ -9,7 +9,7 @@ describe('columnasVisibles', () => {
   it('con sitio de sobra muestra todas', () => {
     const v = columnasVisibles(anchoTotal)
     assert.ok(todas.every((c) => v[c]))
-    assert.equal(totalColumnas(v), 15)
+    assert.equal(totalColumnas(v), 14)
   })
 
   it('quita primero la menos importante', () => {
@@ -30,6 +30,6 @@ describe('columnasVisibles', () => {
   it('en una pantalla estrecha deja solo lo esencial y nunca falla', () => {
     const v = columnasVisibles(300)
     assert.ok(todas.every((c) => !v[c]))
-    assert.equal(totalColumnas(v), 4)
+    assert.equal(totalColumnas(v), 3)
   })
 })

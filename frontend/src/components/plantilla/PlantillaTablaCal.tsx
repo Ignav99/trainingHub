@@ -106,11 +106,22 @@ export function EstadoMarca({ est, className }: { est: ReturnType<typeof estadoD
 }
 
 /** Carga actual: solo las alertas llevan color y palabra. */
-function cargaAlerta(nivel?: NivelCarga | null): { texto: string; clase: string } | null {
-  if (nivel === 'critico') return { texto: 'crítica', clase: 'text-destructive' }
-  if (nivel === 'alto') return { texto: 'vigilar', clase: 'text-warning' }
-  if (nivel === 'bajo') return { texto: 'baja', clase: 'text-info' }
+function cargaAlerta(nivel?: NivelCarga | null): { texto: string; clase: string; nombre: string } | null {
+  if (nivel === 'critico') return { texto: '!!', clase: 'text-destructive', nombre: 'crítica' }
+  if (nivel === 'alto') return { texto: '!', clase: 'text-warning', nombre: 'vigilar' }
+  if (nivel === 'bajo') return { texto: '↓', clase: 'text-info', nombre: 'baja' }
   return null
+}
+
+const SIMBOLO_RINDE: Record<TonoRinde, string> = { alto: '▲', bien: '▶', justo: '▼', bajo: '▼▼' }
+
+/** Perfil en abreviatura: ★ = top, TEC/TAC/FÍS/MEN = eje que destaca. */
+const PERFIL_CORTO: Record<string, string> = { técnico: 'TEC', táctico: 'TAC', físico: 'FÍS', mental: 'MEN' }
+function perfilCorto(texto: string): string {
+  if (texto === 'top') return '★'
+  const eje = texto.replace(/^top /, '')
+  const abrev = PERFIL_CORTO[eje] ?? eje
+  return texto.startsWith('top ') ? `★ ${abrev}` : abrev
 }
 
 const num = (v?: number | null) => (v === undefined || v === null ? '–' : v)
@@ -329,17 +340,16 @@ export function PlantillaTablaCal({
   const columnas = totalColumnas(vis)
   const oc = (k: ColumnaOpcional) => (vis[k] ? '' : 'hidden')
 
-  const cab = 'h-10 px-3 text-xs font-semibold text-muted-foreground [font-stretch:75%]'
-  const cifra = 'px-3 text-right tabular-nums'
+  const cab = 'h-10 px-2 text-xs font-semibold text-muted-foreground [font-stretch:75%]'
+  const cifra = 'px-2 text-right tabular-nums'
   
   return (
     <div className="space-y-3">
       <div ref={contenedor} className="cal-linea bg-card">
-        <table className="w-full border-collapse text-sm">
+        <table className="w-full border-collapse whitespace-nowrap text-sm">
           <thead>
             <tr className="border-b border-border">
-              <th scope="col" className={`${cab} text-left`}>Jugador</th>
-              <th scope="col" className={`${cab} text-left`}>Pos.</th>
+              <th scope="col" className={`${cab} w-full text-left`}>Jugador</th>
               <th scope="col" className={`${cab} w-px whitespace-nowrap text-left`} title="Disponibilidad, tarjetas que lleva y si cumple sanción">Estado</th>
               <th scope="col" className={`${cab} text-right ${oc('edad')}`}>Edad</th>
               <th scope="col" className={`${cab} text-right ${oc('min')}`}>Min.</th>
@@ -348,11 +358,11 @@ export function PlantillaTablaCal({
               <th scope="col" className={`${cab} text-right ${oc('gol')}`}>Gol</th>
               <th scope="col" className={`${cab} text-right ${oc('ast')}`}>Ast</th>
               <th scope="col" className={`${cab} text-left ${oc('racha')}`}>Racha</th>
-              <th scope="col" className={`${cab} text-left ${oc('rinde')}`} title="Cómo rinde en los partidos, media de las últimas notas">Rinde</th>
-              <th scope="col" className={`${cab} text-left ${oc('perfil')}`} title="De qué lado destaca, o la media si va parejo">Perfil</th>
+              <th scope="col" className={`${cab} text-left ${oc('rinde')}`} title="Cómo rinde en los partidos (media de las últimas notas). ▲ alto · ▶ bien · ▼ justo · ▼▼ bajo">Rinde</th>
+              <th scope="col" className={`${cab} text-left ${oc('perfil')}`} title="Nivel. ★ top · TEC técnico · TAC táctico · FÍS físico · MEN mental · o la media si va parejo">Nivel</th>
               <th scope="col" className={`${cab} text-right ${oc('well')}`} title="Wellness, media de 7 días o el último registro">Well.</th>
               <th scope="col" className={`${cab} text-right ${oc('carga')}`} title="Carga actual (ACWR)">Carga</th>
-              <th scope="col" className="w-12 px-1">
+              <th scope="col" className="w-10 px-0">
                 <span className="sr-only">Acciones</span>
               </th>
             </tr>
@@ -399,42 +409,41 @@ export function PlantillaTablaCal({
                     }}
                     className="h-11 cursor-pointer [@media(pointer:coarse)]:h-[52px] border-b border-border last:border-b-0 hover:bg-sunken focus-within:bg-sunken"
                   >
-                    <td className="px-3">
-                      <div className="flex items-center gap-3">
-                        <Ficha dorsal={j.dorsal} estado={est.ficha} size="xl" fotoUrl={j.foto_url} label={nombre} className="mr-1" />
+                    <td className="w-full max-w-0 px-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Ficha dorsal={j.dorsal} estado={est.ficha} size="xl" fotoUrl={j.foto_url} label={nombre} className="flex-none" />
+                        {j.posicion_principal && (
+                          <span
+                            className="inline-flex flex-none items-center gap-1 font-mono text-[10px] leading-none text-muted-foreground"
+                            title={meta?.nombre ?? j.posicion_principal}
+                          >
+                            {meta && (
+                              <span aria-hidden="true" className="inline-block h-1.5 w-1.5 flex-none" style={{ backgroundColor: meta.color }} />
+                            )}
+                            {j.posicion_principal}
+                          </span>
+                        )}
                         <Link
                           href={destino}
                           onClick={(e) => e.stopPropagation()}
-                          className="font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                          className="min-w-0 truncate font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                         >
                           {nombre}
                         </Link>
                         {j.es_capitan && (
-                          <span className="text-xs text-muted-foreground [font-stretch:75%]">capitán</span>
+                          <span className="flex-none text-xs text-muted-foreground [font-stretch:75%]">cap.</span>
                         )}
                         {extra && (
-                          <span className="text-xs text-muted-foreground [font-stretch:75%]">
+                          <span className="flex-none text-xs text-muted-foreground [font-stretch:75%]">
                             {TIPO_JUGADOR_LABELS[tipo].toLowerCase()}
                           </span>
                         )}
                         {cruz && j.equipos && (
-                          <span className="text-xs text-muted-foreground [font-stretch:75%]">{j.equipos.nombre}</span>
+                          <span className="flex-none text-xs text-muted-foreground [font-stretch:75%]">{j.equipos.nombre}</span>
                         )}
                       </div>
                     </td>
-                    <td className="px-3">
-                      <span className="inline-flex items-center gap-2 font-mono text-xs">
-                        {meta && (
-                          <span
-                            aria-hidden="true"
-                            className="inline-block h-2 w-2 flex-none"
-                            style={{ backgroundColor: meta.color }}
-                          />
-                        )}
-                        {j.posicion_principal}
-                      </span>
-                    </td>
-                    <td className="w-px whitespace-nowrap px-3" title={tituloEstado(j, est.texto, amarillas, rojas, cumple, apercibido, sancion.restantes)}>
+                    <td className="w-px px-2" title={tituloEstado(j, est.texto, amarillas, rojas, cumple, apercibido, sancion.restantes)}>
                       <span className="inline-flex items-center gap-1.5">
                         {est.texto === 'disponible' ? (
                           <Estado tipo="disponible" className="shrink-0 px-0.5">
@@ -489,13 +498,14 @@ export function PlantillaTablaCal({
                     <td className={`${cifra} ${oc('ast')}`}>
                       {asistencias > 0 ? asistencias : <span className="text-muted-foreground">–</span>}
                     </td>
-                    <td className={`px-3 ${oc('racha')}`}>
+                    <td className={`px-2 ${oc('racha')}`}>
                       {racha.length > 0 ? <FormGuide racha={racha} /> : <span className="text-muted-foreground">–</span>}
                     </td>
-                    <td className={`px-3 ${oc('rinde')}`} title={rinde ? `${rinde.partidos} partidos con nota` : 'Sin dos notas de partido'}>
+                    <td className={`px-2 ${oc('rinde')}`} title={rinde ? `${rinde.partidos} partidos con nota` : 'Sin dos notas de partido'}>
                       {rinde ? (
-                        <span className="inline-flex items-baseline gap-1.5">
-                          <span className={`font-semibold ${tonoRinde(rinde.tono)}`}>{rinde.texto}</span>
+                        <span className="inline-flex items-baseline gap-1">
+                          <span aria-hidden="true" className={`text-[10px] font-semibold ${tonoRinde(rinde.tono)}`}>{SIMBOLO_RINDE[rinde.tono]}</span>
+                          <span className="sr-only">{rinde.texto}: </span>
                           <span className="tabular-nums">{rinde.nota.toFixed(1)}</span>
                         </span>
                       ) : resumen?.rendimiento_reciente != null && (resumen.rendimiento_partidos ?? 0) === 1 ? (
@@ -506,9 +516,9 @@ export function PlantillaTablaCal({
                         <span className="text-muted-foreground">–</span>
                       )}
                     </td>
-                    <td className={`px-3 ${oc('perfil')}`}>
+                    <td className={`px-2 ${oc('perfil')}`}>
                       {perfil.kind === 'clase' ? (
-                        <span className="font-semibold">{perfil.texto}</span>
+                        <span className="font-semibold" title={perfil.texto}>{perfilCorto(perfil.texto)}</span>
                       ) : perfil.kind === 'media' ? (
                         <span className="tabular-nums">{perfil.valor}</span>
                       ) : (
@@ -535,16 +545,21 @@ export function PlantillaTablaCal({
                     </td>
                     <td className={`${cifra} ${oc('carga')}`}>
                       {carga && (carga.ratio_acwr != null || alerta) ? (
-                        <span className="inline-flex items-center justify-end gap-1.5">
+                        <span className="inline-flex items-center justify-end gap-1">
                           <span className="sr-only">ACWR: </span>
                           {carga.ratio_acwr != null ? carga.ratio_acwr.toFixed(2) : '–'}
-                          {alerta && <span className={`text-xs font-semibold [font-stretch:75%] ${alerta.clase}`}>{alerta.texto}</span>}
+                          {alerta && (
+                            <span className={`text-xs font-semibold ${alerta.clase}`} title={`Carga ${alerta.nombre}`}>
+                              <span aria-hidden="true">{alerta.texto}</span>
+                              <span className="sr-only">{alerta.nombre}</span>
+                            </span>
+                          )}
                         </span>
                       ) : (
                         <span className="text-muted-foreground">–</span>
                       )}
                     </td>
-                    <td className="px-1 text-right">
+                    <td className="px-0 text-right">
                       <MenuAcciones
                         jugador={j}
                         onEdit={() => onEdit(j)}

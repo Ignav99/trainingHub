@@ -9,11 +9,11 @@ export type ColumnaOpcional =
 
 /** Ancho aproximado (px) de cada columna opcional, con su relleno. */
 export const ANCHO_COLUMNA: Record<ColumnaOpcional, number> = {
-  edad: 64, min: 64, minp: 72, ts: 76, gol: 56, ast: 56, racha: 124, rinde: 124, perfil: 112, well: 64, carga: 120,
+  edad: 44, min: 48, minp: 48, ts: 56, gol: 40, ast: 40, racha: 96, rinde: 64, perfil: 64, well: 44, carga: 72,
 }
 
-/** Jugador, posición, estado y acciones: siempre visibles. */
-export const ANCHO_FIJO = 560
+/** Jugador (con la posición junto a la foto), estado y acciones: siempre visibles. */
+export const ANCHO_FIJO = 300
 
 /** La primera es la primera que se quita. */
 export const ORDEN_DE_BAJA: ColumnaOpcional[] = [
@@ -36,5 +36,5 @@ export function columnasVisibles(anchoDisponible: number): ColumnasVisibles {
 }
 
 export function totalColumnas(v: ColumnasVisibles): number {
-  return 4 + (Object.keys(v) as ColumnaOpcional[]).filter((c) => v[c]).length
+  return 3 + (Object.keys(v) as ColumnaOpcional[]).filter((c) => v[c]).length
 }
