@@ -36,6 +36,8 @@ export interface JugadorResumenConvocatorias {
   racha: ('V' | 'E' | 'D')[]
   rendimiento_reciente?: number | null
   rendimiento_partidos?: number
+  /** Hacia dónde va su rendimiento; ausente si hay menos de 3 notas. */
+  tendencia_rendimiento?: 'sube' | 'baja' | 'igual' | null
 }
 
 export const convocatoriasApi = {

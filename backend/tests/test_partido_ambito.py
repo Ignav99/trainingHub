@@ -138,3 +138,40 @@ class TestRendimientoReciente:
 
         assert rendimiento_reciente([{"minutos_jugados": 90}]) == (None, 0)
 
+
+
+class TestTendenciaRendimiento:
+    @staticmethod
+    def _filas(*notas):
+        return [{"minutos_jugados": 90, "rendimiento_media": n} for n in notas]
+
+    def test_sube_si_las_dos_ultimas_superan_a_las_anteriores(self):
+        from app.services.partido_ambito import tendencia_rendimiento
+
+        assert tendencia_rendimiento(self._filas(8, 8, 6, 6, 6)) == "sube"
+
+    def test_baja_si_las_dos_ultimas_son_peores(self):
+        from app.services.partido_ambito import tendencia_rendimiento
+
+        assert tendencia_rendimiento(self._filas(5, 5, 7, 7, 7)) == "baja"
+
+    def test_igual_dentro_del_margen(self):
+        from app.services.partido_ambito import tendencia_rendimiento
+
+        assert tendencia_rendimiento(self._filas(7, 7.2, 7, 6.9, 7)) == "igual"
+
+    def test_con_menos_de_tres_notas_no_hay_tendencia(self):
+        from app.services.partido_ambito import tendencia_rendimiento
+
+        assert tendencia_rendimiento(self._filas(8, 5)) is None
+        assert tendencia_rendimiento([]) is None
+
+    def test_ignora_partidos_sin_minutos_o_sin_nota(self):
+        from app.services.partido_ambito import tendencia_rendimiento
+
+        filas = [
+            {"minutos_jugados": 0, "rendimiento_media": 1},
+            {"minutos_jugados": 90, "rendimiento_media": None},
+            *self._filas(8, 8, 6),
+        ]
+        assert tendencia_rendimiento(filas) == "sube"

@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { ArrowUpCircle, Edit, Eye, MoreHorizontal, Trash2, UserCog } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpCircle, Edit, Eye, MoreHorizontal, Trash2, UserCog } from 'lucide-react'
 import { Ficha, type FichaEstado } from '@/components/ui/ficha'
 import { Estado, type EstadoTipo } from '@/components/ui/estado'
 import { Tirita } from '@/components/ui/tirita'
@@ -32,7 +32,6 @@ import {
   rindeEnPartidos,
   wellnessVisible,
   type SancionOficial,
-  type TonoRinde,
 } from '@/lib/plantillaColumnas'
 
 interface Props {
@@ -113,7 +112,23 @@ function cargaAlerta(nivel?: NivelCarga | null): { texto: string; clase: string;
   return null
 }
 
-const SIMBOLO_RINDE: Record<TonoRinde, string> = { alto: '▲', bien: '▶', justo: '▼', bajo: '▼▼' }
+type Tendencia = 'sube' | 'baja' | 'igual'
+
+/** Flecha de forma: verde sube, ámbar igual, roja baja. Va con texto para lectores de pantalla. */
+function TendenciaFlecha({ tendencia }: { tendencia?: Tendencia | null }) {
+  if (!tendencia) return null
+  const cfg = {
+    sube: { Icono: ArrowUp, clase: 'text-success', texto: 'mejorando' },
+    igual: { Icono: ArrowRight, clase: 'text-warning', texto: 'estable' },
+    baja: { Icono: ArrowDown, clase: 'text-destructive', texto: 'empeorando' },
+  }[tendencia]
+  return (
+    <span className={`inline-flex flex-none ${cfg.clase}`} title={`Tendencia: ${cfg.texto}`}>
+      <cfg.Icono className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
+      <span className="sr-only">{cfg.texto}</span>
+    </span>
+  )
+}
 
 /** Perfil en abreviatura: ★ = top, TEC/TAC/FÍS/MEN = eje que destaca. */
 const PERFIL_CORTO: Record<string, string> = { técnico: 'TEC', táctico: 'TAC', físico: 'FÍS', mental: 'MEN' }
@@ -125,13 +140,6 @@ function perfilCorto(texto: string): string {
 }
 
 const num = (v?: number | null) => (v === undefined || v === null ? '–' : v)
-
-function tonoRinde(tono: TonoRinde): string {
-  if (tono === 'alto') return 'text-success'
-  if (tono === 'justo') return 'text-warning'
-  if (tono === 'bajo') return 'text-destructive'
-  return 'text-foreground'
-}
 
 /** Motivo de baja y fecha de vuelta, para el title de la celda de estado. */
 export function detalleEstado(j: Jugador): string | undefined {
@@ -358,7 +366,7 @@ export function PlantillaTablaCal({
               <th scope="col" className={`${cab} text-right ${oc('gol')}`}>Gol</th>
               <th scope="col" className={`${cab} text-right ${oc('ast')}`}>Ast</th>
               <th scope="col" className={`${cab} text-left ${oc('racha')}`}>Racha</th>
-              <th scope="col" className={`${cab} text-left ${oc('rinde')}`} title="Cómo rinde en los partidos (media de las últimas notas). ▲ alto · ▶ bien · ▼ justo · ▼▼ bajo">Rinde</th>
+              <th scope="col" className={`${cab} text-left ${oc('rinde')}`} title="Media de las últimas notas de partido y su tendencia: flecha verde sube, ámbar igual, roja baja (necesita 3 notas)">Rinde</th>
               <th scope="col" className={`${cab} text-left ${oc('perfil')}`} title="Nivel. ★ top · TEC técnico · TAC táctico · FÍS físico · MEN mental · o la media si va parejo">Nivel</th>
               <th scope="col" className={`${cab} text-right ${oc('well')}`} title="Wellness, media de 7 días o el último registro">Well.</th>
               <th scope="col" className={`${cab} text-right ${oc('carga')}`} title="Carga actual (ACWR)">Carga</th>
@@ -503,9 +511,8 @@ export function PlantillaTablaCal({
                     </td>
                     <td className={`px-2 ${oc('rinde')}`} title={rinde ? `${rinde.partidos} partidos con nota` : 'Sin dos notas de partido'}>
                       {rinde ? (
-                        <span className="inline-flex items-baseline gap-1">
-                          <span aria-hidden="true" className={`text-[10px] font-semibold ${tonoRinde(rinde.tono)}`}>{SIMBOLO_RINDE[rinde.tono]}</span>
-                          <span className="sr-only">{rinde.texto}: </span>
+                        <span className="inline-flex items-center gap-1">
+                          <TendenciaFlecha tendencia={resumen?.tendencia_rendimiento} />
                           <span className="tabular-nums">{rinde.nota.toFixed(1)}</span>
                         </span>
                       ) : resumen?.rendimiento_reciente != null && (resumen.rendimiento_partidos ?? 0) === 1 ? (

@@ -114,6 +114,38 @@ def rendimiento_reciente(convocatorias: Iterable[Any], limite: int = 5) -> tuple
     return round(sum(notas) / len(notas), 2), len(notas)
 
 
+UMBRAL_TENDENCIA = 0.5  # puntos de nota: por debajo de esto se considera "igual"
+
+
+def tendencia_rendimiento(convocatorias: Iterable[Any]) -> Optional[str]:
+    """Hacia dónde va su rendimiento: ``sube``, ``baja`` o ``igual``.
+
+    Compara la media de sus 2 últimas notas con la de las 3 anteriores (el partido más reciente
+    primero, como en ``rendimiento_reciente``). Hacen falta al menos 3 notas: con menos no hay
+    "antes" con el que comparar y se devuelve ``None``.
+    """
+    notas: list[float] = []
+    for row in convocatorias:
+        if not isinstance(row, dict) or (row.get("minutos_jugados") or 0) <= 0:
+            continue
+        nota = row.get("rendimiento_media")
+        if nota is None:
+            continue
+        notas.append(float(nota))
+        if len(notas) >= 5:
+            break
+    if len(notas) < 3:
+        return None
+    reciente = sum(notas[:2]) / 2
+    anterior = notas[2:]
+    diferencia = reciente - sum(anterior) / len(anterior)
+    if diferencia >= UMBRAL_TENDENCIA:
+        return "sube"
+    if diferencia <= -UMBRAL_TENDENCIA:
+        return "baja"
+    return "igual"
+
+
 def tarjetas_por_jugador(convocatorias: Iterable[Any], ambito: str) -> dict[str, dict[str, int]]:
     """Amarillas/rojas de convocatorias filtradas por ámbito (amistosos fuera por defecto)."""
     tarjetas_map: dict[str, dict[str, int]] = {}
