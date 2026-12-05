@@ -601,6 +601,18 @@ def delete_convocatoria(
     return None
 
 
+@router.delete("/partido/{partido_id}", status_code=status.HTTP_204_NO_CONTENT)
+def clear_convocatoria_partido(
+    partido_id: UUID,
+    auth: AuthContext = Depends(require_permission(Permission.CONVOCATORIA_CREATE)),
+):
+    """Vacía la convocatoria de un partido (por si se convocó sobre el partido equivocado)."""
+    exigir_recurso(get_supabase(), auth, "partido", partido_id)
+    supabase = get_supabase()
+    supabase.table("convocatorias").delete().eq("partido_id", str(partido_id)).execute()
+    return None
+
+
 @router.get("/partido/{partido_id}/pdf")
 async def generate_convocatoria_pdf(
     partido_id: UUID,

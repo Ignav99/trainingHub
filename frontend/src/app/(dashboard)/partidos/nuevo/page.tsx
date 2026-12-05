@@ -96,7 +96,7 @@ export default function NuevoPartidoPage() {
     setLoading(true)
     try {
       const campo = splitCampoArbitro(formData.ubicacion)
-      await partidosApi.create({
+      const creado = await partidosApi.create({
         ...formData,
         equipo_id: equipoActivo?.id,
         jornada: formData.jornada ? parseInt(formData.jornada) : undefined,
@@ -105,7 +105,8 @@ export default function NuevoPartidoPage() {
       })
 
       revalidateKeysContaining('/partidos', '/dashboard', '/calendario')
-      router.push('/partidos')
+      // Abre el partido recién creado (sin esto se seleccionaba el próximo de una lista que aún no lo traía).
+      router.push(creado?.id ? `/partidos?match=${creado.id}` : '/partidos')
     } catch (err) {
       console.error('Error creating partido:', err)
       toast.error('Error al crear el partido')

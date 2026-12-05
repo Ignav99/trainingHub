@@ -62,6 +62,10 @@ export const convocatoriasApi = {
   delete: (id: string) =>
     api.delete(`/convocatorias/${id}`),
 
+  /** Vacía la convocatoria de un partido. */
+  clearPartido: (partidoId: string) =>
+    api.delete(`/convocatorias/partido/${partidoId}`),
+
   batchUpdateStats: (
     updates: Array<{ id: string; minutos_jugados?: number; goles?: number; asistencias?: number; tarjeta_amarilla?: boolean; tarjeta_roja?: boolean; rpe?: number | null; titular?: boolean; posicion_asignada?: string | null }>,
     options?: { timeout?: number },

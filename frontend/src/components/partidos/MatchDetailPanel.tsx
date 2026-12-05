@@ -58,6 +58,7 @@ import { SlotPlayerSelect } from '@/components/sesion/SlotPlayerSelect'
 import { isPortero, jugadorZona, type SlotPlayer } from '@/lib/slotPlayerGroups'
 import { cn, formatDate } from '@/lib/utils'
 import { baseDesdeJugador } from '@/components/llamamientos/OtrosEquiposPicker'
+import { etiquetaPartido as etiquetaDelPartido } from '@/lib/etiquetaPartido'
 import { BaseClubDesplegable } from '@/components/llamamientos/BaseClubDesplegable'
 import type { BaseJugadorItem } from '@/lib/llamamientos'
 import { cleanEstadioNombre, partidoLugarArbitro, splitCampoArbitro } from '@/lib/convocatoriaCartel'
@@ -176,6 +177,8 @@ export function MatchDetailPanel({
 
   // ---- Convocatoria state ----
   const [showAdd, setShowAdd] = useState(false)
+  const [showVaciar, setShowVaciar] = useState(false)
+  const [vaciando, setVaciando] = useState(false)
   const [jugadores, setJugadores] = useState<Jugador[]>([])
   const [loadingJug, setLoadingJug] = useState(false)
   const [selected, setSelected] = useState<Record<string, { titular: boolean; dorsal?: number; posicion?: string }>>({})
@@ -440,6 +443,7 @@ export function MatchDetailPanel({
   // Selector de otros equipos del club (llamamientos). Mismo criterio que antes para quien
   // está en la lista de la organización (plantilla operativamente convocable); el resto
   // (no legible sin llamamiento) se ofrece si es plantilla y está disponible.
+  const etiquetaPartido = etiquetaDelPartido(selectedPartido)
   const otrosEquipos = useMemo(() => {
     const visibles = new Map<string, Jugador>()
     for (const j of jugadores) visibles.set(j.id, j)
@@ -496,6 +500,8 @@ export function MatchDetailPanel({
   }
 
   const handleRemoveConvocado = async (convId: string) => {
+    const conv = convocados.find((c) => c.id === convId)
+    const claveConv = selectedPartido ? `/convocatorias/partido/${selectedPartido.id}` : null
     lineupDirtyRef.current = true
     setSlotAssignments((prev) => {
       const copy = { ...prev }
@@ -504,11 +510,59 @@ export function MatchDetailPanel({
       }
       return copy
     })
+    // Sale de la lista al instante; el servidor lo confirma después (y si falla, vuelve).
+    if (claveConv) {
+      await mutate(
+        claveConv,
+        (cur: { data?: Convocatoria[]; total?: number } | undefined) =>
+          cur?.data ? { ...cur, data: cur.data.filter((c) => c.id !== convId), total: Math.max(0, (cur.total ?? cur.data.length) - 1) } : cur,
+        { revalidate: false },
+      )
+    }
     try {
       await convocatoriasApi.delete(convId)
-      mutate((key: string) => typeof key === 'string' && key.includes('/convocatorias'))
-    } catch (err) {
+      if (conv) {
+        toast(`${conv ? getPlayerDisplayName(conv) : 'Jugador'} quitado de la convocatoria`, {
+          action: {
+            label: 'Deshacer',
+            onClick: async () => {
+              try {
+                await convocatoriasApi.create({
+                  partido_id: conv.partido_id,
+                  jugador_id: conv.jugador_id,
+                  titular: !!conv.titular,
+                  dorsal: conv.dorsal ?? undefined,
+                  posicion_asignada: conv.posicion_asignada ?? undefined,
+                })
+              } catch {
+                toast.error('No se pudo deshacer')
+              }
+              if (claveConv) mutate(claveConv)
+            },
+          },
+        })
+      }
+    } catch (err: any) {
       console.error(err)
+      toast.error(err?.message || 'No se pudo quitar de la convocatoria')
+    } finally {
+      mutate((key: string) => typeof key === 'string' && key.includes('/convocatorias'))
+    }
+  }
+
+  const handleVaciarConvocatoria = async () => {
+    if (!selectedPartido) return
+    setVaciando(true)
+    try {
+      await convocatoriasApi.clearPartido(selectedPartido.id)
+      setSlotAssignments({})
+      setShowVaciar(false)
+      toast.success('Convocatoria vaciada')
+    } catch (err: any) {
+      toast.error(err?.message || 'No se pudo vaciar la convocatoria')
+    } finally {
+      setVaciando(false)
+      mutate((key: string) => typeof key === 'string' && key.includes('/convocatorias'))
     }
   }
 
@@ -1005,7 +1059,17 @@ export function MatchDetailPanel({
                 Cartel
               </Button>
             )}
+            {convocados.length > 0 && (
+              <Button variant="ghost" size="sm" className="ml-auto text-destructive hover:text-destructive" onClick={() => setShowVaciar(true)}>
+                <Trash2 className="h-4 w-4 mr-1" />
+                Vaciar convocatoria
+              </Button>
+            )}
           </div>
+          {/* Para quién se convoca: evita convocar sobre el partido equivocado */}
+          <p className="text-sm text-muted-foreground">
+            Convocatoria de <span className="font-semibold text-foreground">{etiquetaPartido}</span>
+          </p>
 
           {loadingConv ? (
             <div className="space-y-2">
@@ -1158,14 +1222,16 @@ export function MatchDetailPanel({
                                 {conv ? (
                                   <button
                                     type="button"
-                                    className="absolute -top-1 -right-1 z-40 w-4 h-4 rounded-full bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity [html[data-appearance=cal]_&]:bg-card [html[data-appearance=cal]_&]:text-foreground [html[data-appearance=cal]_&]:border [html[data-appearance=cal]_&]:border-line [html[data-appearance=cal]_&]:opacity-100"
+                                    className="absolute -top-2 -right-2 z-40 flex h-6 w-6 items-center justify-center rounded-full shadow-sm before:absolute before:-inset-2 before:content-['']"
+                                    style={{ backgroundColor: 'hsl(var(--destructive))', color: '#fff' }}
                                     onClick={(e) => {
                                       e.stopPropagation()
-                                      handleRemoveFromSlot(slot.id)
+                                      handleRemoveConvocado(conv.id)
                                     }}
-                                    title="Quitar del puesto"
+                                    title="Quitar de la convocatoria"
+                                    aria-label="Quitar de la convocatoria"
                                   >
-                                    <X className="h-2.5 w-2.5" />
+                                    <X className="h-3.5 w-3.5" />
                                   </button>
                                 ) : null}
                                 </div>
@@ -1211,9 +1277,12 @@ export function MatchDetailPanel({
                                 <Badge className={`text-[8px] border-0 ${posColor} [html[data-appearance=cal]_&]:rounded-none [html[data-appearance=cal]_&]:bg-transparent [html[data-appearance=cal]_&]:text-muted-foreground`}>{pos || '-'}</Badge>
                                 <button
                                   onClick={() => handleRemoveConvocado(conv.id)}
-                                  className="p-0.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity [html[data-appearance=cal]_&]:opacity-100 [html[data-appearance=cal]_&]:rounded-none"
+                                  title="Quitar de la convocatoria"
+                                  aria-label={`Quitar a ${getPlayerDisplayName(conv)} de la convocatoria`}
+                                  className="flex h-10 w-10 flex-none items-center justify-center rounded hover:bg-destructive/10 [html[data-appearance=cal]_&]:rounded-none"
+                                  style={{ color: 'hsl(var(--destructive))' }}
                                 >
-                                  <X className="h-3 w-3" />
+                                  <X className="h-4 w-4" />
                                 </button>
                               </div>
                             )
@@ -1695,13 +1764,32 @@ export function MatchDetailPanel({
 
       {/* ==================== DIALOGS ==================== */}
 
+      {/* Vaciar convocatoria */}
+      <Dialog open={showVaciar} onOpenChange={setShowVaciar}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>¿Vaciar la convocatoria?</DialogTitle>
+            <DialogDescription>
+              Se quitarán los {convocados.length} convocados de <span className="font-semibold text-foreground">{etiquetaPartido}</span>. No afecta a otros partidos.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowVaciar(false)}>Cancelar</Button>
+            <Button variant="destructive" onClick={handleVaciarConvocatoria} disabled={vaciando}>
+              {vaciando ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+              Vaciar convocatoria
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Add players dialog */}
       <Dialog open={showAdd} onOpenChange={setShowAdd}>
         <DialogContent className="sm:max-w-lg max-h-[80vh] overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle>Convocar jugadores</DialogTitle>
             <DialogDescription>
-              Porteros, defensas, medios y delanteros. El filial queda abajo, para convocarlos solo si quieres.
+              Para <span className="font-semibold text-foreground">{etiquetaPartido}</span>
             </DialogDescription>
           </DialogHeader>
           <div className="flex-1 overflow-y-auto -mx-6 px-6">
