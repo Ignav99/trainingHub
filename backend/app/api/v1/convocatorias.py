@@ -476,29 +476,6 @@ def batch_update_convocatorias(
     results = []
     load_ids: set[str] = set()
 
-    # Las convocatorias que ya no existen (borradas desde otra pestaña o con "Vaciar") se saltan: antes
-    # una sola tumbaba el guardado entero con "convocatoria no encontrada". Las de otro club siguen
-    # dando 404 en exigir_recursos.
-    ids_validos = []
-    for item in updates:
-        if isinstance(item, dict) and item.get("id"):
-            try:
-                ids_validos.append(str(UUID(str(item["id"]))))
-            except ValueError:
-                pass  # un id mal formado sigue siendo 404 más abajo
-    saltadas = 0
-    if ids_validos:
-        existentes = {
-            str(r["id"])
-            for r in (supabase.table("convocatorias").select("id").in_("id", ids_validos).execute().data or [])
-        }
-        antes = len(updates)
-        updates = [
-            item for item in updates
-            if not (isinstance(item, dict) and item.get("id") in ids_validos and str(item["id"]) not in existentes)
-        ]
-        saltadas = antes - len(updates)
-
     # Todo el lote debe ser del club antes de escribir nada (404 si alguna no lo es).
     exigir_recursos(supabase, auth, "convocatoria", [item.get("id") for item in updates if isinstance(item, dict)])
 
@@ -553,7 +530,7 @@ def batch_update_convocatorias(
             seen.add(jid)
             bg.add_task(_recalc_jugador, supabase, jid)
 
-    return {"updated": len(results), "skipped": saltadas, "data": results}
+    return {"updated": len(results), "data": results}
 
 
 @router.put("/{convocatoria_id}", response_model=ConvocatoriaResponse)
