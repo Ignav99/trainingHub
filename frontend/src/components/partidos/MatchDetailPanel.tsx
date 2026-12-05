@@ -609,13 +609,29 @@ export function MatchDetailPanel({
         return
       }
 
+      // Lista fresca del servidor: la de pantalla puede traer convocados que ya no existen (quitados o
+      // vaciados desde otra pestaña) y eso hacía fallar el guardado con "convocatoria no encontrada".
+      let vigentes = convocados
+      let asignaciones = slotAssignments
+      try {
+        const fresca = (await mutate(`/convocatorias/partido/${selectedPartido.id}`)) as { data?: Convocatoria[] } | undefined
+        if (fresca?.data) {
+          vigentes = fresca.data
+          const ids = new Set(vigentes.map((c) => c.id))
+          asignaciones = Object.fromEntries(Object.entries(slotAssignments).filter(([, convId]) => ids.has(convId)))
+          if (Object.keys(asignaciones).length !== Object.keys(slotAssignments).length) setSlotAssignments(asignaciones)
+        }
+      } catch {
+        // Sin red para refrescar: se guarda con lo que hay y el servidor ya ignora los que faltan.
+      }
+
       const saveTimeout = { timeout: 90_000 }
       await convocatoriasApi.batchUpdateStats(
-        lineupStatUpdates(convocados, activeFormation.slots, slotAssignments),
+        lineupStatUpdates(vigentes, activeFormation.slots, asignaciones),
         saveTimeout,
       )
 
-      const merged = mergeLineupIntoNotasPre(latestNotas, selectedFormation, slotAssignments)
+      const merged = mergeLineupIntoNotasPre(latestNotas, selectedFormation, asignaciones)
       await partidosApi.update(selectedPartido.id, { notas_pre: merged }, saveTimeout)
       lineupDirtyRef.current = false
       toast.success('Alineacion guardada')
