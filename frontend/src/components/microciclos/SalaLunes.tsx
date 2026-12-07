@@ -51,7 +51,9 @@ import { diaEntrena, diasDeLaSemana, hrefNuevaSesion, sesionDelDia } from '@/lib
 import { derivarAvisos } from '@/lib/microcicloAvisos'
 import { estadoPlanPartido, puntosClaveInforme, rachaRival } from '@/lib/microcicloPartido'
 import { jugadoresAtencion, resumenDisponibilidad } from '@/lib/microcicloAtencion'
-import { anadirIdeaClave, MAX_IDEAS_CLAVE, planParaGuardarSala } from '@/lib/microcicloSalaPlan'
+import { anadirIdeaClave, planParaGuardarSala } from '@/lib/microcicloSalaPlan'
+import { PartidosSemana } from '@/components/microciclos/PartidosSemana'
+import { extrasResueltos, partidosSugeridos, rivalDe, type PartidoSemana } from '@/lib/partidosSemana'
 
 // ============ Constants ============
 
@@ -240,7 +242,21 @@ export function SalaLunes({ microcicloId, data, jugadores, onOpenEdit, titulo, e
   const linkedRival = microcicloLinkedRival(micro)
   const hasLinkedMatch = microcicloHasLinkedMatch(micro)
   const conPlanRival = showRivalPlanBlocks(planCT, hasLinkedMatch)
-  const morfocicloCalendario = useMorfocicloCalendario(planCT)
+  const extraIds = planCT.partidos_extra ?? []
+  // Con dos partidos en la semana el morfociclo por MD pierde sentido: se trabaja por días de la semana.
+  const morfocicloCalendario = useMorfocicloCalendario(planCT) || extraIds.length > 0
+
+  // ============ Partidos de la semana (principal + adicionales) ============
+  const { data: partidosEquipo } = useSWR<{ data: PartidoSemana[] }>(
+    micro.equipo_id ? apiKey('/partidos', { equipo_id: micro.equipo_id, orden: 'fecha', direccion: 'asc', limit: 50 }, ['equipo_id']) : null,
+  )
+  const extras = extrasResueltos(extraIds, [...((data.partidos_extra ?? []) as unknown as PartidoSemana[]), ...(partidosEquipo?.data ?? [])])
+  const sugeridos = partidosSugeridos(partidosEquipo?.data ?? [], {
+    inicio: micro.fecha_inicio,
+    fin: micro.fecha_fin,
+    principalId: micro.partido_id,
+    extraIds,
+  })
 
   // ============ Informe rival y plan (solo lectura) ============
   const [rivalDocs, setRivalDocs] = useState<RivalDocs | null>(null)
@@ -313,6 +329,12 @@ export function SalaLunes({ microcicloId, data, jugadores, onOpenEdit, titulo, e
     fechaInicio: micro.fecha_inicio,
     fechaFin: micro.fecha_fin,
     fechaPartido: hasLinkedMatch ? micro.partidos?.fecha : null,
+    partidos: [
+      ...(hasLinkedMatch && micro.partidos?.fecha && micro.partido_id
+        ? [{ fecha: micro.partidos.fecha, texto: `vs ${linkedRival?.nombre_corto || linkedRival?.nombre || 'Rival'}`, href: `/partidos?match=${micro.partido_id}` }]
+        : []),
+      ...extras.map((p) => ({ fecha: p.fecha, texto: `vs ${rivalDe(p)}`, href: `/partidos?match=${p.id}` })),
+    ],
   })
   const sesiones = data.sesiones.map((s) => ({ id: s.id, titulo: s.titulo, match_day: s.match_day, fecha: s.fecha }))
   const diaDe = (key: string) =>
@@ -423,56 +445,62 @@ export function SalaLunes({ microcicloId, data, jugadores, onOpenEdit, titulo, e
           </div>
         </div>
 
+        <PartidosSemana
+          principal={hasLinkedMatch && micro.partidos ? ({ ...(micro.partidos as unknown as PartidoSemana), id: micro.partido_id ?? '' }) : null}
+          extras={extras}
+          extraIds={extraIds}
+          sugeridos={sugeridos}
+          onChange={(ids) => updatePlanCT({ partidos_extra: ids })}
+        />
+
         <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
           <div className="min-w-0 space-y-1.5">
-            <p className="cal-rotulo text-muted-foreground">Ideas clave de la semana</p>
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              {ideas.map((idea, i) => (
-                <span
-                  key={`${idea}-${i}`}
-                  className="inline-flex h-8 max-w-full items-center gap-1 rounded-[var(--radius)] border-[1.5px] border-foreground px-2 text-xs font-medium"
-                >
-                  <span className="truncate" title={idea}>{idea}</span>
-                  <button
-                    type="button"
-                    aria-label={`Quitar ${idea}`}
-                    onClick={() => updatePlanCT({ objetivos_semana: ideas.filter((_, idx) => idx !== i) })}
-                    className="text-muted-foreground hover:text-destructive"
+            <p className="cal-rotulo text-muted-foreground">Objetivos de la semana</p>
+            {ideas.length > 0 && (
+              <ul className="space-y-1.5">
+                {ideas.map((idea, i) => (
+                  <li
+                    key={`${idea}-${i}`}
+                    className="flex min-h-11 items-start gap-2 rounded-[var(--radius)] border-[1.5px] border-foreground px-2.5 py-1.5 text-sm"
                   >
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              ))}
-              {ideas.length < MAX_IDEAS_CLAVE && (
-                <input
-                  type="text"
-                  value={nuevaIdea}
-                  onChange={(e) => setNuevaIdea(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      anadirIdea()
-                    }
-                  }}
-                  onBlur={() => nuevaIdea.trim() && anadirIdea()}
-                  placeholder={ideas.length ? 'Añadir…' : 'Añade una idea y Enter'}
-                  aria-label="Añadir idea clave"
-                  className={`${CAMPO} h-8 w-44 px-2 text-xs`}
-                />
-              )}
-            </div>
+                    <span className="min-w-0 flex-1 break-words leading-snug">{idea}</span>
+                    <button
+                      type="button"
+                      aria-label={`Quitar el objetivo ${idea}`}
+                      onClick={() => updatePlanCT({ objetivos_semana: ideas.filter((_, idx) => idx !== i) })}
+                      className="objetivo-44 -my-1.5 -mr-2 text-muted-foreground hover:text-destructive"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <input
+              type="text"
+              value={nuevaIdea}
+              onChange={(e) => setNuevaIdea(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  anadirIdea()
+                }
+              }}
+              onBlur={() => nuevaIdea.trim() && anadirIdea()}
+              placeholder={ideas.length ? 'Añadir otro objetivo y Enter' : 'Añade un objetivo y Enter'}
+              aria-label="Añadir objetivo de la semana"
+              className={`${CAMPO} h-10 w-full px-2.5 text-sm`}
+            />
           </div>
           <div className="min-w-0 space-y-1.5">
-            <label htmlFor="idea-clave" className="cal-rotulo block text-muted-foreground">Idea clave</label>
+            <label htmlFor="olfato-ct" className="cal-rotulo block text-muted-foreground">Olfato del cuerpo técnico</label>
             <textarea
-              id="idea-clave"
-              rows={ideaAbierta ? 3 : 1}
+              id="olfato-ct"
+              rows={4}
               value={planCT.olfato_ct ?? ''}
-              onFocus={() => setIdeaAbierta(true)}
-              onBlur={() => setIdeaAbierta(false)}
               onChange={(e) => updatePlanCT({ olfato_ct: e.target.value })}
-              placeholder="La idea que guía la semana"
-              className={`${CAMPO} block w-full resize-none px-2 py-1.5 leading-snug ${ideaAbierta ? '' : 'h-8 overflow-hidden whitespace-nowrap text-ellipsis'}`}
+              placeholder="La sensación del cuerpo técnico sobre la semana: el grupo, el rival, qué vigilar"
+              className={`${CAMPO} block w-full resize-y px-2.5 py-2 text-sm leading-snug`}
             />
           </div>
         </div>
