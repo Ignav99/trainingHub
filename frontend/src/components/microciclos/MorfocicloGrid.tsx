@@ -88,6 +88,20 @@ function DiaCompacto({
         </label>
       </header>
 
+      {(slot.partidos ?? []).length > 0 && (
+        <div className="flex flex-col gap-1">
+          {(slot.partidos ?? []).map((pt, i) =>
+            pt.href ? (
+              <Link key={i} href={pt.href} className="block rounded-[var(--radius)] border-[1.5px] border-foreground bg-sunken px-1.5 py-1 text-[11px] font-semibold leading-tight break-words hover:bg-card">
+                ⚽ {pt.texto}
+              </Link>
+            ) : (
+              <span key={i} className="block rounded-[var(--radius)] border-[1.5px] border-foreground bg-sunken px-1.5 py-1 text-[11px] font-semibold leading-tight break-words">⚽ {pt.texto}</span>
+            ),
+          )}
+        </div>
+      )}
+
       {entrena ? (
         <div className="flex flex-1 flex-col gap-2">
           <div className="grid grid-cols-2 gap-1" role="group" aria-label="Tipo de trabajo">

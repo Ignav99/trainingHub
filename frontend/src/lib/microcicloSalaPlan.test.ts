@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { planParaGuardarSala, MAX_IDEAS_CLAVE, anadirIdeaClave } from './microcicloSalaPlan.ts'
+import { planParaGuardarSala, anadirIdeaClave } from './microcicloSalaPlan.ts'
 
 describe('planParaGuardarSala', () => {
   it('solo manda lo que la sala edita; el resto se queda en el servidor', () => {
@@ -43,8 +43,8 @@ describe('anadirIdeaClave', () => {
     assert.deepEqual(anadirIdeaClave(['A'], 'a'), ['A'])
     assert.deepEqual(anadirIdeaClave(['A'], '   '), ['A'])
   })
-  it('máximo de ideas', () => {
-    const llenas = Array.from({ length: MAX_IDEAS_CLAVE }, (_, i) => `I${i}`)
-    assert.deepEqual(anadirIdeaClave(llenas, 'otra'), llenas)
+  it('no hay máximo de objetivos', () => {
+    const muchas = Array.from({ length: 40 }, (_, i) => `Objetivo ${i}`)
+    assert.equal(anadirIdeaClave(muchas, 'otro más').length, 41)
   })
 })

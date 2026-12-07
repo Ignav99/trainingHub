@@ -14,6 +14,7 @@ export const CLAVES_SALA = [
   'olfato_ct',
   'dias',
   'dias_calendario',
+  'partidos_extra',
 ] as const
 
 export function planParaGuardarSala(plan: PlanCT): PlanCT {
@@ -25,11 +26,10 @@ export function planParaGuardarSala(plan: PlanCT): PlanCT {
   return out as PlanCT
 }
 
-export const MAX_IDEAS_CLAVE = 5
-
+/** Los objetivos de la semana no tienen límite: se añaden tantos como haga falta. */
 export function anadirIdeaClave(ideas: string[], texto: string): string[] {
   const t = texto.trim()
-  if (!t || ideas.length >= MAX_IDEAS_CLAVE) return ideas
+  if (!t) return ideas
   if (ideas.some((i) => i.trim().toLowerCase() === t.toLowerCase())) return ideas
   return ideas.concat(t)
 }

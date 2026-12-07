@@ -34,7 +34,12 @@ from app.services.microciclo_estado import (
     estado_desde_fechas,
     persist_estado,
 )
-from app.services.microciclo_partido import apply_auto_link_partido
+from app.services.microciclo_partido import (
+    CLAVE_PARTIDOS_EXTRA,
+    apply_auto_link_partido,
+    cargar_partidos_extra,
+    sanear_partidos_extra,
+)
 from app.services.microciclo_plan import (
     count_sessions,
     dedupe_same_week,
@@ -393,6 +398,7 @@ def get_microciclo_completo(
             "informe_rival": informe_rival.model_dump(mode="json") if informe_rival else None,
             "alertas": [a.model_dump(mode="json") for a in alertas],
             "reflexion_partido_anterior": reflexion_partido_anterior,
+            "partidos_extra": cargar_partidos_extra(supabase, micro),
         }
     except Exception as e:
         logger.error(f"Error loading microciclo completo {microciclo_id}: {e}", exc_info=True)
@@ -538,7 +544,13 @@ def update_microciclo(
     update_data = microciclo.model_dump(exclude_unset=True, mode="json")
     update_data.pop("estado", None)
     if "plan_ct" in update_data:
-        update_data["plan_ct"] = merge_plan_ct(existing.data.get("plan_ct"), update_data.get("plan_ct"))
+        incoming_plan = update_data.get("plan_ct") or {}
+        if isinstance(incoming_plan, dict) and CLAVE_PARTIDOS_EXTRA in incoming_plan:
+            principal = update_data.get("partido_id", existing.data.get("partido_id"))
+            incoming_plan[CLAVE_PARTIDOS_EXTRA] = sanear_partidos_extra(
+                supabase, existing.data.get("equipo_id"), principal, incoming_plan.get(CLAVE_PARTIDOS_EXTRA),
+            )
+        update_data["plan_ct"] = merge_plan_ct(existing.data.get("plan_ct"), incoming_plan)
 
     ini = update_data.get("fecha_inicio", existing.data.get("fecha_inicio"))
     fin = update_data.get("fecha_fin", existing.data.get("fecha_fin"))

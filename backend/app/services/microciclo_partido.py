@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from typing import Any, Optional
+from uuid import UUID
+
+from fastapi import HTTPException, status
 
 OFFICIAL_COMPETICIONES = {"liga", "copa", "torneo"}
 
@@ -100,3 +103,66 @@ def apply_auto_link_partido(supabase: Any, micro: dict) -> bool:
         return False
     supabase.table("microciclos").update(patch).eq("id", str(micro_id)).execute()
     return True
+
+
+CLAVE_PARTIDOS_EXTRA = "partidos_extra"
+SELECT_PARTIDO_SEMANA = "*, rivales(nombre, nombre_corto, escudo_url, ciudad, estadio)"
+
+
+def ids_partidos_extra(plan_ct: Optional[dict], principal_id: Optional[str] = None) -> list[str]:
+    """Ids de los partidos adicionales de la semana, sin repetir y sin el principal."""
+    bruto = (plan_ct or {}).get(CLAVE_PARTIDOS_EXTRA)
+    if not isinstance(bruto, list):
+        return []
+    vistos: list[str] = []
+    for item in bruto:
+        try:
+            pid = str(UUID(str(item)))
+        except ValueError:
+            continue
+        if pid != str(principal_id or "") and pid not in vistos:
+            vistos.append(pid)
+    return vistos
+
+
+def sanear_partidos_extra(supabase: Any, equipo_id: Any, principal_id: Optional[str], ids: Any) -> list[str]:
+    """Valida los partidos que el cliente quiere vincular: deben ser de ESTE equipo.
+
+    Uno solo ajeno, inexistente o mal formado da 404 a todo el lote (no se distingue "no existe"
+    de "es de otro club"). El partido principal no se repite como extra.
+    """
+    if not isinstance(ids, list):
+        return []
+    limpio: list[str] = []
+    for item in ids:
+        if not item:
+            continue
+        try:
+            pid = str(UUID(str(item)))
+        except ValueError:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Partido no encontrado")
+        if pid != str(principal_id or "") and pid not in limpio:
+            limpio.append(pid)
+    if not limpio:
+        return []
+    filas = (
+        supabase.table("partidos").select("id").eq("equipo_id", str(equipo_id)).in_("id", limpio).execute().data or []
+    )
+    if len({str(f["id"]) for f in filas}) != len(limpio):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Partido no encontrado")
+    return limpio
+
+
+def cargar_partidos_extra(supabase: Any, micro: dict) -> list[dict]:
+    """Partidos adicionales de la semana (con rival), por fecha. Solo los de este equipo."""
+    ids = ids_partidos_extra(micro.get("plan_ct"), micro.get("partido_id"))
+    if not ids or not micro.get("equipo_id"):
+        return []
+    try:
+        res = (
+            supabase.table("partidos").select(SELECT_PARTIDO_SEMANA)
+            .eq("equipo_id", str(micro["equipo_id"])).in_("id", ids).order("fecha").execute()
+        )
+    except Exception:
+        return []
+    return list(res.data or [])

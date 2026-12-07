@@ -1308,6 +1308,8 @@ export interface PlanCT {
   auto_link_partido?: boolean
   objetivos_semana?: string[]
   olfato_ct?: string
+  /** Otros partidos de la semana además del principal (ids de partidos del mismo equipo) */
+  partidos_extra?: string[]
   observaciones_ct?: string
   notas_ct?: string
   rival_scout?: Partial<RivalScoutData>
@@ -3119,6 +3121,8 @@ export interface VistaCompletaMicrociclo {
   alertas: Alerta[]
   /** Recordatorio de mejora del partido anterior (Sala del Lunes) */
   reflexion_partido_anterior?: ReflexionPartidoAnterior | null
+  /** Otros partidos de la semana (con rival), además del principal */
+  partidos_extra?: Partido[]
 }
 
 // ============================================

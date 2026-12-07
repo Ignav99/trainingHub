@@ -87,6 +87,8 @@ export interface DiaSemanaSlot {
   fecha: string | null
   esPartido: boolean
   editable: boolean
+  /** Partidos que caen este día (rival y enlace), también los adicionales de la semana. */
+  partidos?: { texto: string; href?: string }[]
 }
 
 const MD_ORDER = ['MD+1', 'MD+2', 'MD-4', 'MD-3', 'MD-2', 'MD-1'] as const
@@ -112,7 +114,11 @@ export function diasDeLaSemana(input: {
   fechaInicio?: string | null
   fechaFin?: string | null
   fechaPartido?: string | null
+  /** Todos los partidos de la semana (principal y adicionales) para marcarlos en su día. */
+  partidos?: { fecha: string; texto: string; href?: string }[]
 }): DiaSemanaSlot[] {
+  const marcas = (fecha: string | null) =>
+    fecha ? (input.partidos ?? []).filter((x) => String(x.fecha).slice(0, 10) === fecha).map((x) => ({ texto: x.texto, href: x.href })) : []
   const inicio = toDate(input.fechaInicio)
   const partido = toDate(input.fechaPartido)
   const partidoIso = partido ? partido.toISOString().slice(0, 10) : null
@@ -128,6 +134,7 @@ export function diasDeLaSemana(input: {
         fecha,
         esPartido: Boolean(partidoIso && fecha === partidoIso),
         editable: true,
+        partidos: marcas(fecha),
       }
     })
   }
@@ -138,7 +145,7 @@ export function diasDeLaSemana(input: {
     let fecha: string | null = null
     if (n > 0 && inicio) fecha = addDays(inicio, n - 1)
     if (n < 0 && ancla) fecha = addDays(ancla, n)
-    return { key, modo: 'md' as const, etiqueta: key, fecha, esPartido: false, editable: true }
+    return { key, modo: 'md' as const, etiqueta: key, fecha, esPartido: false, editable: true, partidos: marcas(fecha) }
   })
   if (partidoIso) {
     slots.push({ key: 'MD', modo: 'md', etiqueta: 'MD', fecha: partidoIso, esPartido: true, editable: false })
