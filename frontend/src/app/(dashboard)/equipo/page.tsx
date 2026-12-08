@@ -173,18 +173,18 @@ export default function EquipoPage() {
             {equipoActivo ? `${equipoActivo.nombre} - ${equipoActivo.categoria || 'Sin categoría'}` : 'Administra la plantilla y fichas de jugadores'}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <MostrarFilialToggle />
           <button
             onClick={loadJugadores}
-            className="inline-flex items-center gap-2 px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50"
+            aria-label="Actualizar" className="inline-flex items-center justify-center gap-2 px-3 py-2 max-md:min-h-11 max-md:min-w-11 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50"
           >
             <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
           </button>
           <button
             onClick={handleAddJugador}
             disabled={!equipoActivo}
-            className={cal ? 'inline-flex min-h-10 items-center gap-2 bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed' : 'inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed'}
+            className={cal ? 'inline-flex min-h-10 max-md:min-h-11 items-center gap-2 whitespace-nowrap bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed' : 'inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed'}
           >
             <Plus className="h-4 w-4" />
             Añadir Jugador
@@ -314,7 +314,31 @@ export default function EquipoPage() {
       {/* Lista de jugadores */}
       {!isLoading && (
         <div className={cal ? 'cal-linea bg-card overflow-hidden' : 'bg-white rounded-xl border border-gray-200 overflow-hidden'}>
-          <div className="overflow-x-auto">
+          <ul className="md:hidden divide-y divide-border">
+            {filteredJugadores.map((jugador) => {
+              const estado = ESTADOS_JUGADOR[jugador.estado as keyof typeof ESTADOS_JUGADOR]
+              return (
+                <li key={jugador.id} className="flex min-h-[64px] items-center gap-3 px-3 py-2">
+                  <PlayerAvatar player={jugador} size="md" preferDorsalFallback />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium text-foreground">
+                      {jugador.nombre} {jugador.apellidos}{jugador.es_capitan ? ' (C)' : ''}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {jugador.posicion_principal} · {jugador.edad ? `${jugador.edad} años` : '–'} · nivel {jugador.nivel_global?.toFixed(1) || '5.0'} · {estado?.nombre || jugador.estado}
+                    </p>
+                  </div>
+                  <button onClick={() => handleEditJugador(jugador)} aria-label="Editar jugador" className="objetivo-44 text-muted-foreground">
+                    <Edit className="h-4 w-4" />
+                  </button>
+                  <button onClick={() => handleDeleteJugador(jugador.id)} aria-label="Eliminar jugador" className="objetivo-44 text-muted-foreground hover:text-destructive">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full">
               <thead className={cal ? 'border-b border-border bg-sunken' : 'bg-gray-50 border-b border-gray-200'}>
                 <tr>

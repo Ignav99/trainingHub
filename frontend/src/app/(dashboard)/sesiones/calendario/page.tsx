@@ -30,6 +30,9 @@ import {
   isToday
 } from 'date-fns'
 import { es } from 'date-fns/locale'
+import { Estado } from '@/components/ui/estado'
+import { MD_COLOR, estadoDe } from '@/components/sesiones/SesionesTablaCal'
+import { continueHref } from '@/lib/sesionBorrador'
 
 // Colores de Match Day
 const matchDayColors: Record<string, { bg: string; border: string; text: string }> = {
@@ -206,8 +209,134 @@ export default function CalendarioSesionesPage() {
 
   const weekDays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
+  // Móvil: día elegido en la rejilla; debajo, su agenda.
+  const [diaMovil, setDiaMovil] = useState<string | null>(null)
+  const diaElegido = useMemo(() => {
+    if (diaMovil && isSameMonth(parseISO(diaMovil), currentMonth)) return diaMovil
+    const hoy = new Date()
+    if (isSameMonth(hoy, currentMonth)) return format(hoy, 'yyyy-MM-dd')
+    const primero = Array.from(sesionesByDate.keys()).sort().find((k) => isSameMonth(parseISO(k), currentMonth))
+    return primero || format(startOfMonth(currentMonth), 'yyyy-MM-dd')
+  }, [diaMovil, currentMonth, sesionesByDate])
+  const agendaMovil = sesionesByDate.get(diaElegido) || []
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-3 max-md:pb-16">
+      {/* ===== Móvil: rejilla compacta con puntos + agenda del día ===== */}
+      <div className="space-y-3 md:hidden">
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={goToPreviousMonth} aria-label="Mes anterior" className="objetivo-44 rounded-[var(--radius)]">
+            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <h2 className="min-w-0 flex-1 truncate text-center text-lg font-semibold capitalize">
+            {format(currentMonth, 'MMMM yyyy', { locale: es })}
+          </h2>
+          <button type="button" onClick={goToNextMonth} aria-label="Mes siguiente" className="objetivo-44 rounded-[var(--radius)]">
+            <ChevronRight className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => { goToToday(); setDiaMovil(format(new Date(), 'yyyy-MM-dd')) }}
+            className="inline-flex min-h-11 items-center rounded-[var(--radius)] border border-border px-3 text-sm font-semibold"
+          >
+            Hoy
+          </button>
+          <Link href="/sesiones" aria-label="Vista lista" className="objetivo-44 rounded-[var(--radius)] border border-border">
+            <List className="h-5 w-5" aria-hidden="true" />
+          </Link>
+        </div>
+
+        <div className="cal-linea bg-card p-1">
+          <div className="grid grid-cols-7 text-center text-xs font-semibold text-muted-foreground">
+            {weekDays.map((d) => (
+              <div key={d} className="py-1.5">{d.charAt(0)}</div>
+            ))}
+          </div>
+          {loading ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" aria-label="Cargando" />
+            </div>
+          ) : (
+            <div className="grid grid-cols-7">
+              {calendarDays.map((day) => {
+                const clave = format(day, 'yyyy-MM-dd')
+                const del = sesionesByDate.get(clave) || []
+                const delMes = isSameMonth(day, currentMonth)
+                const elegido = clave === diaElegido
+                return (
+                  <button
+                    key={clave}
+                    type="button"
+                    disabled={!delMes}
+                    onClick={() => setDiaMovil(clave)}
+                    aria-pressed={elegido}
+                    aria-label={`${format(day, "EEEE d 'de' MMMM", { locale: es })}${del.length ? `, ${del.length} sesión${del.length > 1 ? 'es' : ''}` : ''}`}
+                    className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-[var(--radius)] transition-colors active:scale-[.97] ${
+                      elegido ? 'bg-primary text-primary-foreground' : delMes ? 'text-foreground' : 'text-muted-foreground/40'
+                    }`}
+                  >
+                    <span className={`text-sm tabular-nums ${isToday(day) && !elegido ? 'font-bold text-primary underline underline-offset-4' : 'font-medium'}`}>
+                      {format(day, 'd')}
+                    </span>
+                    <span className="flex h-1.5 items-center gap-0.5" aria-hidden="true">
+                      {del.slice(0, 3).map((s) => (
+                        <span key={s.id} className={`h-1.5 w-1.5 ${elegido ? 'bg-primary-foreground' : MD_COLOR[s.match_day] || 'bg-muted-foreground'}`} />
+                      ))}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        <section aria-label="Agenda del día" className="space-y-2">
+          <h3 className="cal-rotulo text-muted-foreground first-letter:uppercase">
+            {format(parseISO(diaElegido), "EEEE d 'de' MMMM", { locale: es })}
+          </h3>
+          {agendaMovil.length === 0 ? (
+            <p className="rounded-[var(--radius)] border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">
+              Sin sesiones este día.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {agendaMovil.map((s) => {
+                const est = estadoDe(s)
+                return (
+                  <li key={s.id}>
+                    <Link href={continueHref(s.id, s.fase_notas, s.estado)} className="tarjeta-fila">
+                      <span aria-hidden="true" className={`h-10 w-1 flex-none ${MD_COLOR[s.match_day] || 'bg-muted-foreground'}`} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2 font-mono text-xs tabular-nums text-muted-foreground">
+                          <span className="font-semibold text-foreground">{s.match_day}</span>
+                          {s.hora ? <span>{s.hora.slice(0, 5)}</span> : null}
+                          {s.duracion_total ? <span>{s.duracion_total} min</span> : null}
+                        </span>
+                        <span className="mt-0.5 block truncate text-sm font-semibold">{s.titulo || 'Sin título'}</span>
+                      </span>
+                      <Estado tipo={est.tipo} className="flex-none text-xs">{est.texto}</Estado>
+                      <ChevronRight className="h-4 w-4 flex-none text-muted-foreground" aria-hidden="true" />
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+
+        <div className="acciones-fijas">
+          <Link
+            href={`/sesiones/nueva?fecha=${diaElegido}`}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius)] bg-primary px-4 text-sm font-semibold text-primary-foreground"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Nueva sesión este día
+          </Link>
+        </div>
+      </div>
+
+      {/* ===== Tablet y escritorio: como siempre ===== */}
+      <div className="space-y-6 max-md:hidden">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -339,6 +468,7 @@ export default function CalendarioSesionesPage() {
             </div>
           </>
         )}
+      </div>
       </div>
 
       {/* Modal de detalle */}

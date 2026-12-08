@@ -26,6 +26,7 @@ import {
   Lightbulb,
   ImageDown,
   Watch,
+  ChevronDown,
 } from 'lucide-react'
 import Link from 'next/link'
 import { toast } from 'sonner'
@@ -184,6 +185,9 @@ export function MatchDetailPanel({
   const [selected, setSelected] = useState<Record<string, { titular: boolean; dorsal?: number; posicion?: string }>>({})
   const [saving, setSaving] = useState(false)
   const [showCartel, setShowCartel] = useState(false)
+  /** Zonas plegadas en la hoja de convocar (solo móvil). */
+  const [zonasPlegadas, setZonasPlegadas] = useState<Record<string, boolean>>({})
+  const toggleZona = (key: string) => setZonasPlegadas((prev) => ({ ...prev, [key]: !prev[key] }))
 
   // Formation builder state
   const [selectedFormation, setSelectedFormation] = useState<string | null>(null)
@@ -1004,22 +1008,22 @@ export function MatchDetailPanel({
       <Tabs value={tabParam} onValueChange={onSetTab}>
         <PorAspecto
           cal={
-            <TabsList className="mb-4 w-full justify-start">
-              <TabsTrigger value="informe-rival" className="min-h-10">Informe rival</TabsTrigger>
-              <TabsTrigger value="plan-partido" className="min-h-10">Plan de partido</TabsTrigger>
-              <TabsTrigger value="convocatoria" className="min-h-10">Convocatoria</TabsTrigger>
-              <TabsTrigger value="informe-partido" className="min-h-10">Informe del partido</TabsTrigger>
+            <TabsList className="mb-4 w-full justify-start max-md:mb-3">
+              <TabsTrigger value="informe-rival" className="min-h-10 max-md:px-2.5"><span className="max-md:hidden">Informe rival</span><span className="md:hidden">Rival</span></TabsTrigger>
+              <TabsTrigger value="plan-partido" className="min-h-10 max-md:px-2.5"><span className="max-md:hidden">Plan de partido</span><span className="md:hidden">Plan</span></TabsTrigger>
+              <TabsTrigger value="convocatoria" className="min-h-10 max-md:px-2.5">Convocatoria</TabsTrigger>
+              <TabsTrigger value="informe-partido" className="min-h-10 max-md:px-2.5"><span className="max-md:hidden">Informe del partido</span><span className="md:hidden">Informe</span></TabsTrigger>
             </TabsList>
           }
           resto={
         <TabsList className="mb-4 w-full max-lg:justify-start">
           <TabsTrigger value="informe-rival" className="gap-1.5">
             <FileText className="h-4 w-4" />
-            Informe Rival
+            <span className="max-md:hidden">Informe Rival</span><span className="md:hidden">Rival</span>
           </TabsTrigger>
           <TabsTrigger value="plan-partido" className="gap-1.5">
             <ClipboardList className="h-4 w-4" />
-            Plan de Partido
+            <span className="max-md:hidden">Plan de Partido</span><span className="md:hidden">Plan</span>
           </TabsTrigger>
           <TabsTrigger value="convocatoria" className="gap-1.5">
             <Users className="h-4 w-4" />
@@ -1027,7 +1031,7 @@ export function MatchDetailPanel({
           </TabsTrigger>
           <TabsTrigger value="informe-partido" className="gap-1.5">
             <BarChart3 className="h-4 w-4" />
-            Informe del partido
+            <span className="max-md:hidden">Informe del partido</span><span className="md:hidden">Informe</span>
           </TabsTrigger>
         </TabsList>
           }
@@ -1054,15 +1058,22 @@ export function MatchDetailPanel({
         </TabsContent>
 
         {/* ==================== TAB: CONVOCATORIA ==================== */}
-        <TabsContent value="convocatoria" className="space-y-4">
+        <TabsContent value="convocatoria" className={cn('space-y-4', convocados.length > 0 && activeFormation && 'max-md:pb-20')}>
+          {/* Móvil y tablet: cuántos hay convocados y cuántos en el once */}
+          {!loadingConv && convocados.length > 0 && (
+            <p className="text-sm tabular-nums text-muted-foreground lg:hidden" aria-live="polite">
+              <span className="font-semibold text-foreground">{convocados.length}</span> convocados ·{' '}
+              <span className="font-semibold text-foreground">{convocados.filter((c) => assignedConvIds.has(c.id)).length}</span> en el once
+            </p>
+          )}
           {/* Actions bar */}
           <div className="flex items-center gap-2 flex-wrap">
-            <Button onClick={openAddDialog} size="sm">
+            <Button onClick={openAddDialog} size="sm" className="max-md:h-11 max-md:flex-1">
               <UserPlus className="h-4 w-4 mr-2" />
               Convocar
             </Button>
             {convocados.length > 0 && (
-              <Button variant="outline" size="sm" asChild>
+              <Button variant="outline" size="sm" asChild className="max-md:hidden">
                 <Link href={`/anotador/${selectedPartido.id}`}>
                   <Watch className="h-4 w-4 mr-1" />
                   Anotar en campo
@@ -1070,7 +1081,7 @@ export function MatchDetailPanel({
               </Button>
             )}
             {convocados.length > 0 && (
-              <Button variant="outline" size="sm" onClick={() => setShowCartel(true)}>
+              <Button variant="outline" size="sm" onClick={() => setShowCartel(true)} className="max-md:h-11 max-md:flex-1">
                 <ImageDown className="h-4 w-4 mr-1" />
                 Cartel
               </Button>
@@ -1133,7 +1144,7 @@ export function MatchDetailPanel({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 overflow-visible">
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1.5 max-md:-mx-1 max-md:flex-nowrap max-md:snap-x max-md:overflow-x-auto max-md:overscroll-x-contain max-md:px-1 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
                     {FORMATIONS.map((f) => (
                       <button
                         key={f.name}
@@ -1147,7 +1158,7 @@ export function MatchDetailPanel({
                             : {})
                           setOpenLineupSlot(null)
                         }}
-                        className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors [html[data-appearance=cal]_&]:rounded-none [html[data-appearance=cal]_&]:border-[1.5px] [html[data-appearance=cal]_&]:active:scale-[.97] ${
+                        className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors max-md:min-h-11 max-md:shrink-0 max-md:snap-start max-md:px-3.5 max-md:text-sm [html[data-appearance=cal]_&]:rounded-none [html[data-appearance=cal]_&]:border-[1.5px] [html[data-appearance=cal]_&]:active:scale-[.97] ${
                           selectedFormation === f.name
                             ? 'bg-primary text-primary-foreground [html[data-appearance=cal]_&]:border-primary'
                             : 'bg-muted hover:bg-muted/80 text-muted-foreground [html[data-appearance=cal]_&]:bg-card [html[data-appearance=cal]_&]:border-line [html[data-appearance=cal]_&]:hover:bg-sunken [html[data-appearance=cal]_&]:hover:text-foreground'
@@ -1160,8 +1171,8 @@ export function MatchDetailPanel({
 
                   {/* Main layout: pitch + suplentes sidebar */}
                   {activeFormation ? (
-                    <div className="flex flex-col items-start gap-4 sm:flex-row">
-                      <div className="w-full max-w-[520px] shrink-0">
+                    <div className="flex flex-col items-start gap-4 lg:flex-row">
+                      <div className="w-full max-w-[520px] shrink-0 max-lg:mx-auto">
                         <div className="relative overflow-visible" style={{ aspectRatio: '68/105' }}>
                           <div className="absolute inset-0 bg-emerald-600/90 rounded-xl overflow-hidden [html[data-appearance=cal]_&]:rounded-none [html[data-appearance=cal]_&]:bg-sunken [html[data-appearance=cal]_&]:border-[1.5px] [html[data-appearance=cal]_&]:border-line">
                             <div className="absolute inset-[6%]">
@@ -1215,7 +1226,7 @@ export function MatchDetailPanel({
                                             </span>
                                           )}
                                         </span>
-                                        <span className="mt-2 block max-w-[120px] truncate text-sm font-semibold text-white drop-shadow [html[data-appearance=cal]_&]:text-foreground [html[data-appearance=cal]_&]:drop-shadow-none">
+                                        <span className="mt-2 block max-w-[120px] truncate text-sm font-semibold max-md:max-w-[5.25rem] max-md:text-xs text-white drop-shadow [html[data-appearance=cal]_&]:text-foreground [html[data-appearance=cal]_&]:drop-shadow-none">
                                           {getPlayerDisplayName(conv)}
                                         </span>
                                       </span>
@@ -1273,7 +1284,7 @@ export function MatchDetailPanel({
                             return (
                               <div
                                 key={conv.id}
-                                className="flex items-center gap-2 p-1.5 rounded-lg group hover:bg-muted/50 [html[data-appearance=cal]_&]:rounded-none [html[data-appearance=cal]_&]:hover:bg-sunken"
+                                className="flex items-center gap-2 p-1.5 max-md:py-0.5 rounded-lg group hover:bg-muted/50 [html[data-appearance=cal]_&]:rounded-none [html[data-appearance=cal]_&]:hover:bg-sunken"
                               >
                                 <PlayerAvatar
                                   player={{
@@ -1316,10 +1327,12 @@ export function MatchDetailPanel({
                   )}
 
                   {activeFormation && (
-                    <Button onClick={handleSaveLineup} disabled={savingLineup} className="w-full" size="sm">
-                      {savingLineup ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-                      Guardar alineacion
-                    </Button>
+                    <div className="acciones-fijas">
+                      <Button onClick={handleSaveLineup} disabled={savingLineup} className="w-full max-md:h-11" size="sm">
+                        {savingLineup ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                        Guardar alineación
+                      </Button>
+                    </div>
                   )}
                 </CardContent>
               </Card>
@@ -1799,19 +1812,20 @@ export function MatchDetailPanel({
         </DialogContent>
       </Dialog>
 
-      {/* Add players dialog */}
+      {/* Add players dialog — móvil: hoja alta, zonas plegables y pie fijo con el recuento */}
       <Dialog open={showAdd} onOpenChange={setShowAdd}>
-        <DialogContent className="sm:max-w-lg max-h-[80vh] overflow-hidden flex flex-col">
-          <DialogHeader>
+        <DialogContent className="sm:max-w-lg max-h-[80vh] overflow-hidden flex flex-col max-sm:h-[92dvh] max-sm:max-h-[92dvh] max-sm:overflow-hidden max-sm:gap-0 max-sm:p-0">
+          <DialogHeader className="max-sm:border-b max-sm:border-border max-sm:px-4 max-sm:pb-3 max-sm:pt-6 max-sm:pr-14 max-sm:text-left">
             <DialogTitle>Convocar jugadores</DialogTitle>
             <DialogDescription>
               Para <span className="font-semibold text-foreground">{etiquetaPartido}</span>
+              <span className="sm:hidden"> · Marca a los convocados y pulsa «Titular» en los del once.</span>
             </DialogDescription>
           </DialogHeader>
-          <div className="flex-1 overflow-y-auto -mx-6 px-6">
+          <div className="flex-1 overflow-y-auto -mx-6 px-6 max-sm:mx-0 max-sm:overscroll-contain max-sm:px-3">
             {loadingJug ? (
               <div className="space-y-2 py-4">
-                {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-10 rounded" />)}
+                {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-10 rounded max-sm:h-14" />)}
               </div>
             ) : (
               <div className="space-y-1 py-2">
@@ -1820,64 +1834,100 @@ export function MatchDetailPanel({
                     (j) => jugadorZona(j) === zona.key && !convocados.some((c) => c.jugador_id === j.id)
                   )
                   if (list.length === 0) return null
+                  const plegada = !!zonasPlegadas[zona.key]
                   return (
                     <div key={zona.key}>
                       <ConvocarZoneHeader label={zona.label} />
-                      {list.map((jugador) => (
-                        <PlayerSelectRow
-                          key={jugador.id}
-                          jugador={jugador}
-                          selected={selected}
-                          onToggle={togglePlayer}
-                          onToggleTitular={(id) => setSelected((prev) => ({ ...prev, [id]: { ...prev[id], titular: !prev[id].titular } }))}
-                        />
-                      ))}
+                      <ConvocarZonaMovil
+                        label={zona.label}
+                        total={list.length}
+                        marcados={list.filter((j) => selected[j.id]).length}
+                        plegada={plegada}
+                        onToggle={() => toggleZona(zona.key)}
+                      />
+                      <div className={cn('space-y-1', plegada && 'max-sm:hidden')}>
+                        {list.map((jugador) => (
+                          <PlayerSelectRow
+                            key={jugador.id}
+                            jugador={jugador}
+                            selected={selected}
+                            onToggle={togglePlayer}
+                            onToggleTitular={(id) => setSelected((prev) => ({ ...prev, [id]: { ...prev[id], titular: !prev[id].titular } }))}
+                          />
+                        ))}
+                      </div>
                     </div>
                   )
                 })}
-                {filialJugadores.filter((j) => !convocados.some((c) => c.jugador_id === j.id)).length > 0 && (
-                  <>
-                    <div className="flex items-center gap-2 pt-3 pb-1">
-                      <div className="h-px flex-1 bg-border" />
-                      <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
-                        Pruebas y juveniles del equipo
-                      </span>
-                      <div className="h-px flex-1 bg-border" />
-                    </div>
-                    {filialJugadores.filter((j) => !convocados.some((c) => c.jugador_id === j.id)).map((jugador) => (
-                      <PlayerSelectRow
-                        key={jugador.id}
-                        jugador={jugador}
-                        selected={selected}
-                        onToggle={togglePlayer}
-                        onToggleTitular={(id) => setSelected((prev) => ({ ...prev, [id]: { ...prev[id], titular: !prev[id].titular } }))}
-                        tipoLabel={TIPO_JUGADOR_LABELS[resolveTipoJugador(jugador)]}
-                        crossTeam={jugador.equipo_id !== equipoActivo?.id}
+                {filialJugadores.filter((j) => !convocados.some((c) => c.jugador_id === j.id)).length > 0 && (() => {
+                  const list = filialJugadores.filter((j) => !convocados.some((c) => c.jugador_id === j.id))
+                  const plegada = !!zonasPlegadas.filial
+                  return (
+                    <>
+                      <div className="flex items-center gap-2 pt-3 pb-1 max-sm:hidden">
+                        <div className="h-px flex-1 bg-border" />
+                        <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                          Pruebas y juveniles del equipo
+                        </span>
+                        <div className="h-px flex-1 bg-border" />
+                      </div>
+                      <ConvocarZonaMovil
+                        label="Pruebas y juveniles"
+                        total={list.length}
+                        marcados={list.filter((j) => selected[j.id]).length}
+                        plegada={plegada}
+                        onToggle={() => toggleZona('filial')}
                       />
-                    ))}
-                  </>
-                )}
-                {extraplantillaJugadores.filter((j) => !convocados.some((c) => c.jugador_id === j.id)).length > 0 && (
-                  <>
-                    <div className="flex items-center gap-2 pt-3 pb-1">
-                      <div className="h-px flex-1 bg-border" />
-                      <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
-                        Pruebas / invitados
-                      </span>
-                      <div className="h-px flex-1 bg-border" />
-                    </div>
-                    {extraplantillaJugadores.filter((j) => !convocados.some((c) => c.jugador_id === j.id)).map((jugador) => (
-                      <PlayerSelectRow
-                        key={jugador.id}
-                        jugador={jugador}
-                        selected={selected}
-                        onToggle={togglePlayer}
-                        onToggleTitular={(id) => setSelected((prev) => ({ ...prev, [id]: { ...prev[id], titular: !prev[id].titular } }))}
-                        tipoLabel={TIPO_JUGADOR_LABELS[resolveTipoJugador(jugador)]}
+                      <div className={cn('space-y-1', plegada && 'max-sm:hidden')}>
+                        {list.map((jugador) => (
+                          <PlayerSelectRow
+                            key={jugador.id}
+                            jugador={jugador}
+                            selected={selected}
+                            onToggle={togglePlayer}
+                            onToggleTitular={(id) => setSelected((prev) => ({ ...prev, [id]: { ...prev[id], titular: !prev[id].titular } }))}
+                            tipoLabel={TIPO_JUGADOR_LABELS[resolveTipoJugador(jugador)]}
+                            crossTeam={jugador.equipo_id !== equipoActivo?.id}
+                          />
+                        ))}
+                      </div>
+                    </>
+                  )
+                })()}
+                {extraplantillaJugadores.filter((j) => !convocados.some((c) => c.jugador_id === j.id)).length > 0 && (() => {
+                  const list = extraplantillaJugadores.filter((j) => !convocados.some((c) => c.jugador_id === j.id))
+                  const plegada = !!zonasPlegadas.extra
+                  return (
+                    <>
+                      <div className="flex items-center gap-2 pt-3 pb-1 max-sm:hidden">
+                        <div className="h-px flex-1 bg-border" />
+                        <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
+                          Pruebas / invitados
+                        </span>
+                        <div className="h-px flex-1 bg-border" />
+                      </div>
+                      <ConvocarZonaMovil
+                        label="Pruebas / invitados"
+                        total={list.length}
+                        marcados={list.filter((j) => selected[j.id]).length}
+                        plegada={plegada}
+                        onToggle={() => toggleZona('extra')}
                       />
-                    ))}
-                  </>
-                )}
+                      <div className={cn('space-y-1', plegada && 'max-sm:hidden')}>
+                        {list.map((jugador) => (
+                          <PlayerSelectRow
+                            key={jugador.id}
+                            jugador={jugador}
+                            selected={selected}
+                            onToggle={togglePlayer}
+                            onToggleTitular={(id) => setSelected((prev) => ({ ...prev, [id]: { ...prev[id], titular: !prev[id].titular } }))}
+                            tipoLabel={TIPO_JUGADOR_LABELS[resolveTipoJugador(jugador)]}
+                          />
+                        ))}
+                      </div>
+                    </>
+                  )
+                })()}
                 {selectedPartido && equipoActivo?.id && (
                   <div className="pt-3">
                     <BaseClubDesplegable
@@ -1904,7 +1954,7 @@ export function MatchDetailPanel({
                           aria-pressed={!!selected[j.id]?.titular}
                           onClick={() => setSelected((prev) => (prev[j.id] ? { ...prev, [j.id]: { ...prev[j.id], titular: !prev[j.id].titular } } : prev))}
                           className={cn(
-                            'h-8 flex-none rounded-[2px] border px-2 text-xs font-semibold',
+                            'h-8 flex-none rounded-[2px] border px-2 text-xs font-semibold max-sm:h-11 max-sm:px-3',
                             selected[j.id]?.titular ? 'border-primary bg-primary text-primary-foreground' : 'border-input text-muted-foreground'
                           )}
                         >
@@ -1917,20 +1967,31 @@ export function MatchDetailPanel({
               </div>
             )}
           </div>
-          <DialogFooter className="border-t pt-4">
-            <div className="flex items-center justify-between w-full">
-              <span className="text-sm text-muted-foreground">
-                {Object.keys(selected).length} seleccionados
-                {Object.values(selected).filter((s) => s.titular).length > 0 && ` (${Object.values(selected).filter((s) => s.titular).length} titulares)`}
-              </span>
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={() => setShowAdd(false)}>Cancelar</Button>
-                <Button onClick={handleBatchCreate} disabled={saving || Object.keys(selected).length === 0}>
-                  {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                  Convocar ({Object.keys(selected).length})
-                </Button>
-              </div>
-            </div>
+          <DialogFooter className="border-t pt-4 max-sm:bg-card max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            {(() => {
+              const nSel = Object.keys(selected).length
+              const nTit = Object.values(selected).filter((s) => s.titular).length
+              return (
+                <div className="flex items-center justify-between w-full max-sm:flex-col max-sm:items-stretch max-sm:gap-2">
+                  <span className="text-sm text-muted-foreground max-sm:hidden">
+                    {nSel} seleccionados
+                    {nTit > 0 && ` (${nTit} titulares)`}
+                  </span>
+                  <p className="text-sm tabular-nums text-muted-foreground sm:hidden" aria-live="polite">
+                    <span className="font-semibold text-foreground">{nSel + convocados.length}</span> convocados ·{' '}
+                    <span className="font-semibold text-foreground">{nTit + convocados.filter((c) => c.titular).length}</span> titulares
+                    {convocados.length > 0 && <span> · {nSel} nuevos</span>}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => setShowAdd(false)} className="max-sm:h-11">Cancelar</Button>
+                    <Button onClick={handleBatchCreate} disabled={saving || nSel === 0} className="max-sm:h-11 max-sm:flex-1">
+                      {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                      Convocar ({nSel})
+                    </Button>
+                  </div>
+                </div>
+              )
+            })()}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -2121,9 +2182,41 @@ export function MatchDetailPanel({
 
 // ============ Player Select Row (Add Dialog) ============
 
+/** Cabecera de zona plegable en la hoja de convocar (solo móvil): fija arriba al desplazar. */
+function ConvocarZonaMovil({
+  label,
+  total,
+  marcados,
+  plegada,
+  onToggle,
+}: {
+  label: string
+  total: number
+  marcados: number
+  plegada: boolean
+  onToggle: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={!plegada}
+      className="sticky top-0 z-10 -mx-3 flex min-h-11 w-[calc(100%+1.5rem)] items-center justify-between gap-2 border-b border-border bg-background px-4 text-left sm:hidden"
+    >
+      <span className="cal-rotulo text-muted-foreground">{label}</span>
+      <span className="flex items-center gap-2 text-xs tabular-nums text-muted-foreground">
+        <span className={marcados > 0 ? 'font-semibold text-foreground' : undefined}>
+          {marcados}/{total}
+        </span>
+        <ChevronDown aria-hidden="true" className={cn('h-4 w-4 transition-transform', plegada && '-rotate-90')} />
+      </span>
+    </button>
+  )
+}
+
 function ConvocarZoneHeader({ label }: { label: string }) {
   return (
-    <div className="flex items-center gap-2 pt-3 pb-1 first:pt-0">
+    <div className="flex items-center gap-2 pt-3 pb-1 first:pt-0 max-sm:hidden">
       <div className="h-px flex-1 bg-border" />
       <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
         {label}
@@ -2155,19 +2248,33 @@ function PlayerSelectRow({
   const tipoColor = TIPO_JUGADOR_COLORS[resolveTipoJugador(jugador)]
 
   return (
-    <div className={`flex items-center gap-3 p-2 rounded-lg transition-colors ${isDisabled ? 'opacity-50' : ''} ${isSelected ? 'bg-primary/5 border border-primary/20' : 'hover:bg-muted/50'}`} title={isDisabled ? `No disponible: ${jugador.disponibilidad || jugador.estado}` : undefined}>
+    <div
+      className={`flex items-center gap-3 p-2 rounded-lg transition-colors max-sm:min-h-14 max-sm:border max-sm:px-2.5 ${isDisabled ? 'opacity-50' : 'max-sm:cursor-pointer max-sm:active:bg-sunken'} ${isSelected ? 'bg-primary/5 border border-primary/20 max-sm:border-primary/40' : 'hover:bg-muted/50 max-sm:border-transparent'}`}
+      title={isDisabled ? `No disponible: ${jugador.disponibilidad || jugador.estado}` : undefined}
+      onClick={() => {
+        // Móvil: toda la fila marca o desmarca (la casilla sola es pequeña para el pulgar)
+        if (!isDisabled && typeof window !== 'undefined' && window.innerWidth < 640) onToggle(jugador)
+      }}
+    >
       <button
-        onClick={() => onToggle(jugador)}
+        type="button"
+        role="checkbox"
+        aria-checked={isSelected}
+        aria-label={`Convocar a ${jugador.nombre} ${jugador.apellidos}`}
+        onClick={(e) => {
+          e.stopPropagation()
+          onToggle(jugador)
+        }}
         disabled={isDisabled}
-        className={`w-6 h-6 rounded border flex items-center justify-center shrink-0 transition-colors ${isDisabled ? 'cursor-not-allowed opacity-50' : ''} ${isSelected ? 'bg-primary border-primary text-primary-foreground' : 'border-muted-foreground/30'}`}
+        className={`w-6 h-6 max-sm:h-7 max-sm:w-7 rounded border flex items-center justify-center shrink-0 transition-colors ${isDisabled ? 'cursor-not-allowed opacity-50' : ''} ${isSelected ? 'bg-primary border-primary text-primary-foreground' : 'border-muted-foreground/30 max-sm:border-[1.5px] max-sm:border-muted-foreground/50'}`}
       >
-        {isSelected && <Check className="h-3.5 w-3.5" />}
+        {isSelected && <Check className="h-3.5 w-3.5 max-sm:h-4 max-sm:w-4" />}
       </button>
       <PlayerAvatar player={jugador} size="sm" preferDorsalFallback />
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-medium truncate">{jugador.apodo || `${jugador.nombre} ${jugador.apellidos}`}</span>
-          <Badge className={`text-[9px] border-0 ${posColor}`}>{jugador.posicion_principal}</Badge>
+        <div className="flex items-center gap-2 max-sm:flex-wrap max-sm:gap-x-1.5 max-sm:gap-y-0.5">
+          <span className="text-sm font-medium truncate max-sm:w-full max-sm:text-[15px]">{jugador.apodo || `${jugador.nombre} ${jugador.apellidos}`}</span>
+          <Badge className={`text-[9px] border-0 max-sm:text-[11px] ${posColor}`}>{jugador.posicion_principal}</Badge>
           <PlayerStatusBadges estado={jugador.estado} disponibilidad={jugador.disponibilidad} />
           {tipoLabel && (
             <Badge className={`text-[9px] border-0 ${tipoColor}`}>
@@ -2184,8 +2291,13 @@ function PlayerSelectRow({
       </div>
       {isSelected && (
         <button
-          onClick={() => onToggleTitular(jugador.id)}
-          className={`text-[10px] px-2 py-0.5 rounded-full border font-medium transition-colors ${info?.titular ? 'bg-primary text-primary-foreground border-primary' : 'border-muted-foreground/30 text-muted-foreground'}`}
+          type="button"
+          aria-pressed={!!info?.titular}
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleTitular(jugador.id)
+          }}
+          className={`text-[10px] px-2 py-0.5 rounded-full border font-medium transition-colors max-sm:min-h-11 max-sm:shrink-0 max-sm:px-3 max-sm:text-xs max-sm:font-semibold ${info?.titular ? 'bg-primary text-primary-foreground border-primary' : 'border-muted-foreground/30 text-muted-foreground'}`}
         >
           {info?.titular ? 'Titular' : 'Suplente'}
         </button>

@@ -93,7 +93,7 @@ export default function ResumenTab({ equipo, onUpdated }: ResumenTabProps) {
           {!isEditing && (
             <button
               onClick={startEditing}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors"
+              className="flex min-h-11 items-center gap-1.5 px-4 rounded-lg border text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors"
             >
               <Pencil className="h-3.5 w-3.5" />
               Editar

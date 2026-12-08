@@ -6,7 +6,7 @@
  * NO incluye densidad ni cognitivo (derivados de pizarra, no editables).
  */
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   CATEGORIAS_TAREA,
   METODOLOGIAS_TAREA,
@@ -84,7 +84,7 @@ export function tareaFiltersToApiParams(v: TareaFilterValues) {
 }
 
 const selectClass =
-  'h-9 rounded-lg border border-border bg-background px-2.5 text-sm min-w-0 w-full sm:min-w-[9rem] sm:w-auto max-w-full sm:max-w-[14rem]'
+  'h-9 max-md:h-11 max-md:text-base rounded-lg border border-border bg-background px-2.5 text-sm min-w-0 w-full sm:min-w-[9rem] sm:w-auto max-w-full sm:max-w-[14rem]'
 
 export interface TareaFiltersBarProps {
   value: TareaFilterValues
@@ -113,12 +113,22 @@ export function TareaFiltersBar({
 }: TareaFiltersBarProps) {
   const subfases = subfasesForFase(value.faseJuego)
   const active = tareaFiltersActive(value)
+  const [abierto, setAbierto] = useState(false)
 
   const set = (patch: Partial<TareaFilterValues>) => onChange(patch)
 
   return (
     <div className={cn('rounded-2xl border bg-card p-3 space-y-2', className)}>
-      <div className="flex flex-wrap gap-2 items-center">
+      <button
+        type="button"
+        aria-expanded={abierto}
+        onClick={() => setAbierto((v) => !v)}
+        className="flex min-h-11 w-full items-center justify-between rounded-lg px-1 text-sm font-medium md:hidden"
+      >
+        <span>Filtros{active ? ' · activos' : ''}</span>
+        <span className="text-muted-foreground">{abierto ? 'Ocultar' : 'Mostrar'}</span>
+      </button>
+      <div className={cn('flex-wrap gap-2 items-center', abierto ? 'flex max-md:flex-col max-md:items-stretch' : 'max-md:hidden md:flex')}>
         {showFamilia && (
           <select
             className={selectClass}
@@ -258,7 +268,7 @@ export function TareaFiltersBar({
               placeholder="Jug. mín"
               value={value.jugadoresMin}
               onChange={(e) => set({ jugadoresMin: e.target.value })}
-              className="h-9 w-20 rounded-lg border border-border bg-background px-2 text-sm"
+              className="h-9 w-20 max-md:h-11 max-md:w-full max-md:text-base rounded-lg border border-border bg-background px-2 text-sm"
             />
             <input
               type="number"
@@ -267,7 +277,7 @@ export function TareaFiltersBar({
               placeholder="Jug. máx"
               value={value.jugadoresMax}
               onChange={(e) => set({ jugadoresMax: e.target.value })}
-              className="h-9 w-20 rounded-lg border border-border bg-background px-2 text-sm"
+              className="h-9 w-20 max-md:h-11 max-md:w-full max-md:text-base rounded-lg border border-border bg-background px-2 text-sm"
             />
           </>
         )}
@@ -278,7 +288,7 @@ export function TareaFiltersBar({
           <button
             type="button"
             onClick={onClear}
-            className="inline-flex items-center gap-1 h-9 px-3 text-sm text-muted-foreground hover:text-foreground"
+            className="inline-flex items-center gap-1 h-9 max-md:h-11 px-3 text-sm text-muted-foreground hover:text-foreground"
           >
             Limpiar
           </button>

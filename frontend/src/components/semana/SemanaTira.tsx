@@ -217,7 +217,7 @@ export function SemanaTira() {
   return (
     <nav
       aria-label="Semana de competición"
-      className="sticky top-14 z-20 border-b border-line bg-card lg:top-0"
+      className="z-20 border-b border-line bg-card md:sticky md:top-0"
       style={estiloCasa}
     >
       <div className="flex overflow-x-auto">

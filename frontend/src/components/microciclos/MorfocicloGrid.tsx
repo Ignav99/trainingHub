@@ -41,7 +41,7 @@ function fechaCorta(iso: string | null, conDiaSemana: boolean): string {
 }
 
 const CHIP =
-  'inline-flex h-7 min-w-0 items-center justify-center rounded-[var(--radius)] border-[1.5px] px-1 text-[11px] transition-colors duration-rapido focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring'
+  'inline-flex h-7 min-w-0 items-center justify-center rounded-[var(--radius)] border-[1.5px] px-1 text-[11px] max-md:h-11 max-md:text-sm transition-colors duration-rapido focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring'
 
 function DiaCompacto({
   slot,
@@ -78,7 +78,7 @@ function DiaCompacto({
             {slot.esPartido ? ' · partido' : ''}
           </p>
         </div>
-        <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground" title="Entrena">
+        <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground max-md:min-h-11 max-md:min-w-11 max-md:justify-end" title="Entrena">
           <span className="sr-only">Entrena</span>
           <Switch
             checked={entrena}
@@ -104,7 +104,7 @@ function DiaCompacto({
 
       {entrena ? (
         <div className="flex flex-1 flex-col gap-2">
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label="Tipo de trabajo">
+          <div className="grid grid-cols-2 gap-1 max-md:grid-cols-3 max-md:gap-2" role="group" aria-label="Tipo de trabajo">
             {TIPOS_TRABAJO_FIJOS.map((t) => {
               const on = tipos.includes(t.value)
               return (
@@ -131,7 +131,7 @@ function DiaCompacto({
                 aria-pressed
                 title="Quitar cognitivo"
                 onClick={() => onUpdate(alternarTipo(dia, 'cognitivo'))}
-                className={cn(CHIP, 'col-span-2 gap-1 border-foreground bg-sunken font-semibold text-foreground')}
+                className={cn(CHIP, 'col-span-2 max-md:col-span-2 gap-1 border-foreground bg-sunken font-semibold text-foreground')}
               >
                 {TIPO_TRABAJO_EXTRA.label}
                 <X className="h-3 w-3" aria-hidden="true" />
@@ -141,7 +141,7 @@ function DiaCompacto({
                 type="button"
                 title="Añadir cognitivo"
                 onClick={() => onUpdate(alternarTipo(dia, 'cognitivo'))}
-                className={cn(CHIP, 'col-span-2 h-6 gap-1 border-dashed border-line text-muted-foreground hover:text-foreground')}
+                className={cn(CHIP, 'col-span-2 h-6 max-md:h-11 gap-1 border-dashed border-line text-muted-foreground hover:text-foreground')}
               >
                 <Plus className="h-3 w-3" aria-hidden="true" />
                 {TIPO_TRABAJO_EXTRA.label}
@@ -153,7 +153,7 @@ function DiaCompacto({
             value={dia?.metodologia ?? ''}
             onChange={(e) => onUpdate(conCampos(dia, { metodologia: e.target.value || undefined }))}
             aria-label={`Metodología ${slot.etiqueta}`}
-            className="h-8 w-full min-w-0 rounded-[var(--radius)] border-[1.5px] border-line bg-card px-1.5 text-xs text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+            className="h-8 max-md:h-11 max-md:text-base w-full min-w-0 rounded-[var(--radius)] border-[1.5px] border-line bg-card px-1.5 text-xs text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
           >
             <option value="">Metodología…</option>
             {METODOLOGIAS_EJERCICIO.map((m) => (
@@ -171,7 +171,7 @@ function DiaCompacto({
             placeholder="Objetivo del día"
             aria-label={`Objetivo ${slot.etiqueta}`}
             title={dia?.objetivo_dia || undefined}
-            className="h-8 w-full min-w-0 rounded-[var(--radius)] border-[1.5px] border-line bg-card px-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+            className="h-8 max-md:h-11 max-md:text-base w-full min-w-0 rounded-[var(--radius)] border-[1.5px] border-line bg-card px-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
           />
 
           <div className="mt-auto">
@@ -179,14 +179,14 @@ function DiaCompacto({
               <Link
                 href={`/sesiones/${sesion.id}`}
                 title={sesion.titulo}
-                className="block truncate text-xs font-medium text-foreground underline underline-offset-2 hover:no-underline"
+                className="flex items-center truncate text-xs font-medium text-foreground underline underline-offset-2 hover:no-underline max-md:min-h-11 max-md:text-sm"
               >
                 {sesion.titulo || 'Sesión'}
               </Link>
             ) : (
               <Link
                 href={hrefNuevaSesion(microcicloId, slot)}
-                className="flex h-7 items-center justify-center gap-1 rounded-[var(--radius)] border-[1.5px] border-dashed border-line text-xs text-muted-foreground transition-colors duration-rapido hover:border-foreground hover:text-foreground"
+                className="flex h-7 max-md:h-11 max-md:text-sm items-center justify-center gap-1 rounded-[var(--radius)] border-[1.5px] border-dashed border-line text-xs text-muted-foreground transition-colors duration-rapido hover:border-foreground hover:text-foreground"
               >
                 <Plus className="h-3 w-3" aria-hidden="true" />
                 Sesión
@@ -204,9 +204,9 @@ function DiaCompacto({
 function DiaPartido({ slot, texto, href }: { slot: DiaSemanaSlot; texto?: string; href?: string }) {
   const contenido = (
     <>
-      <p className="text-sm font-semibold leading-tight">MD</p>
-      <p className="text-xs text-muted-foreground">{fechaCorta(slot.fecha, true)}</p>
-      <p className="mt-2 line-clamp-3 text-sm font-semibold text-foreground">{texto || 'Partido'}</p>
+      <p className="text-sm font-semibold leading-tight">MD <span className="font-normal text-muted-foreground max-md:ml-1 md:hidden">· {fechaCorta(slot.fecha, true)}</span></p>
+      <p className="text-xs text-muted-foreground max-md:hidden">{fechaCorta(slot.fecha, true)}</p>
+      <p className="mt-2 line-clamp-3 text-sm font-semibold text-foreground max-md:mt-1">{texto || 'Partido'}</p>
     </>
   )
   const clase =
@@ -234,7 +234,7 @@ export function MorfocicloGrid({
   const cols = slots.length >= 7 ? 'lg:grid-cols-7' : 'lg:grid-cols-6'
   return (
     <section aria-label="Días de la semana" className="min-w-0">
-      <div className={cn('grid grid-cols-2 gap-3 sm:grid-cols-3', cols)}>
+      <div className={cn('grid grid-cols-1 gap-3 sm:grid-cols-3', cols)}>
         {slots.map((slot) => {
           if (!slot.editable) {
             return <DiaPartido key={slot.key} slot={slot} texto={partidoTexto} href={partidoHref} />

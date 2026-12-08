@@ -133,14 +133,14 @@ export function ConvocatoriaSesionCal({
                     : null
               return (
                 <li key={jugador.id}>
-                  <div className={cn('flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-1 py-1.5', !presente && 'opacity-60')}>
+                  <div className={cn('flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-1 py-1.5 max-md:gap-y-2 max-md:py-2.5', !presente && 'opacity-60 max-md:opacity-100')}>
                     <button
                       type="button"
                       onClick={() => onToggle(jugador.id)}
                       aria-pressed={presente}
                       title={presente ? 'Marcar ausente' : 'Marcar presente'}
                       className={cn(
-                        'inline-flex h-8 w-8 flex-none items-center justify-center rounded-[var(--radius)] border-[1.5px] transition-colors duration-rapido active:scale-[.97]',
+                        'inline-flex h-8 w-8 flex-none items-center justify-center rounded-[var(--radius)] border-[1.5px] transition-colors max-md:h-11 max-md:w-11 duration-rapido active:scale-[.97]',
                         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                         presente
                           ? 'border-primary bg-primary text-primary-foreground'
@@ -160,7 +160,7 @@ export function ConvocatoriaSesionCal({
                     />
 
                     <div className="min-w-0 flex-1 basis-40">
-                      <p className="truncate text-sm font-semibold leading-tight">{nombreDe(jugador)}</p>
+                      <p className={cn('truncate text-sm font-semibold leading-tight max-md:text-base', !presente && 'max-md:text-muted-foreground')}>{nombreDe(jugador)}</p>
                       <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                         <span className="cal-rotulo">{jugador.posicion_principal}</span>
                         {resolveTipoJugador(jugador) === 'invitado' && (
@@ -183,7 +183,7 @@ export function ConvocatoriaSesionCal({
                     </div>
 
                     {presente ? (
-                      <div role="group" aria-label="Participación" className="flex flex-none items-center">
+                      <div role="group" aria-label="Participación" className="flex flex-none items-center max-md:order-last max-md:grid max-md:w-full max-md:grid-cols-4">
                         {TIPOS.map((t) => {
                           const activo = tipos.includes(t.key)
                           return (
@@ -193,7 +193,7 @@ export function ConvocatoriaSesionCal({
                               aria-pressed={activo}
                               onClick={() => onToggleTipo(jugador.id, t.key)}
                               className={cn(
-                                '-ml-[1.5px] h-8 border-[1.5px] px-2.5 text-xs font-semibold transition-colors duration-rapido first:ml-0 active:scale-[.97]',
+                                '-ml-[1.5px] h-8 border-[1.5px] px-2.5 text-xs font-semibold max-md:ml-0 max-md:h-11 max-md:px-1 max-md:text-sm max-md:[&:not(:first-child)]:-ml-[1.5px] transition-colors duration-rapido first:ml-0 active:scale-[.97]',
                                 'focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
                                 activo
                                   ? 'z-[1] border-primary bg-primary text-primary-foreground'
@@ -207,7 +207,7 @@ export function ConvocatoriaSesionCal({
                       </div>
                     ) : (
                       <select
-                        className="h-8 flex-none rounded-[var(--radius)] border-[1.5px] border-line bg-card px-2 text-xs hover:border-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                        className="h-8 flex-none rounded-[var(--radius)] border-[1.5px] border-line bg-card px-2 text-xs hover:border-foreground max-md:order-last max-md:h-11 max-md:w-full max-md:text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                         value={asistencia?.motivo || ''}
                         onChange={(e) => onMotivo(jugador.id, e.target.value as MotivoAusencia)}
                         aria-label="Motivo de la ausencia"
@@ -229,13 +229,13 @@ export function ConvocatoriaSesionCal({
                         type="button"
                         onClick={() => onRemove(jugador.id)}
                         title="Quitar de la sesión"
-                        className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-[var(--radius)] text-muted-foreground transition-colors duration-rapido hover:bg-sunken hover:text-destructive focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                        className="inline-flex h-8 w-8 flex-none items-center justify-center rounded-[var(--radius)] text-muted-foreground max-md:h-11 max-md:w-11 transition-colors duration-rapido hover:bg-sunken hover:text-destructive focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                       >
                         <X className="h-4 w-4" aria-hidden="true" />
                         <span className="sr-only">Quitar de la sesión</span>
                       </button>
                     ) : (
-                      <span className="w-8 flex-none" aria-hidden="true" />
+                      <span className="w-8 flex-none max-md:hidden" aria-hidden="true" />
                     )}
                   </div>
 
@@ -243,7 +243,7 @@ export function ConvocatoriaSesionCal({
                     <button
                       type="button"
                       onClick={onOpenMargen}
-                      className="mb-1.5 ml-11 flex w-[calc(100%-2.75rem)] items-center justify-between gap-2 border-[1.5px] border-dashed border-line px-3 py-1.5 text-left text-xs font-semibold transition-colors duration-rapido hover:border-foreground hover:bg-sunken focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                      className="mb-1.5 ml-11 flex w-[calc(100%-2.75rem)] max-md:mb-2.5 max-md:ml-0 max-md:min-h-11 max-md:w-full items-center justify-between gap-2 border-[1.5px] border-dashed border-line px-3 py-1.5 text-left text-xs font-semibold transition-colors duration-rapido hover:border-foreground hover:bg-sunken focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <span className="flex items-center gap-1.5">
                         <Plus className="h-3 w-3" aria-hidden="true" />
@@ -299,7 +299,7 @@ export function ConvocatoriaSesionCal({
         <Button
           variant="ghost"
           size="sm"
-          className="text-muted-foreground"
+          className="text-muted-foreground max-md:min-h-11 max-md:w-full max-md:border max-md:border-dashed max-md:border-border"
           onClick={onManual}
           title="Solo un nombre dentro de esta sesión: sin ficha ni historial"
         >

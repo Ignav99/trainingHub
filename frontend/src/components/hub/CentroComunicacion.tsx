@@ -191,6 +191,22 @@ function Panel() {
   const mensajes = useHayMensajes()
   const [montado, setMontado] = useState(false)
   const cierre = useRef<HTMLButtonElement>(null)
+  // Teclado móvil: el panel mide lo que se ve (visualViewport) para que el composer no quede tapado.
+  const [altoVisible, setAltoVisible] = useState<number | null>(null)
+
+  useEffect(() => {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null
+    if (!abierto || !vv) return
+    const medir = () => {
+      setAltoVisible(window.innerWidth < 640 && vv.height < window.innerHeight - 80 ? Math.round(vv.height) : null)
+    }
+    medir()
+    vv.addEventListener('resize', medir)
+    return () => {
+      vv.removeEventListener('resize', medir)
+      setAltoVisible(null)
+    }
+  }, [abierto])
 
   useEffect(() => {
     if (abierto) setMontado(true)
@@ -237,8 +253,9 @@ function Panel() {
         // Cerrado no es un diálogo: si no, bloquearía el atajo «c» de comentarios.
         role={abierto ? 'dialog' : undefined}
         aria-label="Comunicación del club"
+        style={altoVisible ? { height: altoVisible, bottom: 'auto', top: 0 } : undefined}
         className={cn(
-          'absolute inset-y-0 right-0 flex w-full flex-col border-l bg-background transition-transform duration-200 ease-out motion-reduce:transition-none sm:w-[440px]',
+          'absolute inset-y-0 right-0 flex h-[100dvh] w-full flex-col border-l bg-background transition-transform duration-200 ease-out motion-reduce:transition-none sm:w-[440px]',
           abierto ? 'translate-x-0' : 'translate-x-full',
         )}
       >
@@ -250,14 +267,14 @@ function Panel() {
               ref={cierre}
               type="button"
               onClick={cerrar}
-              className="flex h-10 w-10 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-11 w-11 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label="Cerrar"
               title="Cerrar (Esc)"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div role="tablist" className="flex gap-1 px-3">
+          <div role="tablist" className="flex gap-1 overflow-x-auto px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {pestanas.map((p) => (
               <button
                 key={p.id}
@@ -266,7 +283,7 @@ function Panel() {
                 aria-selected={activa === p.id}
                 onClick={() => setTab(p.id)}
                 className={cn(
-                  'flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm',
+                  'flex min-h-11 flex-none items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm',
                   activa === p.id ? 'border-primary font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
                 )}
               >

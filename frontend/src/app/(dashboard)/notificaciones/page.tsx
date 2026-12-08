@@ -84,7 +84,7 @@ export default function NotificacionesPage() {
         description="Menciones, tareas y respuestas del staff, y los avisos automáticos del equipo."
         actions={
           sinLeer > 0 ? (
-            <Button variant="outline" size="sm" onClick={marcarTodas}>
+            <Button variant="outline" size="sm" className="min-h-11 md:min-h-9" onClick={marcarTodas}>
               <CheckCheck className="mr-2 h-4 w-4" />
               Marcar todas como leídas
             </Button>
@@ -103,7 +103,7 @@ export default function NotificacionesPage() {
             aria-pressed={ambito === v}
             onClick={() => cambiar(() => setAmbito(v))}
             className={cn(
-              'mr-2 min-h-10 border-b-2 px-1 text-sm',
+              'mr-2 min-h-11 border-b-2 px-2 text-sm',
               ambito === v ? 'border-primary font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
             )}
           >
@@ -114,12 +114,12 @@ export default function NotificacionesPage() {
             {label}
           </Button>
         ))}
-        <label className="ml-auto inline-flex items-center gap-2 text-sm text-muted-foreground">
+        <label className="ml-auto inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
           <input
             type="checkbox"
             checked={soloNoLeidas}
             onChange={(e) => cambiar(() => setSoloNoLeidas(e.target.checked))}
-            className="rounded border-input"
+            className="h-5 w-5 rounded border-input"
           />
           Solo sin leer
         </label>
@@ -174,14 +174,14 @@ export default function NotificacionesPage() {
                 </button>
                 <div className="flex shrink-0 items-center gap-1">
                   {!n.leida && (
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => marcarLeida(n.id)} title="Marcar como leída" aria-label="Marcar como leída">
+                    <Button variant="ghost" size="icon" className="h-11 w-11 md:h-8 md:w-8" onClick={() => marcarLeida(n.id)} title="Marcar como leída" aria-label="Marcar como leída">
                       <Check className="h-3.5 w-3.5" />
                     </Button>
                   )}
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                    className="h-11 w-11 text-muted-foreground hover:text-destructive md:h-8 md:w-8"
                     onClick={() => borrar(n.id)}
                     title="Borrar"
                     aria-label="Borrar notificación"

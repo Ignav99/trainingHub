@@ -8,7 +8,8 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { X, Copy, LayoutGrid, Loader2, Pencil, Check } from 'lucide-react'
+import { X, Copy, LayoutGrid, Loader2, Pencil, Check, ChevronLeft, ChevronRight, Info } from 'lucide-react'
+import { useIsMobile } from '@/hooks/useMediaQuery'
 import { Button } from '@/components/ui'
 import TacticalBoardMini from '@/components/task-preview/TacticalBoardMini'
 import TareaPizarraEditor from '@/components/tactical-board/TareaPizarraEditor'
@@ -64,6 +65,9 @@ export default function TareaCreatorFullscreen({
     emptyTareaForm(numJugadoresDefault, defaultCategoria, variant)
   )
   const [boardOpen, setBoardOpen] = useState(false)
+  const movil = useIsMobile()
+  const [paso, setPaso] = useState(0)
+  const PASOS = ['Datos', 'Pizarra', 'Detalles']
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [etiquetaDraft, setEtiquetaDraft] = useState('')
@@ -90,6 +94,7 @@ export default function TareaCreatorFullscreen({
       }
       setError(null)
       setBoardOpen(false)
+      setPaso(0)
       setEtiquetaDraft('')
     }
   }, [open, numJugadoresDefault, defaultCategoria, variant, initialFromMother])
@@ -226,16 +231,17 @@ export default function TareaCreatorFullscreen({
   return (
     <div className="fixed inset-0 z-50 bg-background overflow-y-auto">
       <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b">
-        <div className="max-w-5xl mx-auto px-6 py-3 flex items-center gap-3">
+        <div className="max-w-5xl mx-auto px-6 max-md:px-3 py-3 flex items-center gap-3">
           <button
             onClick={onClose}
-            className="p-1.5 -ml-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg"
+            className="p-1.5 -ml-1.5 max-md:objetivo-44 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg"
             aria-label="Cerrar"
           >
             <X className="h-5 w-5" />
           </button>
           <div className="flex-1 min-w-0">
             <h1 className="text-lg font-bold truncate">{headerTitle}</h1>
+            {movil && <p className="text-xs text-muted-foreground">Paso {paso + 1} de 3 · {PASOS[paso]}</p>}
             {faseLabel && (
               <p className="text-xs text-muted-foreground truncate">Se añadirá a {faseLabel}</p>
             )}
@@ -246,16 +252,21 @@ export default function TareaCreatorFullscreen({
               Clonar tarea
             </Button>
           )}
-          <Button onClick={handleSubmit} disabled={!canSave || saving} size="sm" className="flex-shrink-0">
+          <Button onClick={handleSubmit} disabled={!canSave || saving} size="sm" className="flex-shrink-0 max-md:hidden">
             {saving ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Check className="h-4 w-4 mr-1.5" />}
             {submitLabel}
           </Button>
         </div>
+        {movil && (
+          <div className="h-1 bg-muted" aria-hidden="true">
+            <div className="h-full bg-primary transition-all" style={{ width: `${((paso + 1) / 3) * 100}%` }} />
+          </div>
+        )}
       </div>
 
-      <div className="max-w-5xl mx-auto px-6 py-6 space-y-10 pb-24">
+      <div className="max-w-5xl mx-auto px-6 max-md:px-4 py-6 space-y-10 pb-24 max-md:pb-32">
         {/* Pizarra */}
-        {hasBoard ? (
+        {(!movil || paso === 1) && (hasBoard ? (
           <div className="relative rounded-xl overflow-hidden border bg-[#2D5016] group">
             <TacticalBoardMini data={form.grafico_data} width="100%" animate />
             <button
@@ -275,9 +286,15 @@ export default function TareaCreatorFullscreen({
             <LayoutGrid className="h-5 w-5" />
             <span className="text-sm font-medium">Crear pizarra</span>
           </button>
+        ))}
+        {movil && paso === 1 && (
+          <p className="flex gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Puedes dibujar con el dedo. Para ediciones avanzadas (animaciones, geometría) la pizarra se maneja mejor en tablet u ordenador.
+          </p>
         )}
 
-        <TareaFichaBody
+        {(!movil || paso !== 1) && <TareaFichaBody
           form={form}
           onChange={set}
           onPatch={(patch) => setForm((f) => ({ ...f, ...patch }))}
@@ -289,13 +306,18 @@ export default function TareaCreatorFullscreen({
           etiquetaDraft={etiquetaDraft}
           onEtiquetaDraft={setEtiquetaDraft}
           onAddEtiqueta={addEtiqueta}
-        />
+          parte={movil ? (paso === 0 ? 'datos' : 'detalles') : undefined}
+        />}
+
+        {movil && paso === 2 && !canSave && (
+          <p className="text-sm text-muted-foreground">Para guardar falta el título (3+ letras), el tipo de tarea o la metodología: vuelve al paso 1.</p>
+        )}
 
         {error && (
           <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{error}</p>
         )}
 
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 max-md:hidden">
           <Button variant="outline" onClick={onClose}>
             Cancelar
           </Button>
@@ -305,6 +327,28 @@ export default function TareaCreatorFullscreen({
           </Button>
         </div>
       </div>
+
+      {movil && (
+        <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t bg-background px-4 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]">
+          <Button
+            variant="outline"
+            className="h-11 flex-1"
+            onClick={() => (paso === 0 ? onClose() : setPaso(paso - 1))}
+          >
+            {paso === 0 ? 'Cancelar' : <><ChevronLeft className="mr-1 h-4 w-4" />Atrás</>}
+          </Button>
+          {paso < 2 ? (
+            <Button className="h-11 flex-1" onClick={() => setPaso(paso + 1)}>
+              Siguiente<ChevronRight className="ml-1 h-4 w-4" />
+            </Button>
+          ) : (
+            <Button className="h-11 flex-1" onClick={handleSubmit} disabled={!canSave || saving}>
+              {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Check className="mr-1.5 h-4 w-4" />}
+              {submitLabel}
+            </Button>
+          )}
+        </div>
+      )}
 
       {boardOpen && (
         <div className="fixed inset-0 z-[60] bg-background flex flex-col">

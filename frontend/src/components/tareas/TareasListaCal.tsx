@@ -62,9 +62,9 @@ export function TareasListaCal({
             onKeyDown={(e) => {
               if (e.target === e.currentTarget && e.key === 'Enter') onOpen(t)
             }}
-            className="relative flex min-h-[72px] cursor-pointer items-center gap-3 border-b border-border p-2 last:border-b-0 hover:bg-sunken focus-visible:bg-sunken focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+            className="relative flex min-h-[88px] md:min-h-[72px] cursor-pointer items-center gap-3 border-b border-border p-2 last:border-b-0 hover:bg-sunken focus-visible:bg-sunken focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
           >
-            <div className="relative aspect-[16/9] w-24 flex-none bg-sunken sm:w-32">
+            <div className="relative aspect-[16/9] w-28 flex-none bg-sunken sm:w-32">
               <TacticalBoardMini
                 data={t.grafico_data as any}
                 width="100%"
@@ -75,18 +75,22 @@ export function TareasListaCal({
               />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-baseline gap-2">
+              <div className="flex items-baseline gap-2 max-md:flex-col max-md:gap-0">
                 {sigla && <span className="cal-rotulo flex-none text-muted-foreground">{sigla}</span>}
-                <h3 className="min-w-0 truncate text-sm font-semibold text-foreground">{t.titulo}</h3>
+                <h3 className="min-w-0 truncate text-sm font-semibold text-foreground max-md:line-clamp-2 max-md:whitespace-normal max-md:text-[15px]">{t.titulo}</h3>
               </div>
               {(t.desarrollo || t.descripcion) && (
                 <p className="mt-0.5 hidden truncate text-xs text-muted-foreground sm:block">{t.desarrollo || t.descripcion}</p>
               )}
+              <p className="mt-1 flex flex-wrap gap-x-2 gap-y-1 font-mono text-xs tabular-nums text-muted-foreground md:hidden">
+                {t.duracion_total != null && <span className="rounded border border-border px-1.5 py-0.5">{t.duracion_total}′</span>}
+                {jug && <span className="rounded border border-border px-1.5 py-0.5">{jug} jug.</span>}
+              </p>
               <p className="mt-0.5 truncate text-xs text-muted-foreground">
                 {[fase, esVariante ? 'Variante' : nVar > 0 ? `Madre · ${nVar}` : null].filter(Boolean).join(' · ')}
               </p>
             </div>
-            <div className="flex flex-none items-center gap-3 font-mono text-xs tabular-nums text-muted-foreground">
+            <div className="flex flex-none items-center gap-3 font-mono text-xs tabular-nums text-muted-foreground max-md:hidden">
               {t.duracion_total != null && <span>{t.duracion_total}′</span>}
               {jug && <span>{jug} jug.</span>}
             </div>

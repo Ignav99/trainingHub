@@ -319,7 +319,7 @@ export default function EnfermeriaDetailPage() {
     : null
 
   return (
-    <div className="max-w-4xl [[data-banda=plegada]_&]:max-w-none mx-auto space-y-6">
+    <div className="max-w-4xl [[data-banda=plegada]_&]:max-w-none mx-auto space-y-6 max-md:pb-36">
       {/* Header */}
       <PageHeader
         title={registro.titulo}
@@ -440,7 +440,7 @@ export default function EnfermeriaDetailPage() {
               <label className="text-xs text-muted-foreground mb-1 block">Disponibilidad</label>
               {isEditing ? (
                 <select
-                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm max-md:h-12 max-md:text-base"
                   value={editForm.disponibilidad || ''}
                   onChange={(e) => setEditForm({ ...editForm, disponibilidad: e.target.value || undefined })}
                 >
@@ -458,7 +458,7 @@ export default function EnfermeriaDetailPage() {
               <label className="text-xs text-muted-foreground mb-1 block">Fase RTP</label>
               {isEditing ? (
                 <select
-                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm max-md:h-12 max-md:text-base"
                   value={editForm.fase_rtp || ''}
                   onChange={(e) => setEditForm({ ...editForm, fase_rtp: e.target.value || undefined })}
                 >
@@ -481,7 +481,7 @@ export default function EnfermeriaDetailPage() {
               {isEditing ? (
                 <div className="space-y-2">
                   <select
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                    className="w-full rounded-md border bg-background px-3 py-2 text-sm max-md:h-12 max-md:text-base"
                     value={editForm.severidad || ''}
                     onChange={(e) => setEditForm({ ...editForm, severidad: e.target.value || undefined })}
                   >
@@ -490,7 +490,7 @@ export default function EnfermeriaDetailPage() {
                     <option value="moderada">Moderada</option>
                     <option value="grave">Grave</option>
                   </select>
-                  <Input
+                  <Input className="max-md:h-12 max-md:text-base"
                     value={editForm.zona_corporal || ''}
                     onChange={(e) => setEditForm({ ...editForm, zona_corporal: e.target.value })}
                     placeholder="Zona corporal"
@@ -520,33 +520,45 @@ export default function EnfermeriaDetailPage() {
         </div>
       )}
 
-      <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setShowDelete(true)} className={cal ? 'text-destructive' : 'text-red-600 border-red-200 hover:bg-red-50'}>
-            <Trash2 className="h-4 w-4 mr-2" />
-            Eliminar
+      {registro.tipo !== 'lesion' && registro.tipo !== 'molestias' && registro.estado === 'activo' && !isEditing && (
+        <Button variant="outline" onClick={() => setShowRehab(true)} className="md:hidden h-11 w-full">
+          <Activity className="h-4 w-4 mr-2" />
+          Pasar a Rehabilitación
+        </Button>
+      )}
+      <div className="acciones-fijas md:justify-end">
+          <Button
+            variant="outline"
+            data-compacto
+            aria-label="Eliminar registro"
+            onClick={() => setShowDelete(true)}
+            className={cn('max-md:h-11 max-md:w-11 max-md:px-0', isEditing && 'max-md:hidden', cal ? 'text-destructive' : 'text-red-600 border-red-200 hover:bg-red-50')}
+          >
+            <Trash2 className="h-4 w-4 md:mr-2" />
+            <span className="max-md:sr-only">Eliminar</span>
           </Button>
           {registro.tipo !== 'lesion' && registro.tipo !== 'molestias' && registro.estado === 'activo' && (
-            <Button variant="outline" onClick={() => setShowRehab(true)} className={cal ? undefined : 'text-blue-700 border-blue-300 hover:bg-blue-50'}>
+            <Button variant="outline" onClick={() => setShowRehab(true)} className={cn('max-md:hidden', cal ? undefined : 'text-blue-700 border-blue-300 hover:bg-blue-50')}>
               <Activity className="h-4 w-4 mr-2" />
               Pasar a Rehabilitación
             </Button>
           )}
           {registro.estado !== 'alta' && (
-            <Button variant="outline" onClick={() => setShowAlta(true)} className={cal ? undefined : 'text-green-700 border-green-300 hover:bg-green-50'}>
+            <Button variant="outline" onClick={() => setShowAlta(true)} className={cn('max-md:h-11', isEditing && 'max-md:hidden', cal ? undefined : 'text-green-700 border-green-300 hover:bg-green-50')}>
               <CheckCircle className="h-4 w-4 mr-2" />
               {registro.tipo === 'molestias' ? 'Finalizar molestia' : 'Dar Alta'}
             </Button>
           )}
           {isEditing ? (
             <>
-              <Button variant="outline" onClick={() => setIsEditing(false)}>Cancelar</Button>
-              <Button onClick={handleSave} disabled={saving}>
+              <Button variant="outline" className="max-md:h-11" onClick={() => setIsEditing(false)}>Cancelar</Button>
+              <Button className="max-md:h-11" onClick={handleSave} disabled={saving}>
                 {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
                 Guardar
               </Button>
             </>
           ) : (
-            <Button variant="outline" onClick={startEditing}>
+            <Button variant="outline" className="max-md:h-11" onClick={startEditing}>
               <Edit className="h-4 w-4 mr-2" />
               Editar
             </Button>
@@ -557,7 +569,7 @@ export default function EnfermeriaDetailPage() {
         {/* Left column - Player info */}
         <div className="space-y-6">
           <Card>
-            <CardContent className="p-6">
+            <CardContent className="p-6 max-md:p-4">
               {jugador ? (
                 <div className="text-center">
                   {/* Photo */}
@@ -592,6 +604,7 @@ export default function EnfermeriaDetailPage() {
                     <span className="text-sm text-muted-foreground">{jugador.posicion_principal}</span>
                   </div>
 
+                  <div className="max-md:grid max-md:grid-cols-2 max-md:gap-3">
                   {/* Days counter */}
                   {cal ? (
                     <div className="mt-4 border-t border-border pt-4">
@@ -618,6 +631,7 @@ export default function EnfermeriaDetailPage() {
                       </p>
                     </div>
                   )}
+                  </div>
                 </div>
               ) : (
                 <div className="text-center py-4 text-muted-foreground">
@@ -638,7 +652,7 @@ export default function EnfermeriaDetailPage() {
                   {isEditing ? (
                     <Input
                       type="date"
-                      className="h-7 text-sm"
+                      className="h-7 text-sm max-md:h-12 max-md:text-base"
                       value={editForm.fecha_inicio || ''}
                       onChange={(e) => setEditForm({ ...editForm, fecha_inicio: e.target.value })}
                     />
@@ -661,7 +675,7 @@ export default function EnfermeriaDetailPage() {
                     {isEditing ? (
                       <Input
                         type="date"
-                        className="h-7 text-sm"
+                        className="h-7 text-sm max-md:h-12 max-md:text-base"
                         value={editForm.fecha_alta || ''}
                         onChange={(e) => setEditForm({ ...editForm, fecha_alta: e.target.value })}
                       />
@@ -685,7 +699,7 @@ export default function EnfermeriaDetailPage() {
                     {isEditing ? (
                       <Input
                         type="date"
-                        className="h-7 text-sm"
+                        className="h-7 text-sm max-md:h-12 max-md:text-base"
                         value={editForm.fecha_fin || ''}
                         onChange={(e) => setEditForm({ ...editForm, fecha_fin: e.target.value })}
                       />
@@ -709,7 +723,7 @@ export default function EnfermeriaDetailPage() {
                     {isEditing ? (
                       <Input
                         type="number"
-                        className="h-7 text-sm w-24"
+                        className="h-7 text-sm w-24 max-md:h-12 max-md:text-base"
                         value={editForm.dias_baja_estimados || ''}
                         onChange={(e) => setEditForm({ ...editForm, dias_baja_estimados: parseInt(e.target.value) || undefined })}
                       />
@@ -781,14 +795,14 @@ export default function EnfermeriaDetailPage() {
                 <div className="space-y-4">
                   <div>
                     <label className="text-sm font-medium mb-1 block">Título</label>
-                    <Input
+                    <Input className="max-md:h-12 max-md:text-base"
                       value={editForm.titulo || ''}
                       onChange={(e) => setEditForm({ ...editForm, titulo: e.target.value })}
                     />
                   </div>
                   <div>
                     <label className="text-sm font-medium mb-1 block">Descripción</label>
-                    <Textarea
+                    <Textarea className="max-md:text-base"
                       value={editForm.descripcion || ''}
                       onChange={(e) => setEditForm({ ...editForm, descripcion: e.target.value })}
                       rows={3}
@@ -813,7 +827,7 @@ export default function EnfermeriaDetailPage() {
             </CardHeader>
             <CardContent>
               {isEditing ? (
-                <Textarea
+                <Textarea className="max-md:text-base"
                   value={editForm.diagnostico_fisioterapeutico || ''}
                   onChange={(e) => setEditForm({ ...editForm, diagnostico_fisioterapeutico: e.target.value })}
                   placeholder="Valoración y diagnóstico del fisioterapeuta..."
@@ -852,7 +866,8 @@ export default function EnfermeriaDetailPage() {
                       </a>
                       <button
                         onClick={() => handleDeleteDoc(url)}
-                        className="text-gray-400 hover:text-red-500 p-1"
+                        aria-label="Eliminar documento"
+                        className="objetivo-44 text-gray-400 hover:text-red-500 p-1"
                         title="Eliminar documento"
                       >
                         <X className="h-4 w-4" />
@@ -877,6 +892,7 @@ export default function EnfermeriaDetailPage() {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="max-md:h-11 max-md:w-full"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploading}
                 >
@@ -917,7 +933,8 @@ export default function EnfermeriaDetailPage() {
                       </div>
                       <button
                         type="button"
-                        className="text-muted-foreground hover:text-red-600 p-1"
+                        aria-label="Eliminar prueba"
+                        className="objetivo-44 shrink-0 text-muted-foreground hover:text-red-600 p-1"
                         onClick={async () => {
                           try {
                             await medicoApi.deletePrueba(registro.id, p.id)
@@ -934,13 +951,13 @@ export default function EnfermeriaDetailPage() {
                 </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t">
-                <Input
+                <Input className="max-md:h-12 max-md:text-base"
                   placeholder="Título de la prueba"
                   value={nuevaPrueba.titulo}
                   onChange={(e) => setNuevaPrueba({ ...nuevaPrueba, titulo: e.target.value })}
                 />
                 <select
-                  className="rounded-md border bg-background px-3 py-2 text-sm"
+                  className="rounded-md border bg-background px-3 py-2 text-sm max-md:h-12 max-md:text-base"
                   value={nuevaPrueba.tipo}
                   onChange={(e) => setNuevaPrueba({ ...nuevaPrueba, tipo: e.target.value })}
                 >
@@ -952,13 +969,13 @@ export default function EnfermeriaDetailPage() {
                   <option value="funcional">Funcional</option>
                   <option value="otro">Otro</option>
                 </select>
-                <Input
+                <Input className="max-md:h-12 max-md:text-base"
                   type="date"
                   value={nuevaPrueba.fecha}
                   onChange={(e) => setNuevaPrueba({ ...nuevaPrueba, fecha: e.target.value })}
                 />
                 <select
-                  className="rounded-md border bg-background px-3 py-2 text-sm"
+                  className="rounded-md border bg-background px-3 py-2 text-sm max-md:h-12 max-md:text-base"
                   value={nuevaPrueba.apto}
                   onChange={(e) => setNuevaPrueba({ ...nuevaPrueba, apto: e.target.value })}
                 >
@@ -968,7 +985,7 @@ export default function EnfermeriaDetailPage() {
                 </select>
                 <Button
                   size="sm"
-                  className="sm:col-span-2"
+                  className="sm:col-span-2 max-md:h-11"
                   disabled={savingPrueba || !nuevaPrueba.titulo}
                   onClick={async () => {
                     setSavingPrueba(true)
@@ -1081,7 +1098,7 @@ export default function EnfermeriaDetailPage() {
             <div>
               <label className="text-sm font-medium block mb-1">Fase RTP inicial</label>
               <select
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm max-md:h-12 max-md:text-base"
                 value={faseRehab}
                 onChange={(e) => setFaseRehab(e.target.value)}
               >
@@ -1098,7 +1115,7 @@ export default function EnfermeriaDetailPage() {
             <div>
               <label className="text-sm font-medium block mb-1">Disponibilidad</label>
               <select
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm max-md:h-12 max-md:text-base"
                 value={dispRehab}
                 onChange={(e) => setDispRehab(e.target.value)}
               >
@@ -1109,7 +1126,7 @@ export default function EnfermeriaDetailPage() {
             </div>
             <div>
               <label className="text-sm font-medium block mb-1">Días estimados de recuperación</label>
-              <Input
+              <Input className="max-md:h-12 max-md:text-base"
                 type="number"
                 placeholder="Ej: 15"
                 value={diasRecuperacion || ''}

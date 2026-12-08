@@ -50,7 +50,7 @@ export function BaseClubDesplegable({ admite, ...picker }: Props) {
             <select
               value={equipo}
               onChange={(e) => setEquipo(e.target.value)}
-              className="min-h-10 w-full rounded-md border border-input bg-card px-3 text-sm"
+              className="min-h-11 w-full rounded-md border border-input bg-card px-3 text-base md:min-h-10 md:text-sm"
             >
               <option value="">Todos los equipos</option>
               {equipos.map((e) => (

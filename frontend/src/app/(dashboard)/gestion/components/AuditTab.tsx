@@ -43,11 +43,11 @@ export default function AuditTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:items-center sm:gap-3">
         <select
           value={filterAction}
           onChange={(e) => { setFilterAction(e.target.value); setPage(1) }}
-          className="border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+          className="min-h-11 min-w-0 rounded-lg border bg-card px-3 text-base outline-none focus:ring-2 focus:ring-blue-500 sm:min-h-0 sm:py-1.5 sm:text-sm"
         >
           <option value="">Todas las acciones</option>
           <option value="crear">Crear</option>
@@ -61,14 +61,14 @@ export default function AuditTab() {
         <select
           value={filterSeverity}
           onChange={(e) => { setFilterSeverity(e.target.value); setPage(1) }}
-          className="border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+          className="min-h-11 min-w-0 rounded-lg border bg-card px-3 text-base outline-none focus:ring-2 focus:ring-blue-500 sm:min-h-0 sm:py-1.5 sm:text-sm"
         >
           <option value="">Toda severidad</option>
           <option value="info">Info</option>
           <option value="warning">Warning</option>
           <option value="critical">Critical</option>
         </select>
-        <span className="text-sm text-gray-500 ml-auto">{total} registros</span>
+        <span className="col-span-2 text-sm tabular-nums text-muted-foreground sm:ml-auto">{total} registros</span>
       </div>
 
       {loading ? (
@@ -76,7 +76,26 @@ export default function AuditTab() {
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
       ) : (
-        <div className="bg-white rounded-xl border overflow-hidden">
+        <>
+        <ul className="cal-linea bg-card md:hidden">
+          {entries.map(e => (
+            <li key={e.id} className="space-y-1 border-b border-border px-3 py-3 last:border-b-0">
+              <div className="flex items-start justify-between gap-2">
+                <p className="min-w-0 font-semibold capitalize text-foreground">{e.accion.replace(/_/g, ' ')} · <span className="font-normal text-muted-foreground">{e.entidad_tipo.replace(/_/g, ' ')}</span></p>
+                <span className={`flex-none rounded-full px-2 py-0.5 text-xs font-medium ${SEVERITY_COLORS[e.severidad] || 'bg-gray-50 text-gray-600'}`}>{e.severidad}</span>
+              </div>
+              <p className="text-xs tabular-nums text-muted-foreground">{formatDateTime(e.created_at)}</p>
+              {e.datos_nuevos && <p className="line-clamp-2 break-all text-xs text-muted-foreground">{JSON.stringify(e.datos_nuevos).slice(0, 90)}</p>}
+            </li>
+          ))}
+          {entries.length === 0 && (
+            <li className="py-10 text-center text-gray-400">
+              <FileText className="mx-auto mb-2 h-8 w-8 opacity-40" />
+              <p className="text-sm">No hay registros de auditoría. Prueba con otros filtros.</p>
+            </li>
+          )}
+        </ul>
+        <div className="hidden overflow-hidden rounded-xl border bg-white md:block">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 border-b">
@@ -120,6 +139,7 @@ export default function AuditTab() {
             </div>
           )}
         </div>
+        </>
       )}
 
       {total > 50 && (
@@ -127,7 +147,7 @@ export default function AuditTab() {
           <button
             onClick={() => setPage(p => Math.max(1, p - 1))}
             disabled={page === 1}
-            className="px-3 py-1.5 text-sm border rounded-lg hover:bg-gray-50 disabled:opacity-40"
+            className="min-h-11 rounded-lg border px-4 text-sm hover:bg-gray-50 disabled:opacity-40"
           >
             Anterior
           </button>
@@ -135,7 +155,7 @@ export default function AuditTab() {
           <button
             onClick={() => setPage(p => p + 1)}
             disabled={page * 50 >= total}
-            className="px-3 py-1.5 text-sm border rounded-lg hover:bg-gray-50 disabled:opacity-40"
+            className="min-h-11 rounded-lg border px-4 text-sm hover:bg-gray-50 disabled:opacity-40"
           >
             Siguiente
           </button>

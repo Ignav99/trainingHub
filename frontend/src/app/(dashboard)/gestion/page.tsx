@@ -63,26 +63,26 @@ export default function GestionPage() {
   if (!isClubAdminRole(user.rol) && !isSuperadminRole(user.rol)) return null
 
   return (
-    <div className={cal ? 'min-h-screen' : 'min-h-screen bg-gray-50/50'}>
+    <div className={cal ? 'min-h-full' : 'min-h-full bg-gray-50/50'}>
       {/* Header */}
-      <div className={cal ? 'border-b border-border bg-card px-4 sm:px-6 py-4' : 'bg-white border-b px-4 sm:px-6 py-4'}>
+      <div className={cal ? 'border-b border-border bg-card px-4 sm:px-6 py-3 md:py-4' : 'bg-white border-b px-4 sm:px-6 py-3 md:py-4'}>
         <div className="max-w-7xl [[data-banda=plegada]_&]:max-w-none mx-auto">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {!cal && (
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center">
                 <Crown className="h-5 w-5 text-white" />
               </div>
             )}
             <div>
-              <h1 className={cal ? 'text-xl font-bold text-foreground' : 'text-xl font-bold text-gray-900'}>Gestion del Club</h1>
-              <p className={cal ? 'text-sm text-muted-foreground' : 'text-sm text-gray-500'}>Panel de administracion</p>
+              <h1 className={cal ? 'text-lg font-bold text-foreground md:text-xl' : 'text-xl font-bold text-gray-900'}>Gestion del Club</h1>
+              <p className={cal ? 'text-sm text-muted-foreground' : 'text-sm text-gray-500'}>Panel de administración</p>
             </div>
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="flex w-full items-center gap-2 md:ml-auto md:w-auto">
               <Link
                 href="/base-club"
                 className={
                   cal
-                    ? 'inline-flex h-9 items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-sunken'
+                    ? 'inline-flex h-11 flex-none items-center gap-2 rounded-[var(--radius)] md:h-9 border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-sunken'
                     : 'inline-flex h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50'
                 }
               >
@@ -96,14 +96,15 @@ export default function GestionPage() {
       </div>
 
       {/* Tabs */}
-      <div className={cal ? 'border-b border-border bg-card overflow-x-auto' : 'bg-white border-b overflow-x-auto'}>
+      <div className={cal ? 'border-b border-border bg-card tira-chips md:overflow-x-auto' : 'bg-white border-b tira-chips md:overflow-x-auto'}>
         <div className="max-w-7xl [[data-banda=plegada]_&]:max-w-none mx-auto px-4 sm:px-6">
-          <nav className="flex gap-0.5 -mb-px">
+          <nav className="flex w-max gap-0.5 -mb-px md:w-auto">
             {TABS.map((tab) => {
               const isActive = activeTab === tab.id
               return (
                 <button
                   key={tab.id}
+                  ref={(el) => { if (isActive && el) el.scrollIntoView({ inline: 'center', block: 'nearest' }) }}
                   onClick={() => setActiveTab(tab.id)}
                   className={cal
                     ? `flex min-h-11 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-sm ${
@@ -119,7 +120,7 @@ export default function GestionPage() {
                   `}
                 >
                   <tab.icon className="h-4 w-4" />
-                  <span className="hidden sm:inline">{tab.label}</span>
+                  <span>{tab.label}</span>
                 </button>
               )
             })}
@@ -128,7 +129,7 @@ export default function GestionPage() {
       </div>
 
       {/* Content */}
-      <div className="max-w-7xl [[data-banda=plegada]_&]:max-w-none mx-auto px-4 sm:px-6 py-6">
+      <div className="max-w-7xl [[data-banda=plegada]_&]:max-w-none mx-auto px-4 sm:px-6 py-4 md:py-6">
         {activeTab === 'dashboard' && <ClubDashboardTab />}
         {activeTab === 'equipos' && <TeamsTab />}
         {activeTab === 'jugadores' && <JugadoresClubTab />}

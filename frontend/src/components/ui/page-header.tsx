@@ -24,9 +24,9 @@ export function PageHeader({ title, description, actions, breadcrumbs }: PageHea
   const equipoActivo = useEquipoStore((s) => s.equipoActivo)
 
   return (
-    <div className="mb-6 min-w-0 max-w-full">
+    <div className="mb-4 min-w-0 max-w-full md:mb-6">
       {breadcrumbs && breadcrumbs.length > 0 && (
-        <nav className="flex items-center gap-1 text-sm text-muted-foreground mb-2 min-w-0 overflow-x-auto">
+        <nav className="tira-chips !gap-1 text-sm text-muted-foreground mb-2 min-w-0 max-md:min-h-9 max-md:items-center">
           {breadcrumbs.map((crumb, i) => (
             <span key={i} className="flex items-center gap-1 shrink-0">
               {i > 0 && <ChevronRight className="h-3 w-3 shrink-0" />}
@@ -41,7 +41,7 @@ export function PageHeader({ title, description, actions, breadcrumbs }: PageHea
           ))}
         </nav>
       )}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 min-w-0">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 min-w-0">
         <div className="flex items-center gap-4 min-w-0">
           {theme.logoUrl ? (
             <Image src={theme.logoUrl} alt="" width={44} height={44} className="hidden sm:block h-11 w-11 shrink-0 object-contain" unoptimized />
@@ -54,7 +54,7 @@ export function PageHeader({ title, description, actions, breadcrumbs }: PageHea
             </span>
           )}
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold tracking-tight break-words">{title}</h1>
+            <h1 className="text-xl font-bold tracking-tight break-words sm:text-2xl">{title}</h1>
             {description ? (
               <p className="text-sm text-muted-foreground mt-0.5 break-words">{description}</p>
             ) : equipoActivo ? (

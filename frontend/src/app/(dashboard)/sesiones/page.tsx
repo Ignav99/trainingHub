@@ -38,6 +38,9 @@ import { AsignarRpeDialog } from '@/components/sesiones/AsignarRpeDialog'
 import { SesionesListaCal } from '@/components/sesiones/SesionesListaCal'
 import { SesionesTablaCal } from '@/components/sesiones/SesionesTablaCal'
 import { PorAspecto } from '@/components/appearance/PorAspecto'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useIsMobile } from '@/hooks/useMediaQuery'
 import { continueHref, PASO_LABEL, readCreacionPaso } from '@/lib/sesionBorrador'
 
 // Badge de Match Day
@@ -91,6 +94,7 @@ function EstadoBadge({ estado, creacionPaso }: { estado: string; creacionPaso?: 
 
 export default function SesionesPage() {
   const router = useRouter()
+  const esMovil = useIsMobile()
   const warmSesion = (sesion: Sesion) => {
     router.prefetch(continueHref(sesion.id, sesion.fase_notas, sesion.estado))
     prefetchRecord(`/sesiones/${sesion.id}`)
@@ -247,9 +251,179 @@ export default function SesionesPage() {
     { value: 'cancelada', label: 'Cancelada' },
   ]
 
+  const numFiltrosAvanzados = [estadoFilter, fechaDesde, fechaHasta, keywordFilter, faseJuegoFilter, abpFilter, materialFilter, rivalFilter, objFisicoFilter, objPsicoFilter].filter(Boolean).length
+  const campoMovil = 'h-11 w-full rounded-[var(--radius)] border border-border bg-card px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-primary'
+  const chipMovil = (activo: boolean) =>
+    `inline-flex h-11 items-center gap-1.5 rounded-[var(--radius)] border px-4 text-sm font-semibold transition-colors active:scale-[.97] ${
+      activo ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground'
+    }`
+
   return (
-    <div className="space-y-6 min-w-0 max-w-full">
+    <div className="space-y-6 min-w-0 max-w-full max-md:space-y-3 max-md:pb-16">
+      {/* Móvil: buscador + filtros a mano; el título ya está en la barra superior */}
+      <div className="space-y-2 md:hidden">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <input
+              type="search"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar sesión, rival…"
+              aria-label="Buscar sesiones"
+              className={`${campoMovil} pl-9`}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowFilters(true)}
+            aria-label={numFiltrosAvanzados ? `Filtros (${numFiltrosAvanzados} activos)` : 'Filtros'}
+            className={`objetivo-44 relative flex-none rounded-[var(--radius)] border ${numFiltrosAvanzados ? 'border-primary bg-primary/5 text-primary' : 'border-border bg-card'}`}
+          >
+            <Filter className="h-5 w-5" aria-hidden="true" />
+            {numFiltrosAvanzados ? (
+              <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-bold tabular-nums text-primary-foreground">
+                {numFiltrosAvanzados}
+              </span>
+            ) : null}
+          </button>
+          <Link
+            href="/sesiones/calendario"
+            aria-label="Calendario"
+            className="objetivo-44 flex-none rounded-[var(--radius)] border border-border bg-card"
+          >
+            <CalendarIcon className="h-5 w-5" aria-hidden="true" />
+          </Link>
+        </div>
+        <div className="tira-chips" role="group" aria-label="Filtrar por match day">
+          <button type="button" aria-pressed={!matchDayFilter} onClick={() => { setMatchDayFilter(''); setPage(1) }} className={chipMovil(!matchDayFilter)}>
+            Todas
+          </button>
+          {matchDays.map((md) => (
+            <button
+              key={md}
+              type="button"
+              aria-pressed={matchDayFilter === md}
+              onClick={() => { setMatchDayFilter(matchDayFilter === md ? '' : md); setPage(1) }}
+              className={chipMovil(matchDayFilter === md)}
+            >
+              {md}
+            </button>
+          ))}
+          <Link href="/tareas" className={chipMovil(false)}>
+            <Library className="h-4 w-4" aria-hidden="true" />
+            Biblioteca
+          </Link>
+        </div>
+        <p className="px-0.5 text-xs text-muted-foreground tabular-nums">
+          {total} {total === 1 ? 'sesión' : 'sesiones'}
+          {hasActiveFilters ? ' con estos filtros' : ''}
+        </p>
+      </div>
+
+      {/* Móvil: filtros avanzados en hoja inferior */}
+      <Dialog open={showFilters && esMovil} onOpenChange={setShowFilters}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Filtros</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <p className="mb-2 text-sm font-medium">Estado</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" aria-pressed={!estadoFilter} onClick={() => { setEstadoFilter(''); setPage(1) }} className={chipMovil(!estadoFilter)}>
+                  Todos
+                </button>
+                {estados.map((e) => (
+                  <button
+                    key={e.value}
+                    type="button"
+                    aria-pressed={estadoFilter === e.value}
+                    onClick={() => { setEstadoFilter(estadoFilter === e.value ? '' : e.value); setPage(1) }}
+                    className={chipMovil(estadoFilter === e.value)}
+                  >
+                    {e.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block min-w-0 text-sm font-medium">
+                Desde
+                <input type="date" value={fechaDesde} onChange={(e) => { setFechaDesde(e.target.value); setPage(1) }} className={`${campoMovil} mt-1`} />
+              </label>
+              <label className="block min-w-0 text-sm font-medium">
+                Hasta
+                <input type="date" value={fechaHasta} onChange={(e) => { setFechaHasta(e.target.value); setPage(1) }} className={`${campoMovil} mt-1`} />
+              </label>
+              <label className="col-span-2 block text-sm font-medium">
+                Fase de juego
+                <select value={faseJuegoFilter} onChange={(e) => { setFaseJuegoFilter(e.target.value); setPage(1) }} className={`${campoMovil} mt-1`}>
+                  <option value="">Todas</option>
+                  {FASES_JUEGO.slice(0, 4).map((f) => (
+                    <option key={f.codigo} value={f.codigo}>{f.nombre}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block min-w-0 text-sm font-medium">
+                ABP
+                <select value={abpFilter} onChange={(e) => { setAbpFilter(e.target.value); setPage(1) }} className={`${campoMovil} mt-1`}>
+                  <option value="">Todas</option>
+                  <option value="1">Con ABP</option>
+                </select>
+              </label>
+              <label className="block min-w-0 text-sm font-medium">
+                Material
+                <select value={materialFilter} onChange={(e) => { setMaterialFilter(e.target.value); setPage(1) }} className={`${campoMovil} mt-1`}>
+                  <option value="">Todos</option>
+                  {MATERIALES.map((m) => (
+                    <option key={m.codigo} value={m.codigo}>{m.nombre}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block min-w-0 text-sm font-medium">
+                Rival
+                <input type="text" value={rivalFilter} onChange={(e) => { setRivalFilter(e.target.value); setPage(1) }} className={`${campoMovil} mt-1`} />
+              </label>
+              <label className="block min-w-0 text-sm font-medium">
+                Keyword
+                <input type="text" value={keywordFilter} placeholder="presión, abp…" onChange={(e) => { setKeywordFilter(e.target.value); setPage(1) }} className={`${campoMovil} mt-1`} />
+              </label>
+              <label className="block min-w-0 text-sm font-medium">
+                Obj. físico
+                <input type="text" value={objFisicoFilter} onChange={(e) => { setObjFisicoFilter(e.target.value); setPage(1) }} className={`${campoMovil} mt-1`} />
+              </label>
+              <label className="block min-w-0 text-sm font-medium">
+                Obj. psicológico
+                <input type="text" value={objPsicoFilter} onChange={(e) => { setObjPsicoFilter(e.target.value); setPage(1) }} className={`${campoMovil} mt-1`} />
+              </label>
+            </div>
+          </div>
+          <DialogFooter className="flex-row gap-2">
+            <Button type="button" variant="outline" className="min-h-11 flex-1" onClick={clearFilters} disabled={!hasActiveFilters}>
+              Limpiar
+            </Button>
+            <Button type="button" className="min-h-11 flex-1" onClick={() => setShowFilters(false)}>
+              Ver {total} {total === 1 ? 'sesión' : 'sesiones'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Móvil: la acción principal, abajo y al alcance del pulgar */}
+      <div className="md:hidden">
+        <div className="acciones-fijas">
+          <Button asChild className="min-h-11">
+            <Link href="/sesiones/nueva">
+              <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+              Nueva sesión
+            </Link>
+          </Button>
+        </div>
+      </div>
+
       {/* Header */}
+      <div className="max-md:hidden">
       <PageHeader
         title="Sesiones"
         description={`${total} sesiones en total`}
@@ -279,9 +453,10 @@ export default function SesionesPage() {
           </>
         }
       />
+      </div>
 
       {/* Filtros */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4">
+      <div className="bg-white rounded-xl border border-gray-200 p-4 max-md:hidden">
         <form onSubmit={handleSearch} className="space-y-4">
           <div className="flex flex-col sm:flex-row gap-4">
             {/* Búsqueda */}
@@ -837,7 +1012,7 @@ export default function SesionesPage() {
                 <button
                   onClick={() => setPage(page - 1)}
                   disabled={page === 1}
-                  className="p-2 border border-gray-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+                  className="p-2 border border-gray-300 rounded-lg max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -847,7 +1022,7 @@ export default function SesionesPage() {
                 <button
                   onClick={() => setPage(page + 1)}
                   disabled={page === totalPages}
-                  className="p-2 border border-gray-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+                  className="p-2 border border-gray-300 rounded-lg max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>

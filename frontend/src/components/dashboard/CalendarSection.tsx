@@ -351,19 +351,19 @@ export function CalendarSection({
         className={`overflow-hidden ${cal ? 'lg:flex lg:h-full lg:min-h-0 lg:flex-col' : ''}`}
         style={cal ? estiloCasa : undefined}
       >
-        <CardHeader className={`flex flex-col gap-3 border-b sm:flex-row sm:items-center sm:justify-between ${cal ? 'lg:shrink-0 lg:py-2' : 'pb-3'}`}>
-          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-            <CardTitle className="text-base sm:text-lg flex items-center gap-2">
+        <CardHeader className={`flex flex-col gap-3 max-sm:gap-2 max-sm:p-3 border-b sm:flex-row sm:items-center sm:justify-between ${cal ? 'lg:shrink-0 lg:py-2' : 'pb-3'}`}>
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap max-sm:flex-nowrap">
+            <CardTitle className="text-base sm:text-lg flex items-center gap-2 max-sm:hidden">
               <Calendar className="h-5 w-5" />
               <span className="hidden sm:inline">Calendario</span>
             </CardTitle>
-            <div className="inline-flex rounded-lg border bg-muted/40 p-0.5">
+            <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 max-sm:min-w-0 max-sm:flex-1">
               {(['semana', 'mes', 'ano'] as CalendarViewMode[]).map((mode) => (
                 <button
                   key={mode}
                   type="button"
                   onClick={() => onViewModeChange(mode)}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors max-sm:h-10 max-sm:flex-1 max-sm:text-sm ${
                     viewMode === mode
                       ? 'bg-background text-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground'
@@ -387,25 +387,25 @@ export function CalendarSection({
               </Badge>
             )}
           </div>
-          <div className="flex items-center gap-1 min-w-0 flex-wrap justify-end">
-            {cal && acciones}
-            {cal && viewMode !== 'semana' && <BotonLeyendaCal />}
-            <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={onGoToToday}>
+          <div className="flex items-center gap-1 min-w-0 flex-wrap justify-end max-sm:w-full max-sm:justify-between">
+            <span className="contents max-sm:hidden">{cal && acciones}</span>
+            {cal && viewMode !== 'semana' && <span className="max-sm:order-5"><BotonLeyendaCal /></span>}
+            <Button variant="ghost" size="sm" className="h-8 text-xs max-sm:border max-sm:h-11 max-sm:px-4 max-sm:text-sm max-sm:order-4" onClick={onGoToToday}>
               Hoy
             </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handlePrev}>
+            <Button variant="ghost" size="icon" className="h-8 w-8 max-sm:h-11 max-sm:w-11 max-sm:order-1" onClick={handlePrev} aria-label="Anterior">
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <span className="text-xs sm:text-sm font-semibold min-w-0 flex-1 sm:flex-none sm:min-w-[160px] text-center truncate">
+            <span className="text-xs sm:text-sm font-semibold min-w-0 flex-1 sm:flex-none sm:min-w-[160px] text-center truncate max-sm:order-2 max-sm:min-w-[10rem] max-sm:text-base">
               {periodLabel}
             </span>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleNext}>
+            <Button variant="ghost" size="icon" className="h-8 w-8 max-sm:h-11 max-sm:w-11 max-sm:order-3" onClick={handleNext} aria-label="Siguiente">
               <ChevronRight className="h-4 w-4" />
             </Button>
             <Button
               variant="outline"
               size="sm"
-              className="h-8 text-xs ml-1"
+              className="h-8 text-xs ml-1 max-sm:hidden"
               onClick={handleExportPdf}
               title="Exportar PDF"
             >

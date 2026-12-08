@@ -24,7 +24,7 @@ import { PedirLlamamientoDialog } from '@/components/llamamientos/PedirLlamamien
 import { textoErrorLlamamiento } from '@/components/llamamientos/avisos'
 
 const PASO = 60
-const campo = 'min-h-10 rounded-md border border-input bg-card px-3 text-sm'
+const campo = 'min-h-11 min-w-0 rounded-md border border-input bg-card px-3 text-base md:min-h-10 md:text-sm'
 
 export default function BaseClubPage() {
   const rol = useAuthStore((s) => s.user?.rol)
@@ -52,7 +52,7 @@ export default function BaseClubPage() {
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <BotonVolver href="/plantilla" etiqueta="Plantilla" className="mb-1" />
-          <h1 className="cal-titulo text-2xl text-foreground">Base del club</h1>
+          <h1 className="cal-titulo text-xl text-foreground md:text-2xl">Base del club</h1>
           <p className="text-sm text-muted-foreground">Todos los jugadores del club. Pide a su mister los que necesites.</p>
         </div>
         {data && (
@@ -62,8 +62,8 @@ export default function BaseClubPage() {
         )}
       </header>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="relative min-w-[12rem] flex-1">
+      <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:gap-3">
+        <label className="relative col-span-2 min-w-0 md:min-w-[12rem] md:flex-1">
           <span className="sr-only">Buscar jugador</span>
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <input
@@ -73,14 +73,14 @@ export default function BaseClubPage() {
             onChange={(e) => set('texto', e.target.value)}
           />
         </label>
-        <select aria-label="Equipo" className={campo} value={filtros.equipoId} onChange={(e) => set('equipoId', e.target.value)}>
+        <select aria-label="Equipo" className={`${campo} col-span-2 md:col-span-1`} value={filtros.equipoId} onChange={(e) => set('equipoId', e.target.value)}>
           <option value="">Todos los equipos</option>
           {equipos.map((e) => (
             <option key={e.id} value={e.id}>{e.nombre}</option>
           ))}
         </select>
         <select aria-label="Posición" className={campo} value={filtros.posicion} onChange={(e) => set('posicion', e.target.value)}>
-          <option value="">Todas las posiciones</option>
+          <option value="">Posición</option>
           {posiciones.map((p) => (
             <option key={p} value={p}>{p}</option>
           ))}
@@ -91,17 +91,17 @@ export default function BaseClubPage() {
           value={filtros.llamamiento}
           onChange={(e) => set('llamamiento', e.target.value as FiltroLlamamiento)}
         >
-          <option value="">Cualquier llamamiento</option>
+          <option value="">Llamamiento</option>
           <option value="sin">Sin pedir</option>
           <option value="pendiente">Esperando confirmación</option>
           <option value="aceptado">Aceptados</option>
         </select>
-        <label className="flex min-h-10 items-center gap-2 text-sm">
-          <input type="checkbox" checked={filtros.soloDisponibles} onChange={(e) => set('soloDisponibles', e.target.checked)} />
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" className="h-5 w-5" checked={filtros.soloDisponibles} onChange={(e) => set('soloDisponibles', e.target.checked)} />
           Solo disponibles
         </label>
         {hayFiltros && (
-          <Button variant="ghost" className="min-h-10" onClick={() => { setFiltros(FILTROS_VACIOS); setVisibles(PASO) }}>
+          <Button variant="ghost" className="min-h-11" onClick={() => { setFiltros(FILTROS_VACIOS); setVisibles(PASO) }}>
             Limpiar
           </Button>
         )}
@@ -116,7 +116,7 @@ export default function BaseClubPage() {
       ) : error && !data ? (
         <div role="alert" className="cal-linea space-y-3 bg-card p-6 text-sm">
           <p>{textoErrorLlamamiento(error)}</p>
-          <Button variant="outline" className="min-h-10" onClick={() => mutate()}>Reintentar</Button>
+          <Button variant="outline" className="min-h-11" onClick={() => mutate()}>Reintentar</Button>
         </div>
       ) : filtrados.length === 0 ? (
         <p className="cal-linea bg-card p-6 text-sm text-muted-foreground">
@@ -132,7 +132,7 @@ export default function BaseClubPage() {
           />
           {filtrados.length > visibles && (
             <div className="flex justify-center">
-              <Button variant="outline" className="min-h-10" onClick={() => setVisibles((v) => v + PASO)}>
+              <Button variant="outline" className="min-h-11" onClick={() => setVisibles((v) => v + PASO)}>
                 Ver {Math.min(PASO, filtrados.length - visibles)} más
               </Button>
             </div>

@@ -61,6 +61,17 @@ function Resultado({ partido }: { partido: Partido }) {
   )
 }
 
+const COMPETICION_CORTA: Record<string, string> = { copa: 'Copa', amistoso: 'Amistoso', torneo: 'Torneo', otro: 'Otro' }
+
+/** Línea secundaria de la tarjeta en móvil/tablet: jornada o competición · día · hora. */
+function metaMovil(p: Partido) {
+  const dia = new Date(p.fecha)
+    .toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })
+    .replace(/[,.]/g, '')
+  const comp = COMPETICION_CORTA[p.competicion]
+  return [p.jornada ? `J${p.jornada}` : null, comp, dia, p.hora ? p.hora.slice(0, 5) : null].filter(Boolean).join(' · ')
+}
+
 function Fila({ p, selected, onSelect }: { p: PartidoConRival; selected: boolean; onSelect: (id: string) => void }) {
   const nombre = p.rival?.nombre || 'Rival'
   return (
@@ -69,20 +80,30 @@ function Fila({ p, selected, onSelect }: { p: PartidoConRival; selected: boolean
       onClick={() => onSelect(p.id)}
       aria-current={selected ? 'true' : undefined}
       className={cn(
-        'relative flex h-11 w-full items-center gap-2 border-b border-border px-3 text-left text-sm',
+        'relative flex w-full items-center gap-2 border-b border-border px-3 text-left text-sm lg:h-11',
+        'max-lg:min-h-[4.25rem] max-lg:gap-3 max-lg:py-2.5 max-lg:active:bg-sunken',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-        selected ? 'bg-sunken' : 'hover:bg-sunken'
+        selected ? 'lg:bg-sunken' : 'hover:bg-sunken'
       )}
     >
-      {selected && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-primary" />}
-      <span className="w-8 flex-none font-mono text-xs text-muted-foreground">{p.jornada ? `J${p.jornada}` : ''}</span>
-      <span className="w-[3.25rem] flex-none whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+      {selected && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-primary max-lg:hidden" />}
+      <span className="w-8 flex-none font-mono text-xs text-muted-foreground max-lg:hidden">{p.jornada ? `J${p.jornada}` : ''}</span>
+      <span className="w-[3.25rem] flex-none whitespace-nowrap text-xs tabular-nums text-muted-foreground max-lg:hidden">
         {fechaCorta(p.fecha)}
       </span>
-      <span className="flex h-6 w-6 flex-none items-center justify-center">
-        {p.rival?.escudo_url && <TeamCrest src={p.rival.escudo_url} name={nombre} size="sm" />}
+      <span className="flex h-6 w-6 flex-none items-center justify-center max-lg:h-8 max-lg:w-8">
+        {p.rival?.escudo_url ? (
+          <TeamCrest src={p.rival.escudo_url} name={nombre} size="sm" />
+        ) : (
+          <span className="lg:hidden">
+            <TeamCrest name={nombre} size="sm" />
+          </span>
+        )}
       </span>
-      <span className="min-w-0 flex-1 truncate font-medium text-foreground">{nombre}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium text-foreground max-lg:text-[15px] max-lg:font-semibold">{nombre}</span>
+        <span className="block truncate text-xs tabular-nums text-muted-foreground lg:hidden">{metaMovil(p)}</span>
+      </span>
       <Localia valor={p.localia} className="text-sm" />
       <Resultado partido={p} />
     </button>

@@ -41,7 +41,7 @@ function Cifra({ valor, unidad, rotulo, nota }: { valor: number | string; unidad
   return (
     <div className="min-w-0">
       <p className="cal-rotulo text-muted-foreground">{rotulo}</p>
-      <p className="cal-titulo mt-1 text-3xl tabular-nums text-foreground">
+      <p className="cal-titulo mt-1 text-3xl tabular-nums text-foreground max-md:text-xl">
         {valor}
         {unidad && <span className="ml-1 text-sm font-semibold text-muted-foreground">{unidad}</span>}
       </p>
@@ -85,11 +85,11 @@ export function SesionCabeceraCal({
   const esPre = !!(sesion.es_pretemporada || sesion.contexto_periodo === 'pretemporada')
   const conDiaCarga = esPre || sesion.contexto_periodo === 'transicion'
   const campo =
-    'h-11 rounded-[var(--radius)] border border-transparent bg-transparent px-1 text-sm hover:border-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary'
+    'h-11 rounded-[var(--radius)] border border-transparent bg-transparent px-1 text-sm hover:border-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary max-md:text-base'
 
   return (
     <section className="cal-linea bg-card mb-6 grid grid-cols-1 lg:grid-cols-carriles" aria-label="Sesión">
-      <div className="min-w-0 p-4 sm:p-5 lg:col-span-3">
+      <div className="min-w-0 p-4 max-md:p-3 sm:p-5 lg:col-span-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="cal-rotulo text-muted-foreground first-letter:uppercase">{fechaLarga}</p>
           <span className="inline-flex items-center gap-2 font-mono text-xs">
@@ -176,7 +176,7 @@ export function SesionCabeceraCal({
           />
         </div>
       </div>
-      <div className="flex min-w-0 flex-col justify-between gap-4 border-t border-border p-4 sm:p-5 lg:col-span-2 lg:border-l lg:border-t-0">
+      <div className="flex min-w-0 flex-col justify-between gap-4 border-t border-border p-4 max-md:gap-3 max-md:p-3 sm:p-5 lg:col-span-2 lg:border-l lg:border-t-0">
         <div className="grid grid-cols-3 gap-3">
           <Cifra
             rotulo="Duración"
@@ -187,22 +187,22 @@ export function SesionCabeceraCal({
           <Cifra rotulo="Tareas" valor={tareas} />
           {jugadores != null && jugadores > 0 && <Cifra rotulo="Jugadores" valor={jugadores} />}
         </div>
-        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-          <Button className="min-h-11" onClick={onPdf} disabled={generatingPdf}>
+        <div className="flex flex-wrap items-center gap-2 max-md:flex-nowrap lg:justify-end">
+          <Button className="min-h-11 max-md:flex-1" onClick={onPdf} disabled={generatingPdf}>
             {generatingPdf ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
               <Download className="mr-2 h-4 w-4" aria-hidden="true" />
             )}
-            Descargar PDF
+            <span className="max-md:hidden">Descargar&nbsp;</span>PDF
           </Button>
-          <Button variant="outline" className="min-h-11" onClick={descargarPlegado} disabled={plegando} title="Un folio apaisado en paneles para plegar y seguir la sesión en orden">
+          <Button variant="outline" className="min-h-11 max-md:flex-1" onClick={descargarPlegado} disabled={plegando} title="Un folio apaisado en paneles para plegar y seguir la sesión en orden">
             {plegando ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
               <FileText className="mr-2 h-4 w-4" aria-hidden="true" />
             )}
-            Plegado (1 folio)
+            Plegado<span className="max-md:hidden">&nbsp;(1 folio)</span>
           </Button>
           <Button variant="outline" size="icon" className="h-11 w-11" onClick={onPreviewPdf} disabled={previewingPdf} aria-label="Vista previa del PDF reducido">
             {previewingPdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}

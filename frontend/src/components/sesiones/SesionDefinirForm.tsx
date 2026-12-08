@@ -131,7 +131,7 @@ function ChipToggle({
       type="button"
       onClick={onClick}
       className={cn(
-        'rounded-lg border px-2.5 py-1 text-xs transition-colors',
+        'rounded-lg border px-2.5 py-1 text-xs transition-colors max-md:min-h-11 max-md:px-3 max-md:text-sm',
         active
           ? 'bg-foreground text-background border-foreground'
           : 'bg-card text-muted-foreground hover:text-foreground hover:bg-muted'
@@ -148,13 +148,17 @@ export function SesionDefinirForm({
   rivalLocked = false,
   linkedMicrociclo = null,
   className,
+  pasoMovil,
 }: {
   value: SesionDefinirValues
   onChange: (patch: Partial<SesionDefinirValues>) => void
   rivalLocked?: boolean
   linkedMicrociclo?: LinkedMicrocicloHint | null
   className?: string
+  /** Móvil: muestra solo el paso 1 (qué y cuándo), 2 (contenido) o 3 (objetivos). Sin valor, todo. */
+  pasoMovil?: 1 | 2 | 3
 }) {
+  const oculta = (paso: 1 | 2 | 3) => (pasoMovil && pasoMovil !== paso ? 'max-md:hidden' : undefined)
   const [ofDraft, setOfDraft] = useState('')
   const [defDraft, setDefDraft] = useState('')
   const { equipoActivo } = useEquipoStore()
@@ -242,10 +246,10 @@ export function SesionDefinirForm({
 
   return (
     <div className={cn('space-y-6', className)}>
-      <section className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+      <section className={cn('space-y-3 rounded-2xl border bg-card p-4 sm:p-5', oculta(1))}>
         <h3 className="text-sm font-semibold">Identidad</h3>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2 space-y-1.5">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2 space-y-1.5">
             <Label>Nombre de la sesión</Label>
             <Input
               value={value.titulo}
@@ -374,7 +378,7 @@ export function SesionDefinirForm({
           </Label>
           <select
             id="sesion-rival"
-            className="w-full rounded-md border bg-background px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full rounded-md border bg-background px-3 py-2 text-sm max-md:h-11 max-md:text-base disabled:cursor-not-allowed disabled:opacity-60"
             value={selectedRivalId || (legacyRival ? '__legacy' : '')}
             disabled={rivalLocked && !isPretemporada}
             onChange={(e) => {
@@ -418,7 +422,7 @@ export function SesionDefinirForm({
         </div>
       </section>
 
-      <section className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+      <section className={cn('space-y-3 rounded-2xl border bg-card p-4 sm:p-5', oculta(2))}>
         <h3 className="text-sm font-semibold">Fases de juego</h3>
         <div className="flex flex-wrap gap-1.5">
           {FASES_JUEGO.filter((f) =>
@@ -484,7 +488,7 @@ export function SesionDefinirForm({
         })}
       </section>
 
-      <section className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+      <section className={cn('space-y-3 rounded-2xl border bg-card p-4 sm:p-5', oculta(2))}>
         <div>
           <h3 className="text-sm font-semibold">ABP (opcional)</h3>
           <p className="text-xs text-muted-foreground mt-0.5">
@@ -523,7 +527,7 @@ export function SesionDefinirForm({
         </div>
       </section>
 
-      <section className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+      <section className={cn('space-y-3 rounded-2xl border bg-card p-4 sm:p-5', oculta(2))}>
         <div>
           <h3 className="text-sm font-semibold">Etiquetas técnicas</h3>
           <p className="text-xs text-muted-foreground mt-0.5">
@@ -578,13 +582,14 @@ export function SesionDefinirForm({
                 setOfDraft('')
               }}
               placeholder="Etiqueta técnica ofensiva"
-              className="h-8"
+              className="h-8 max-md:h-11 max-md:text-base"
               data-writing-assist="off"
             />
             <Button
               type="button"
               size="sm"
               variant="outline"
+              className="max-md:min-h-11"
               onClick={() => {
                 const t = resolveCustomTag(ofDraft, CONTENIDOS_OFENSIVOS)
                 if (!t) return
@@ -647,13 +652,14 @@ export function SesionDefinirForm({
                 setDefDraft('')
               }}
               placeholder="Etiqueta técnica defensiva"
-              className="h-8"
+              className="h-8 max-md:h-11 max-md:text-base"
               data-writing-assist="off"
             />
             <Button
               type="button"
               size="sm"
               variant="outline"
+              className="max-md:min-h-11"
               onClick={() => {
                 const t = resolveCustomTag(defDraft, CONTENIDOS_DEFENSIVOS)
                 if (!t) return
@@ -670,7 +676,7 @@ export function SesionDefinirForm({
         </div>
       </section>
 
-      <section className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+      <section className={cn('space-y-3 rounded-2xl border bg-card p-4 sm:p-5', oculta(3))}>
         <h3 className="text-sm font-semibold">Objetivos</h3>
         <div className="space-y-1.5">
           <Label>Objetivo principal</Label>

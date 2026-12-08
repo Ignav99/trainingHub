@@ -62,7 +62,7 @@ export function Compositor({ placeholder, participantes, yoId, onEnviar }: Props
   }
 
   return (
-    <div className="border-t border-border p-2">
+    <div className="border-t border-border p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       {menciones && candidatos.length > 0 && (
         <ul className="mb-2 max-h-48 overflow-y-auto border border-border bg-card" aria-label="Mencionar a">
           {candidatos.map((p) => (
@@ -70,7 +70,7 @@ export function Compositor({ placeholder, participantes, yoId, onEnviar }: Props
               <button
                 type="button"
                 onClick={() => mencionar(p)}
-                className="flex min-h-10 w-full items-center gap-2 px-2 text-left text-sm hover:bg-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-h-11 w-full items-center gap-2 px-2 text-left text-sm hover:bg-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Avatar src={p.avatar_url} alt={nombreCompleto(p)} fallback={(p.nombre ?? '?').charAt(0).toUpperCase()} size="sm" />
                 <span className="truncate">{nombreCompleto(p)}</span>
@@ -105,10 +105,10 @@ export function Compositor({ placeholder, participantes, yoId, onEnviar }: Props
           placeholder={placeholder}
           rows={1}
           maxLength={MAX_CARACTERES}
-          className="max-h-40 min-h-10 min-w-0 flex-1 resize-none"
+          className="max-h-40 min-h-11 min-w-0 flex-1 resize-none text-base md:min-h-10 md:text-sm"
           aria-label="Mensaje"
         />
-        <Button type="button" className="flex-none" onClick={() => void enviar()} disabled={!listo || enviando} aria-label="Enviar">
+        <Button type="button" className="min-h-11 min-w-11 flex-none md:min-h-10" onClick={() => void enviar()} disabled={!listo || enviando} aria-label="Enviar">
           <Send className="h-4 w-4" />
           <span className="ml-1 hidden sm:inline">Enviar</span>
         </Button>

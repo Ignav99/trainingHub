@@ -59,7 +59,7 @@ const KIND_ICON: Record<InformeKind, typeof Trophy> = {
 }
 
 const selectCls =
-  'h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring'
+  'h-9 max-md:h-12 max-md:text-base w-full rounded-md border border-input bg-background px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring'
 
 function nombreCortoEquipo(equipo: string, club: string): string {
   const resto = equipo.replace(club, '').replace(/\s+/g, ' ').trim()
@@ -90,6 +90,8 @@ export default function InformesPage() {
   const [microcicloId, setMicrocicloId] = useState('')
   const [jugadorIds, setJugadorIds] = useState<string[]>([])
   const [printing, setPrinting] = useState(false)
+  // En pantallas sin columnas (<1024) se alterna entre configurar y ver la vista previa.
+  const [vista, setVista] = useState<'config' | 'preview'>('config')
 
   useEffect(() => {
     setCfg(loadConfig())
@@ -285,20 +287,45 @@ export default function InformesPage() {
   const usaFechas = kind === 'temporada' || kind === 'jugadores' || (kind === 'entrenamiento' && cfg.entrenoModo === 'periodo')
 
   return (
-    <div className="mx-auto max-w-[1500px]">
+    <div className="mx-auto max-w-[1500px] max-md:pb-40">
       <PageHeader
         title="Informes"
         description="Cuatro informes en A4 con las cifras del club: elige qué incluir, en qué orden y con qué colores."
         actions={
-          <Button onClick={() => setPrinting(true)} disabled={!doc || printing} className="gap-2">
+          <Button onClick={() => setPrinting(true)} disabled={!doc || printing} className="gap-2 max-md:hidden">
             {printing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
             Descargar PDF
           </Button>
         }
       />
 
+      <div className="acciones-fijas md:hidden">
+        <Button variant="outline" className="h-11" onClick={() => setVista(vista === 'config' ? 'preview' : 'config')}>
+          {vista === 'config' ? 'Ver vista previa' : 'Configurar'}
+        </Button>
+        <Button onClick={() => setPrinting(true)} disabled={!doc || printing} className="h-11 gap-2">
+          {printing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+          Descargar PDF
+        </Button>
+      </div>
+
+      <div className="mb-4 flex gap-2 max-lg:max-md:hidden lg:hidden" role="tablist" aria-label="Vista">
+        {([['config', 'Configurar'], ['preview', 'Vista previa']] as const).map(([k, l]) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={vista === k}
+            onClick={() => setVista(k)}
+            className={cn('h-11 rounded-md border px-4 text-sm font-medium', vista === k ? 'border-foreground bg-foreground text-background' : 'bg-card')}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+
       <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
-        <aside className="space-y-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pr-1 scrollbar-thin">
+        <aside className={cn(vista === 'preview' && 'max-lg:hidden', 'space-y-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pr-1 scrollbar-thin')}>
           <section
             className={cal ? 'cal-linea divide-y divide-border bg-card' : 'grid grid-cols-2 gap-2'}
             role="radiogroup"
@@ -377,7 +404,7 @@ export default function InformesPage() {
                       aria-checked={cfg.entrenoModo === m}
                       onClick={() => patch({ entrenoModo: m })}
                       className={cn(
-                        'rounded-md px-2.5 py-1.5 font-medium',
+                        'rounded-md px-2.5 py-1.5 max-md:min-h-11 max-md:px-4 max-md:text-sm font-medium',
                         cfg.entrenoModo === m ? 'bg-foreground text-background' : 'text-muted-foreground'
                       )}
                     >
@@ -407,7 +434,7 @@ export default function InformesPage() {
                   <Label>Jugadores</Label>
                   <button
                     type="button"
-                    className="text-xs text-muted-foreground hover:text-foreground"
+                    className="text-xs max-md:min-h-11 max-md:px-2 text-muted-foreground hover:text-foreground"
                     onClick={() => setJugadorIds([])}
                   >
                     {jugadorIds.length ? `Quitar selección (${jugadorIds.length})` : 'Toda la plantilla'}
@@ -425,7 +452,7 @@ export default function InformesPage() {
                           setJugadorIds((ids) => (on ? ids.filter((x) => x !== j.id) : [...ids, j.id]))
                         }
                         className={cn(
-                          'rounded-md border px-2 py-1 text-xs tabular-nums',
+                          'rounded-md border px-2 py-1 max-md:min-h-11 max-md:px-3 max-md:text-sm text-xs tabular-nums',
                           on ? 'border-foreground bg-foreground text-background' : 'bg-background hover:border-foreground/40'
                         )}
                       >
@@ -445,11 +472,11 @@ export default function InformesPage() {
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="inf-desde">Desde</Label>
-                  <Input id="inf-desde" type="date" value={cfg.desde} onChange={(e) => patch({ desde: e.target.value })} />
+                  <Input className="max-md:h-12 max-md:text-base" id="inf-desde" type="date" value={cfg.desde} onChange={(e) => patch({ desde: e.target.value })} />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="inf-hasta">Hasta</Label>
-                  <Input id="inf-hasta" type="date" value={cfg.hasta} onChange={(e) => patch({ hasta: e.target.value })} />
+                  <Input className="max-md:h-12 max-md:text-base" id="inf-hasta" type="date" value={cfg.hasta} onChange={(e) => patch({ hasta: e.target.value })} />
                 </div>
               </div>
             ) : null}
@@ -471,7 +498,7 @@ export default function InformesPage() {
                     <div className="flex">
                       <button
                         type="button"
-                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
+                        className="objetivo-44 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
                         onClick={() => moveBloque(i, -1)}
                         disabled={i === 0}
                         aria-label={`Subir ${info.label}`}
@@ -480,7 +507,7 @@ export default function InformesPage() {
                       </button>
                       <button
                         type="button"
-                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
+                        className="objetivo-44 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
                         onClick={() => moveBloque(i, 1)}
                         disabled={i === kindCfg.bloques.length - 1}
                         aria-label={`Bajar ${info.label}`}
@@ -509,7 +536,7 @@ export default function InformesPage() {
             <h2 className={cal ? 'cal-rotulo' : 'text-sm font-semibold'}>Aspecto</h2>
             <div className="space-y-1.5">
               <Label htmlFor="inf-titulo">Título del informe</Label>
-              <Input
+              <Input className="max-md:h-12 max-md:text-base"
                 id="inf-titulo"
                 placeholder={def.tituloDefecto}
                 value={kindCfg.titulo}
@@ -531,7 +558,7 @@ export default function InformesPage() {
                     aria-pressed={cfg.paleta === p.id}
                     onClick={() => elegirPaleta(p.id)}
                     className={cn(
-                      'flex h-8 w-12 overflow-hidden rounded-md border-2',
+                      'flex h-8 w-12 max-md:h-11 max-md:w-14 overflow-hidden rounded-md border-2',
                       cfg.paleta === p.id ? 'border-foreground' : 'border-transparent'
                     )}
                   >
@@ -564,7 +591,7 @@ export default function InformesPage() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="inf-notas">Notas del cuerpo técnico</Label>
-              <Textarea
+              <Textarea className="max-md:text-base"
                 id="inf-notas"
                 rows={4}
                 value={notas}
@@ -577,7 +604,7 @@ export default function InformesPage() {
           <section className={cal ? 'space-y-2 cal-linea bg-card p-4' : 'space-y-2 rounded-lg border bg-card p-4'}>
             <h2 className={cal ? 'cal-rotulo' : 'text-sm font-semibold'}>Mis plantillas</h2>
             <div className="flex gap-2">
-              <Input
+              <Input className="max-md:h-12 max-md:text-base"
                 placeholder="Nombre (p. ej. Charla del lunes)"
                 value={presetNombre}
                 onChange={(e) => setPresetNombre(e.target.value)}
@@ -585,7 +612,7 @@ export default function InformesPage() {
                   if (e.key === 'Enter') guardarPreset()
                 }}
               />
-              <Button variant="outline" size="icon" onClick={guardarPreset} disabled={!presetNombre.trim()} aria-label="Guardar plantilla">
+              <Button variant="outline" size="icon" className="max-md:h-12 max-md:w-12 shrink-0" onClick={guardarPreset} disabled={!presetNombre.trim()} aria-label="Guardar plantilla">
                 <Save className="h-4 w-4" />
               </Button>
             </div>
@@ -595,14 +622,14 @@ export default function InformesPage() {
                   <li key={p.id} className="flex items-center gap-2">
                     <button
                       type="button"
-                      className="flex-1 truncate rounded px-2 py-1 text-left text-sm hover:bg-muted"
+                      className="flex-1 truncate rounded px-2 py-1 max-md:min-h-11 text-left text-sm hover:bg-muted"
                       onClick={() => aplicarPreset(p)}
                     >
                       {p.nombre}
                     </button>
                     <button
                       type="button"
-                      className="rounded p-1 text-muted-foreground hover:text-destructive"
+                      className="objetivo-44 rounded p-1 text-muted-foreground hover:text-destructive"
                       onClick={() => borrarPreset(p.id)}
                       aria-label={`Borrar ${p.nombre}`}
                     >
@@ -619,7 +646,7 @@ export default function InformesPage() {
           </section>
         </aside>
 
-        <main className="min-w-0 rounded-xl border bg-neutral-200/70 dark:bg-neutral-900">
+        <main className={cn(vista === 'config' && 'max-lg:hidden', 'min-w-0 overflow-hidden rounded-xl border bg-neutral-200/70 dark:bg-neutral-900')}>
           <div className="flex items-center justify-between border-b bg-card/60 px-4 py-2 text-xs text-muted-foreground">
             <span>
               {doc ? `${doc.pages.length} ${doc.pages.length === 1 ? 'página' : 'páginas'} · A4` : 'Vista previa'}

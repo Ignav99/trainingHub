@@ -270,6 +270,7 @@ export default function SesionDetailPage() {
   const [generatingPdf, setGeneratingPdf] = useState(false)
   const [previewingPdf, setPreviewingPdf] = useState(false)
   const [savingTareas, setSavingTareas] = useState(false)
+  const [pasoDefinir, setPasoDefinir] = useState<1 | 2 | 3>(1)
   const [phase, setPhase] = useState<SesionPhase>(() => normalizeSesionPhase(searchParams.get('fase') || 'definir'))
   const phaseTouchedRef = useRef(false)
   const phaseAppliedRef = useRef(false)
@@ -913,8 +914,10 @@ export default function SesionDetailPage() {
     loadAsistencias()
     loadCargaData()
     loadMargen()
+    // Repite cuando llega la sesión: sin equipo_id, loadJugadores no hace nada y la
+    // convocatoria abierta por enlace se quedaba en "Cargando jugadores…".
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sesionId])
+  }, [sesionId, sesion?.equipo_id])
 
   // Rellenar solo plantilla sin fila de asistencia. El filial se añade a mano.
   useEffect(() => {
@@ -1314,7 +1317,7 @@ export default function SesionDetailPage() {
   )
 
   return (
-    <div className="max-w-5xl mx-auto animate-fade-in min-w-0 [html[data-appearance=cal]_&]:max-w-6xl [[data-banda=plegada]_&]:max-w-none">
+    <div className="max-w-5xl mx-auto animate-fade-in min-w-0 max-md:pb-16 [html[data-appearance=cal]_&]:max-w-6xl [[data-banda=plegada]_&]:max-w-none">
       {/* Header */}
       <nav className="flex items-center gap-1 text-sm text-muted-foreground mb-3 min-w-0 overflow-x-auto">
         <Link href="/sesiones" className="hover:text-foreground transition-colors shrink-0">Sesiones</Link>
@@ -1531,7 +1534,25 @@ export default function SesionDetailPage() {
       {/* ==================== FASE: DEFINIR ==================== */}
       {phase === 'definir' && (
         <div className="space-y-4 animate-fade-in">
+          <div id="definir-pasos" className="tira-chips scroll-mt-16 md:hidden" role="tablist" aria-label="Partes de Definir">
+            {(['Qué y cuándo', 'Contenido', 'Objetivos'] as const).map((t, i) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={pasoDefinir === i + 1}
+                onClick={() => setPasoDefinir((i + 1) as 1 | 2 | 3)}
+                className={`inline-flex h-11 items-center gap-2 rounded-[var(--radius)] border px-4 text-sm font-semibold ${
+                  pasoDefinir === i + 1 ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card'
+                }`}
+              >
+                <span className="tabular-nums opacity-70">{i + 1}</span>
+                {t}
+              </button>
+            ))}
+          </div>
           <SesionDefinirForm
+            pasoMovil={pasoDefinir}
             value={{
               titulo: sesion.titulo || '',
               fecha: sesion.fecha || '',
@@ -1591,11 +1612,31 @@ export default function SesionDetailPage() {
               updateFields(next)
             }}
           />
-          <div className="flex justify-end">
+          <div className="flex justify-end max-md:hidden">
             <Button onClick={() => handlePhaseChange('convocatoria')}>
               Ir a Convocatoria
               <ChevronRight className="h-4 w-4 ml-1" />
             </Button>
+          </div>
+          <div className="md:hidden">
+            <div className="acciones-fijas">
+              {pasoDefinir > 1 && (
+                <Button type="button" variant="outline" data-compacto onClick={() => setPasoDefinir((pasoDefinir - 1) as 1 | 2)}>
+                  Atrás
+                </Button>
+              )}
+              <Button
+                type="button"
+                onClick={() => {
+                  if (pasoDefinir < 3) setPasoDefinir((pasoDefinir + 1) as 2 | 3)
+                  else handlePhaseChange('convocatoria')
+                  requestAnimationFrame(() => document.getElementById('definir-pasos')?.scrollIntoView({ block: 'start' }))
+                }}
+              >
+                {pasoDefinir === 1 ? 'Siguiente: Contenido' : pasoDefinir === 2 ? 'Siguiente: Objetivos' : 'Ir a Convocatoria'}
+                <ChevronRight className="h-4 w-4 ml-1" />
+              </Button>
+            </div>
           </div>
         </div>
       )}
@@ -1673,9 +1714,10 @@ export default function SesionDetailPage() {
             </div>
           )}
 
-          <div className="flex justify-between pt-2">
-            <Button type="button" variant="outline" onClick={() => handlePhaseChange('convocatoria')}>
-              Volver a Convocatoria
+          <div className="acciones-fijas md:justify-between pt-2">
+            <Button type="button" variant="outline" data-compacto onClick={() => handlePhaseChange('convocatoria')}>
+              <span className="md:hidden">Atrás</span>
+              <span className="max-md:hidden">Volver a Convocatoria</span>
             </Button>
             <Button type="button" onClick={() => handlePhaseChange('cierre')}>
               Siguiente: Cierre
@@ -1687,16 +1729,30 @@ export default function SesionDetailPage() {
 
       {/* ==================== FASE: CONVOCATORIA ==================== */}
       {phase === 'convocatoria' && (
-        <div className="space-y-4 animate-fade-in">
+        <div className="space-y-4 animate-fade-in max-md:space-y-2">
+          <div
+            className="sticky top-[calc(3rem+env(safe-area-inset-top))] z-20 -mx-4 flex items-center gap-x-3 gap-y-0.5 overflow-hidden border-y border-border bg-card px-4 py-2 text-sm tabular-nums md:hidden"
+            role="status"
+          >
+            <span className="font-semibold">{presentesCount} convocados</span>
+            <span className="text-muted-foreground">·</span>
+            <span className={jugadoresEnConvocatoria.length - presentesCount > 0 ? 'font-semibold text-destructive' : 'text-muted-foreground'}>
+              {jugadoresEnConvocatoria.length - presentesCount} ausentes
+            </span>
+            <span className="text-muted-foreground">·</span>
+            <span className="truncate text-muted-foreground">
+              {enSesionCount} en sesión{margenMap.size > 0 ? ` · ${margenMap.size} margen` : ''}
+            </span>
+          </div>
           <Card>
-            <CardHeader>
+            <CardHeader className="max-md:p-3">
               <div className="flex items-center justify-between flex-wrap gap-3">
-                <CardTitle className="flex items-center gap-2">
+                <CardTitle className="flex items-center gap-2 max-md:hidden">
                   <Users className="h-5 w-5" />
                   Convocatoria
                 </CardTitle>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-3 text-sm">
+                <div className="flex items-center gap-3 max-md:w-full">
+                  <div className="flex items-center gap-3 text-sm max-md:hidden">
                     <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-blue-50 border border-blue-200 [html[data-appearance=cal]_&]:rounded-none [html[data-appearance=cal]_&]:bg-transparent [html[data-appearance=cal]_&]:border-0 [html[data-appearance=cal]_&]:px-0">
                       <div className="w-2 h-2 rounded-full bg-blue-500 [html[data-appearance=cal]_&]:hidden" />
                       <span className="font-semibold text-blue-700 [html[data-appearance=cal]_&]:text-foreground [html[data-appearance=cal]_&]:tabular-nums">{enSesionCount}</span>
@@ -1718,8 +1774,8 @@ export default function SesionDetailPage() {
                   </div>
                   {convocatoriaTab === 'asistencia' && (
                     <>
-                    <MostrarFilialToggle onHide={handleRemoveAllFilial} />
-                    <Button onClick={saveAsistencias} disabled={savingAsistencias} size="sm">
+                    <MostrarFilialToggle onHide={handleRemoveAllFilial} className="max-md:min-h-11 max-md:w-full" />
+                    <Button onClick={saveAsistencias} disabled={savingAsistencias} size="sm" className="max-md:hidden">
                       {savingAsistencias ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Save className="h-4 w-4 mr-1" />}
                       Guardar
                     </Button>
@@ -1727,11 +1783,11 @@ export default function SesionDetailPage() {
                   )}
                 </div>
               </div>
-              <div className="flex gap-1 mt-3 border-b">
+              <div className="flex gap-1 mt-3 border-b max-md:overflow-x-auto max-md:[scrollbar-width:none]">
                 <button
                   type="button"
                   onClick={() => setConvocatoriaTab('asistencia')}
-                  className={`px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
+                  className={`px-3 py-2 text-sm font-medium border-b-2 transition-colors shrink-0 whitespace-nowrap max-md:min-h-11 ${
                     convocatoriaTab === 'asistencia'
                       ? 'border-primary text-primary'
                       : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -1742,7 +1798,7 @@ export default function SesionDetailPage() {
                 <button
                   type="button"
                   onClick={() => setConvocatoriaTab('margen')}
-                  className={`px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
+                  className={`px-3 py-2 text-sm font-medium border-b-2 transition-colors shrink-0 whitespace-nowrap max-md:min-h-11 ${
                     convocatoriaTab === 'margen'
                       ? 'border-amber-500 text-amber-800 [html[data-appearance=cal]_&]:border-primary [html[data-appearance=cal]_&]:text-foreground'
                       : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -1758,7 +1814,7 @@ export default function SesionDetailPage() {
                 <button
                   type="button"
                   onClick={() => setConvocatoriaTab('campograma')}
-                  className={`px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
+                  className={`px-3 py-2 text-sm font-medium border-b-2 transition-colors shrink-0 whitespace-nowrap max-md:min-h-11 ${
                     convocatoriaTab === 'campograma'
                       ? 'border-primary text-primary'
                       : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -1768,7 +1824,7 @@ export default function SesionDetailPage() {
                 </button>
               </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="max-md:p-3 max-md:pt-0">
               {convocatoriaTab === 'margen' ? (
                 <MargenPanel
                   sesionId={sesionId}
@@ -2061,10 +2117,16 @@ export default function SesionDetailPage() {
             </CardContent>
           </Card>
 
-          <div className="flex justify-between pt-2">
-            <Button type="button" variant="outline" onClick={() => handlePhaseChange('definir')}>
+          <div className="acciones-fijas md:justify-between pt-2">
+            <Button type="button" variant="outline" className="max-md:hidden" onClick={() => handlePhaseChange('definir')}>
               Volver a Definir
             </Button>
+            {convocatoriaTab === 'asistencia' && (
+              <Button type="button" variant="outline" className="md:hidden" onClick={saveAsistencias} disabled={savingAsistencias}>
+                {savingAsistencias ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Save className="h-4 w-4 mr-1" />}
+                Guardar
+              </Button>
+            )}
             <Button type="button" onClick={() => handlePhaseChange('diseno')}>
               Siguiente: Diseño
               <ChevronRight className="h-4 w-4 ml-1" />
@@ -2162,7 +2224,7 @@ export default function SesionDetailPage() {
       )}
 
       {/* Footer */}
-      <div className="mt-8 flex justify-between items-center">
+      <div className="mt-8 flex justify-between items-center max-md:hidden">
         <Button variant="ghost" asChild>
           <Link href="/sesiones"><ArrowLeft className="h-4 w-4 mr-2" />Volver a sesiones</Link>
         </Button>

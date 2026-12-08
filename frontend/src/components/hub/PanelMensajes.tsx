@@ -37,7 +37,7 @@ function Fila({ item, onElegir }: { item: ItemConversacion; onElegir: (i: ItemCo
       <button
         type="button"
         onClick={() => onElegir(item)}
-        className="relative flex min-h-11 w-full items-center gap-2 pl-4 pr-3 text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="relative flex min-h-14 w-full items-center gap-3 pl-4 pr-3 md:min-h-11 text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         style={{ backgroundColor: `hsl(${COLOR[item.grupo]} / 0.06)` }}
       >
         <span aria-hidden className="absolute inset-y-0 left-0 w-[3px]" style={{ backgroundColor: `hsl(${COLOR[item.grupo]})` }} />
@@ -112,7 +112,7 @@ export function PanelMensajes() {
     return (
       <div role="alert" className="space-y-3 p-4 text-sm">
         <p>{textoErrorCanal(error)}</p>
-        <Button variant="outline" className="min-h-10" onClick={() => mutate()}>
+        <Button variant="outline" className="min-h-11" onClick={() => mutate()}>
           Reintentar
         </Button>
       </div>
@@ -120,7 +120,7 @@ export function PanelMensajes() {
   }
 
   return (
-    <nav aria-label="Conversaciones" className="min-h-0 flex-1 overflow-y-auto pb-4">
+    <nav aria-label="Conversaciones" className="min-h-0 flex-1 overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))]">
       {noDisponible && <p className="px-3 py-2 text-sm text-muted-foreground">El canal del club aún no está disponible.</p>}
       {grupos.length === 0 && !noDisponible && <p className="p-4 text-sm text-muted-foreground">No hay conversaciones.</p>}
       {grupos.map((g) => (

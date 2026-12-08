@@ -208,7 +208,7 @@ export default function RPEPage() {
     .pop() || null
 
   return (
-    <div className="space-y-6">
+    <div className="pantalla-movil md:space-y-6 md:block">
       <div className="space-y-3">
         <PageHeader
           title="RPE / Wellness"
@@ -219,6 +219,7 @@ export default function RPEPage() {
               type="button"
               variant={mostrarFilial ? 'default' : 'outline'}
               size="sm"
+              className="max-md:h-11"
               aria-pressed={mostrarFilial}
               onClick={() => setMostrarFilial((v) => !v)}
             >
@@ -228,6 +229,7 @@ export default function RPEPage() {
             <Button
               variant="outline"
               size="sm"
+              className="max-md:h-11"
               onClick={handleRecalculate}
               disabled={recalculating}
             >
@@ -246,13 +248,24 @@ export default function RPEPage() {
 
       {/* Actions */}
       {cal ? (
-        <div className="flex flex-wrap gap-2">
+        <>
+        <div className="hidden md:flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => setShowManualRPE(true)}>Registrar RPE</Button>
           <Button variant="outline" size="sm" onClick={() => setShowWellness(true)}>Registrar wellness</Button>
           <Button variant="outline" size="sm" onClick={() => { setLoadChartPlayer(undefined); setShowLoadChart(true) }}>Gráfica de carga</Button>
           <Button variant="outline" size="sm" onClick={() => setShowChart(true)}>Gráfica de wellness</Button>
           <Button variant="outline" size="sm" onClick={() => setShowImport(true)}>Importar Excel</Button>
         </div>
+        <div className="md:hidden tira-chips" aria-label="Más acciones">
+          <Button variant="outline" className="h-11" onClick={() => { setLoadChartPlayer(undefined); setShowLoadChart(true) }}>Gráfica de carga</Button>
+          <Button variant="outline" className="h-11" onClick={() => setShowChart(true)}>Gráfica de wellness</Button>
+          <Button variant="outline" className="h-11" onClick={() => setShowImport(true)}>Importar Excel</Button>
+        </div>
+        <div className="acciones-fijas md:hidden">
+          <Button className="h-11" onClick={() => setShowManualRPE(true)}>Registrar RPE</Button>
+          <Button variant="outline" className="h-11" onClick={() => setShowWellness(true)}>Registrar wellness</Button>
+        </div>
+        </>
       ) : (
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <Button
@@ -734,7 +747,61 @@ function ExpandedRPERow({ jugadorId }: { jugadorId: string }) {
       {records.length === 0 ? (
         <p className="text-xs text-muted-foreground">Sin registros de RPE todavía.</p>
       ) : (
-      <div className="overflow-x-auto max-h-40 overflow-y-auto">
+      <>
+      <ul className="md:hidden space-y-2">
+        {records.map((entry) => {
+          const isEditing = editingId === entry.id
+          const carga = isEditing ? editValues.rpe * editValues.duracion_percibida : entry.carga_sesion
+          const campo = 'h-11 w-full rounded-md border bg-background px-3 text-base'
+          return (
+            <li key={entry.id} className="rounded-md border border-border bg-card p-3">
+              {isEditing ? (
+                <div className="space-y-3">
+                  <input type="date" value={editFechaRpe} onChange={(e) => setEditFechaRpe(e.target.value)} className={campo} aria-label="Fecha" />
+                  <input type="text" value={editValues.titulo} placeholder={rpeRecordTitle(entry)} onChange={(e) => setEditValues({ ...editValues, titulo: e.target.value })} className={campo} aria-label="Título" />
+                  <div>
+                    <p className="mb-1 text-xs text-muted-foreground">RPE</p>
+                    <div className="grid grid-cols-5 gap-2">
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                        <button key={n} type="button" onClick={() => setEditValues({ ...editValues, rpe: n })} aria-pressed={editValues.rpe === n}
+                          className={cn('h-11 rounded-md border text-base font-semibold tabular-nums', editValues.rpe === n ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background')}>
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <label className="block text-xs text-muted-foreground">Minutos
+                    <input type="number" inputMode="numeric" min={1} max={300} value={editValues.duracion_percibida}
+                      onChange={(e) => setEditValues({ ...editValues, duracion_percibida: Math.max(1, parseInt(e.target.value) || 1) })} className={cn(campo, 'mt-1')} />
+                  </label>
+                  <p className="text-sm">Carga: <span className="font-semibold tabular-nums">{carga != null ? Math.round(carga) : '-'} UA</span></p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button className="h-11" onClick={() => handleSaveEdit(entry)} disabled={saving}>
+                      {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}Guardar
+                    </Button>
+                    <Button variant="outline" className="h-11" onClick={() => setEditingId(null)}>Cancelar</Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{rpeRecordTitle(entry)}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {fechaCorta(entry.fecha)} · {entry.duracion_percibida || '-'} min · {carga != null ? Math.round(carga) : '-'} UA
+                    </p>
+                  </div>
+                  <span className="text-xl font-bold tabular-nums">{entry.rpe}</span>
+                  <button type="button" onClick={() => handleStartEdit(entry)} aria-label="Editar registro" className="objetivo-44 text-primary"><Pencil className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => handleDelete(entry.id)} disabled={deleting === entry.id} aria-label="Eliminar registro" className="objetivo-44 text-destructive disabled:opacity-50">
+                    {deleting === entry.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  </button>
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <div className="hidden md:block overflow-x-auto max-h-40 overflow-y-auto">
         <table className="w-full text-xs">
           <thead className={cn('sticky top-0', cal ? 'bg-sunken' : 'bg-blue-50/80')}>
             <tr className="border-b">
@@ -860,6 +927,7 @@ function ExpandedRPERow({ jugadorId }: { jugadorId: string }) {
           </tbody>
         </table>
       </div>
+      </>
       )}
     </div>
   )
