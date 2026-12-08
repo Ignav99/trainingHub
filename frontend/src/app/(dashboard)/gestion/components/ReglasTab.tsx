@@ -60,7 +60,7 @@ function NivelInput({ equipo, onGuardar }: { equipo: EquipoRegla; onGuardar: (e:
       onChange={(e) => setValor(e.target.value)}
       onBlur={guardar}
       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-      className="min-h-11 w-24 rounded-md border border-input bg-card px-3 text-sm tabular-nums"
+      className="min-h-11 w-24 rounded-md border border-input bg-card px-3 text-base tabular-nums md:text-sm"
     />
   )
 }
@@ -78,7 +78,12 @@ export default function ReglasTab() {
     )
   }
   if (error || !data) {
-    return <p className="py-12 text-center text-sm text-muted-foreground">No se han podido cargar las normas. Inténtalo de nuevo.</p>
+    return (
+      <div role="alert" className="space-y-3 py-12 text-center text-sm text-muted-foreground">
+        <p>No se han podido cargar las normas.</p>
+        <button type="button" onClick={() => mutate()} className="min-h-11 rounded-md border border-border bg-card px-4 font-medium text-foreground">Reintentar</button>
+      </div>
+    )
   }
 
   const { activas, equipos, reglas } = data
@@ -235,7 +240,10 @@ export default function ReglasTab() {
                   <ul className="divide-y divide-border">
                     {equipos.filter((d) => d.id !== o.id).map((d) => (
                       <li key={d.id} className="flex items-center justify-between gap-2">
-                        <span className="min-w-0 break-words text-sm text-foreground">{etiquetaEquipo(d)}</span>
+                        <span className="min-w-0 text-sm text-foreground">
+                          <span className="block break-words">{etiquetaEquipo(d)}</span>
+                          {!estadoCasilla(o, d).habilitada && <span className="block text-xs text-muted-foreground">{estadoCasilla(o, d).motivo}</span>}
+                        </span>
                         {casilla(o, d)}
                       </li>
                     ))}

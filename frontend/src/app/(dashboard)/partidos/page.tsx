@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useSearchParams, useRouter } from 'next/navigation'
 import useSWR from 'swr'
 import { Plus, UserCheck } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { FlechaVolver } from '@/components/ui/BotonVolver'
 import { useEquipoStore } from '@/stores/equipoStore'
 import { apiKey } from '@/lib/swr'
 import { PageHeader } from '@/components/ui/page-header'
@@ -19,7 +21,15 @@ import {
   PartidosListCollapseToggle,
   usePartidosListCollapsed,
 } from '@/components/partidos/PartidosListCollapse'
-import type { Convocatoria, Partido, PaginatedResponse, EstadisticaPartido } from '@/types'
+import type { Convocatoria, Partido, PaginatedResponse, EstadisticaPartido, TipoCompeticion } from '@/types'
+
+const COMPETICION_TEXTO: Record<TipoCompeticion, string> = {
+  liga: 'Liga',
+  copa: 'Copa',
+  amistoso: 'Amistosos',
+  torneo: 'Torneos',
+  otro: 'Otros',
+}
 
 export default function PartidosPage() {
   const { equipoActivo } = useEquipoStore()
@@ -46,7 +56,19 @@ export default function PartidosPage() {
       limit: 50,
     }, ['equipo_id'])
   )
-  const allPartidos = partidosData?.data || []
+  const todosPartidos = partidosData?.data || []
+
+  // Filtro por competición (solo visible en móvil y tablet; en escritorio queda en «todas»)
+  const [filtroComp, setFiltroComp] = useState<TipoCompeticion | 'todas'>('todas')
+  const competicionesPresentes = useMemo(() => {
+    const vistas = new Set<string>()
+    for (const p of todosPartidos) if (p.competicion) vistas.add(p.competicion)
+    return (Object.keys(COMPETICION_TEXTO) as TipoCompeticion[]).filter((c) => vistas.has(c))
+  }, [todosPartidos])
+  const allPartidos = useMemo(
+    () => (filtroComp === 'todas' ? todosPartidos : todosPartidos.filter((p) => p.competicion === filtroComp)),
+    [todosPartidos, filtroComp]
+  )
 
   // Chronology split
   const { proximos, jugados } = useMemo(() => {
@@ -94,7 +116,20 @@ export default function PartidosPage() {
     setSelectedId(id)
     const params = new URLSearchParams(searchParams.toString())
     params.set('match', id)
-    router.replace(`/partidos?${params.toString()}`, { scroll: false })
+    // Móvil y tablet: lista y detalle son dos pantallas; el «atrás» del sistema vuelve a la lista.
+    const pantallasSeparadas = typeof window !== 'undefined' && window.innerWidth < 1024
+    if (pantallasSeparadas) router.push(`/partidos?${params.toString()}`)
+    else router.replace(`/partidos?${params.toString()}`, { scroll: false })
+  }
+
+  /** En móvil y tablet se ve la lista o el detalle; con `match` en la URL, el detalle. */
+  const enDetalle = Boolean(matchParam)
+  const volverALista = () => {
+    const params = new URLSearchParams(searchParams.toString())
+    params.delete('match')
+    params.delete('tab')
+    const q = params.toString()
+    router.replace(q ? `/partidos?${q}` : '/partidos', { scroll: false })
   }
 
   const setTab = (tab: string) => {
@@ -131,69 +166,115 @@ export default function PartidosPage() {
   // ============ Render ============
 
   return (
-    <div className="space-y-6 min-w-0 max-w-full">
-      {/* Header */}
-      <PageHeader
-        title="Partidos"
-        description="Informe Rival, Plan de Partido, convocatoria e Informe del partido"
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setRevisarOpen(true)} disabled={jugados.length === 0}>
-              <UserCheck className="h-4 w-4 mr-2" />
-              Revisar titulares
-            </Button>
-            <Button asChild>
-              <Link href="/partidos/nuevo">
-                <Plus className="h-4 w-4 mr-2" />
-                Nuevo Partido
-              </Link>
-            </Button>
-          </div>
-        }
-      />
+    <div className="space-y-6 min-w-0 max-w-full max-lg:space-y-4">
+      {/* Header (en móvil/tablet solo en la pantalla de lista) */}
+      <div className={cn(enDetalle && 'max-lg:hidden')}>
+        <PageHeader
+          title="Partidos"
+          description="Informe Rival, Plan de Partido, convocatoria e Informe del partido"
+          actions={
+            <div className="flex flex-wrap gap-2 max-md:hidden">
+              <Button variant="outline" onClick={() => setRevisarOpen(true)} disabled={jugados.length === 0}>
+                <UserCheck className="h-4 w-4 mr-2" />
+                Revisar titulares
+              </Button>
+              <Button asChild>
+                <Link href="/partidos/nuevo">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Nuevo Partido
+                </Link>
+              </Button>
+            </div>
+          }
+        />
+      </div>
       <RevisarTitularesDialog open={revisarOpen} onOpenChange={setRevisarOpen} partidos={jugados} />
 
       {/* Main layout */}
       <div className={`grid gap-6 min-w-0 ${listCollapsed ? 'lg:grid-cols-[3rem_minmax(0,1fr)]' : 'grid-cols-1 lg:grid-cols-4 lg:[html[data-appearance=cal]_&]:grid-cols-[20rem_minmax(0,1fr)]'}`}>
         {/* Left: match list (collapsible to free the board) */}
-        <div className="space-y-2 min-w-0">
-          {listCollapsed ? (
-            <PartidosCollapsedRail selectedLabel={selectedLabel} onExpand={() => toggleList(false)} />
-          ) : (
-            <>
-              <div className="flex justify-end">
-                <PartidosListCollapseToggle collapsed={false} onToggle={() => toggleList(true)} />
-              </div>
-              <PorAspecto
-                cal={
-                  <PartidosListaCal
-                    loading={loading}
-                    error={partidosError}
-                    allPartidos={allPartidos}
-                    proximos={proximos}
-                    jugados={jugados}
-                    selectedId={selectedId}
-                    onSelectMatch={selectMatch}
-                  />
-                }
-                resto={
-                  <PartidosList
-                    loading={loading}
-                    error={partidosError}
-                    allPartidos={allPartidos}
-                    proximos={proximos}
-                    jugados={jugados}
-                    selectedId={selectedId}
-                    onSelectMatch={selectMatch}
-                  />
-                }
-              />
-            </>
+        <div className={cn('space-y-2 min-w-0', enDetalle && 'max-lg:hidden', !enDetalle && 'max-md:pb-[calc(4.5rem+env(safe-area-inset-bottom))]')}>
+          {listCollapsed && (
+            <div className="max-lg:hidden">
+              <PartidosCollapsedRail selectedLabel={selectedLabel} onExpand={() => toggleList(false)} />
+            </div>
           )}
+          <div className={cn('space-y-2 min-w-0', listCollapsed && 'lg:hidden')}>
+            <div className="flex justify-end max-lg:hidden">
+              <PartidosListCollapseToggle collapsed={false} onToggle={() => toggleList(true)} />
+            </div>
+            {competicionesPresentes.length > 1 && (
+              <div className="tira-chips lg:hidden" role="group" aria-label="Filtrar por competición">
+                {(['todas', ...competicionesPresentes] as const).map((c) => {
+                  const activo = filtroComp === c
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-pressed={activo}
+                      onClick={() => setFiltroComp(c)}
+                      className={cn(
+                        'min-h-11 border-[1.5px] px-4 text-sm font-semibold transition-colors rounded-[var(--radius)]',
+                        activo ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground'
+                      )}
+                    >
+                      {c === 'todas' ? 'Todos' : COMPETICION_TEXTO[c]}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+            <PorAspecto
+              cal={
+                <PartidosListaCal
+                  loading={loading}
+                  error={partidosError}
+                  allPartidos={allPartidos}
+                  proximos={proximos}
+                  jugados={jugados}
+                  selectedId={selectedId}
+                  onSelectMatch={selectMatch}
+                />
+              }
+              resto={
+                <PartidosList
+                  loading={loading}
+                  error={partidosError}
+                  allPartidos={allPartidos}
+                  proximos={proximos}
+                  jugados={jugados}
+                  selectedId={selectedId}
+                  onSelectMatch={selectMatch}
+                />
+              }
+            />
+          </div>
+          {/* Móvil: acciones al alcance del pulgar */}
+          <div className="acciones-fijas md:hidden">
+            <Button
+              variant="outline"
+              onClick={() => setRevisarOpen(true)}
+              disabled={jugados.length === 0}
+              data-compacto=""
+              aria-label="Revisar titulares"
+              className="h-11 w-11 p-0"
+            >
+              <UserCheck className="h-5 w-5" />
+            </Button>
+            <Button asChild className="h-11">
+              <Link href="/partidos/nuevo">
+                <Plus className="h-4 w-4 mr-2" />
+                Nuevo partido
+              </Link>
+            </Button>
+          </div>
         </div>
 
         {/* Right: tabbed content */}
-        <div className={listCollapsed ? 'min-w-0' : 'lg:col-span-3 lg:[html[data-appearance=cal]_&]:col-span-1 min-w-0'}>
+        <div className={cn(listCollapsed ? 'min-w-0' : 'lg:col-span-3 lg:[html[data-appearance=cal]_&]:col-span-1 min-w-0', !enDetalle && 'max-lg:hidden')}>
+          <div className="lg:hidden -mt-1 mb-1">
+            <FlechaVolver onClick={volverALista} etiqueta="Partidos" aria="Volver a la lista de partidos" />
+          </div>
           <MatchDetailPanel
             selectedPartido={selectedPartido}
             convocados={convocados}

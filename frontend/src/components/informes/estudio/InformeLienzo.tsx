@@ -119,7 +119,7 @@ export function InformeLienzo(props: DocProps) {
     if (!el) return
     const update = () => {
       const w = el.clientWidth - 32
-      setScale(Math.max(0.3, Math.min(1.1, w / PAGE_PX)))
+      setScale(Math.max(0.2, Math.min(1.1, w / PAGE_PX)))
     }
     update()
     const ro = new ResizeObserver(update)

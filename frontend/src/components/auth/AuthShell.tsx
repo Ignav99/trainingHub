@@ -4,11 +4,11 @@ import { KabineLogo, KabineMark } from '@/components/brand/KabineLogo'
 
 /** Clases compartidas por los formularios de acceso. */
 export const authInput =
-  'w-full h-12 px-4 rounded-xl border border-[#DCE1F7] bg-white text-[15px] text-[#0E1334] placeholder:text-[#9AA0BF] outline-none transition-[border-color,box-shadow] duration-150 hover:border-[#C3CAEB] focus:border-[#3346E0] focus:ring-4 focus:ring-[#3346E0]/[0.12]'
+  'w-full h-12 px-4 rounded-xl border border-[#DCE1F7] bg-white text-base text-[#0E1334] placeholder:text-[#9AA0BF] outline-none transition-[border-color,box-shadow] duration-150 hover:border-[#C3CAEB] focus:border-[#3346E0] focus:ring-4 focus:ring-[#3346E0]/[0.12]'
 export const authLabel = 'block text-[13px] font-semibold text-[#0E1334] mb-1.5'
 export const authButton =
   'group relative w-full h-12 rounded-xl bg-[#0E1334] text-white text-[15px] font-semibold tracking-[-0.005em] overflow-hidden transition-all duration-200 hover:bg-[#2326A0] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#3346E0]/25 disabled:opacity-55 disabled:cursor-not-allowed flex items-center justify-center gap-2'
-export const authLink = 'font-semibold text-[#3346E0] hover:text-[#2326A0] underline-offset-4 hover:underline'
+export const authLink = 'inline-flex min-h-[44px] items-center lg:min-h-0 font-semibold text-[#3346E0] hover:text-[#2326A0] underline-offset-4 hover:underline'
 
 const LINEAS = [
   { k: 'Sesiones', v: 'Planifica el microciclo y diseña tareas en la pizarra.' },
@@ -113,24 +113,24 @@ export function AuthShell({
       {/* ── Formulario ── */}
       <main className="relative flex min-w-0 flex-col">
         {/* cabecera compacta en móvil */}
-        <div className="lg:hidden relative overflow-hidden bg-[#070A1F] px-6 pt-8 pb-10 text-white">
+        <div className="lg:hidden relative overflow-hidden bg-[#070A1F] px-6 pt-6 pb-6 text-white">
           <div
             className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full opacity-60 blur-3xl"
             style={{ background: 'radial-gradient(closest-side, rgba(51,70,224,.6), transparent)' }}
           />
           <KabineLogo className="relative text-white text-[19px]" markClassName="h-8 w-8" />
-          <p className="relative mt-6 text-[26px] font-extrabold leading-[1.02] tracking-[-0.03em]">
+          <p className="relative mt-4 text-[22px] font-extrabold leading-[1.02] tracking-[-0.03em]">
             Monta tu once. <span className="text-[#8FA8FF]">Del lunes al domingo.</span>
           </p>
         </div>
 
-        <div className="flex flex-1 items-center justify-center px-6 py-10 sm:px-10 lg:py-16">
+        <div className="flex flex-1 items-center justify-center px-6 py-6 sm:px-10 lg:py-16 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <div className="w-full max-w-[25rem] animate-in fade-in slide-in-from-bottom-2 duration-500">
             <KabineMark className="hidden lg:block h-10 w-10 mb-8" />
             <h1 className="text-[30px] font-extrabold leading-[1.05] tracking-[-0.03em]">{titulo}</h1>
             {subtitulo && <p className="mt-2 text-[15px] text-[#5A618C]">{subtitulo}</p>}
-            <div className="mt-8">{children}</div>
-            {pie && <div className="mt-8 border-t border-[#EEF1FF] pt-6 text-[14px] text-[#5A618C]">{pie}</div>}
+            <div className="mt-6 sm:mt-8">{children}</div>
+            {pie && <div className="mt-6 border-t border-[#EEF1FF] pt-4 sm:mt-8 sm:pt-6 text-[14px] text-[#5A618C]">{pie}</div>}
           </div>
         </div>
       </main>

@@ -61,7 +61,7 @@ export function InstallPrompt() {
   if (dismissed || (!deferredPrompt && !showIOSHint)) return null
 
   return (
-    <div className="fixed bottom-20 left-4 right-4 z-50 lg:hidden animate-fade-in">
+    <div className="fixed bottom-20 left-4 right-4 z-50 md:hidden animate-fade-in">
       <div className="bg-card border shadow-lg rounded-xl p-4 flex items-start gap-3">
         <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
           {showIOSHint ? <Share className="h-5 w-5 text-primary" /> : <Download className="h-5 w-5 text-primary" />}

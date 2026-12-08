@@ -61,9 +61,9 @@ export default function CookieConsent() {
   if (!visible || enAnotador) return null
 
   return (
-    <div className="k-cookie fixed bottom-0 left-0 right-0 z-50 p-4 bg-gray-900 border-t border-gray-700 shadow-2xl">
-      <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center gap-4">
-        <p className="text-sm text-gray-300 flex-1">
+    <div className="k-cookie fixed bottom-0 left-0 right-0 z-50 p-4 bg-gray-900 border-t border-gray-700 shadow-2xl max-md:bottom-[calc(3.75rem+env(safe-area-inset-bottom))] max-md:left-2 max-md:right-2 max-md:rounded-xl max-md:border max-md:p-3">
+      <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center gap-4 max-md:gap-2.5">
+        <p className="text-sm text-gray-300 flex-1 max-md:text-xs max-md:leading-snug">
           Utilizamos cookies esenciales para el funcionamiento de la plataforma y cookies de rendimiento
           para mejorar tu experiencia. Consulta nuestra{' '}
           <Link href="/legal/cookies" className="text-purple-400 hover:text-purple-300 underline">
@@ -74,16 +74,16 @@ export default function CookieConsent() {
             Politica de Privacidad
           </Link>.
         </p>
-        <div className="flex gap-3 shrink-0">
+        <div className="flex gap-3 shrink-0 max-md:w-full max-md:gap-2">
           <button
             onClick={handleReject}
-            className="k-cookie-secundario px-4 py-2 text-sm text-gray-400 hover:text-white border border-gray-600 rounded-lg transition-colors"
+            className="k-cookie-secundario px-4 py-2 text-sm max-md:flex-1 max-md:min-h-11 text-gray-400 hover:text-white border border-gray-600 rounded-lg transition-colors"
           >
             Solo esenciales
           </button>
           <button
             onClick={handleAccept}
-            className="k-cookie-aceptar px-4 py-2 text-sm text-white bg-purple-600 hover:bg-purple-700 rounded-lg transition-colors"
+            className="k-cookie-aceptar px-4 py-2 text-sm max-md:flex-1 max-md:min-h-11 text-white bg-purple-600 hover:bg-purple-700 rounded-lg transition-colors"
           >
             Aceptar todas
           </button>

@@ -106,11 +106,11 @@ export function WellnessDialog({ open, onOpenChange, jugadores }: WellnessDialog
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label>Jugador *</Label>
               <select
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm max-md:h-12 max-md:text-base"
                 value={selectedJugador}
                 onChange={(e) => setSelectedJugador(e.target.value)}
               >
@@ -126,6 +126,7 @@ export function WellnessDialog({ open, onOpenChange, jugadores }: WellnessDialog
               <Label>Fecha</Label>
               <Input
                 type="date"
+                className="max-md:h-12 max-md:text-base"
                 value={fecha}
                 onChange={(e) => setFecha(e.target.value)}
               />
@@ -137,22 +138,28 @@ export function WellnessDialog({ open, onOpenChange, jugadores }: WellnessDialog
               const Icon = field.icon
               const val = values[field.key]
               return (
-                <div key={field.key} className="flex items-center gap-3">
-                  <div className="flex items-center gap-2 w-24 shrink-0">
-                    <Icon className={`h-4 w-4 ${field.color}`} />
-                    <span className="text-sm font-medium">{field.label}</span>
+                <div key={field.key} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Icon className={`h-4 w-4 ${field.color}`} />
+                      <span className="text-sm font-medium">{field.label}</span>
+                    </div>
+                    <span className={`text-sm font-bold tabular-nums ${val <= 2 ? 'text-red-600' : val >= 4 ? 'text-green-600' : 'text-amber-600'}`}>{val}/5</span>
                   </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={5}
-                    value={val}
-                    onChange={(e) => setValues({ ...values, [field.key]: parseInt(e.target.value) })}
-                    className="flex-1 accent-primary"
-                  />
-                  <span className={`w-6 text-center font-bold text-sm ${val <= 2 ? 'text-red-600' : val >= 4 ? 'text-green-600' : 'text-amber-600'}`}>
-                    {val}
-                  </span>
+                  <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label={field.label}>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        role="radio"
+                        aria-checked={val === n}
+                        onClick={() => setValues({ ...values, [field.key]: n })}
+                        className={`h-11 rounded-md border text-base font-semibold tabular-nums ${val === n ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background'}`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )
             })}
@@ -166,6 +173,8 @@ export function WellnessDialog({ open, onOpenChange, jugadores }: WellnessDialog
               </Label>
               <Input
                 type="number"
+                inputMode="decimal"
+                className="max-md:h-12 max-md:text-base"
                 min={0}
                 max={16}
                 step={0.5}
@@ -176,9 +185,10 @@ export function WellnessDialog({ open, onOpenChange, jugadores }: WellnessDialog
             </div>
             <div className="space-y-2">
               <Label>¿Molestia?</Label>
-              <label className="flex h-10 items-center gap-2 rounded-md border px-3 text-sm">
+              <label className="flex h-10 max-md:h-12 items-center gap-2 rounded-md border px-3 text-sm max-md:text-base">
                 <input
                   type="checkbox"
+                  className="h-5 w-5"
                   checked={molestia}
                   onChange={(e) => {
                     setMolestia(e.target.checked)
@@ -211,8 +221,8 @@ export function WellnessDialog({ open, onOpenChange, jugadores }: WellnessDialog
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-          <Button onClick={handleSave} disabled={saving || !selectedJugador}>
+          <Button variant="outline" className="max-md:h-12" onClick={() => onOpenChange(false)}>Cancelar</Button>
+          <Button className="max-md:h-12" onClick={handleSave} disabled={saving || !selectedJugador}>
             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             Registrar
           </Button>

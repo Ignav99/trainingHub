@@ -384,7 +384,7 @@ export default function EnfermeriaPage() {
   if (loading) return <ListPageSkeleton />
 
   return (
-    <div className="space-y-6">
+    <div className="pantalla-movil md:block md:space-y-6">
       <div className="space-y-3">
         <PageHeader
           title="Enfermería"
@@ -392,7 +392,7 @@ export default function EnfermeriaPage() {
           actions={
             <>
               <MostrarFilialToggle />
-              <Button onClick={() => setShowNuevo(true)}>
+              <Button className="max-md:hidden" onClick={() => setShowNuevo(true)}>
                 <Plus className="h-4 w-4 mr-2" />
                 Nuevo registro
               </Button>
@@ -400,6 +400,12 @@ export default function EnfermeriaPage() {
           }
         />
         <SaludTabs />
+      </div>
+      <div className="acciones-fijas md:hidden">
+        <Button className="h-11" onClick={() => setShowNuevo(true)}>
+          <Plus className="h-4 w-4 mr-2" />
+          Nuevo registro
+        </Button>
       </div>
 
       {/* KPI strip */}
@@ -459,7 +465,7 @@ export default function EnfermeriaPage() {
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
                 placeholder="Buscar jugador o lesión…"
-                className="pl-9"
+                className="pl-9 max-md:h-12 max-md:text-base max-md:h-12 max-md:text-base"
               />
             </div>
           )}
@@ -555,7 +561,7 @@ export default function EnfermeriaPage() {
           if (!open) resetForm()
         }}
       >
-        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl sm:max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Nuevo registro médico</DialogTitle>
           </DialogHeader>
@@ -565,7 +571,7 @@ export default function EnfermeriaPage() {
                 type="button"
                 onClick={() => setEsHistorico(false)}
                 className={cn(
-                  'flex-1 px-3 py-2 rounded-md text-sm font-medium transition-colors',
+                  'flex-1 px-3 py-2 max-md:min-h-11 rounded-md text-sm font-medium transition-colors',
                   !esHistorico ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'
                 )}
               >
@@ -575,7 +581,7 @@ export default function EnfermeriaPage() {
                 type="button"
                 onClick={() => setEsHistorico(true)}
                 className={cn(
-                  'flex-1 px-3 py-2 rounded-md text-sm font-medium transition-colors',
+                  'flex-1 px-3 py-2 max-md:min-h-11 rounded-md text-sm font-medium transition-colors',
                   esHistorico ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'
                 )}
               >
@@ -591,7 +597,7 @@ export default function EnfermeriaPage() {
             <div>
               <label className="text-sm font-medium mb-1 block">Jugador *</label>
               <select
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm max-md:h-12 max-md:text-base"
                 value={nuevoForm.jugador_id || ''}
                 onChange={(e) => setNuevoForm({ ...nuevoForm, jugador_id: e.target.value })}
               >
@@ -611,7 +617,7 @@ export default function EnfermeriaPage() {
                   <div>
                     <label className="text-sm font-medium mb-1 block">Asociar a lesión anterior</label>
                     <select
-                      className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                      className="w-full rounded-md border bg-background px-3 py-2 text-sm max-md:h-12 max-md:text-base"
                       value={nuevoForm.registro_padre_id || ''}
                       onChange={(e) =>
                         setNuevoForm({ ...nuevoForm, registro_padre_id: e.target.value || undefined })
@@ -636,7 +642,7 @@ export default function EnfermeriaPage() {
             <div>
               <label className="text-sm font-medium mb-1 block">Tipo *</label>
               <select
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm max-md:h-12 max-md:text-base"
                 value={nuevoForm.tipo || 'lesion'}
                 onChange={(e) => {
                   const tipo = e.target.value
@@ -657,7 +663,7 @@ export default function EnfermeriaPage() {
 
             <div>
               <label className="text-sm font-medium mb-1 block">Título *</label>
-              <Input
+              <Input className="max-md:h-12 max-md:text-base"
                 value={nuevoForm.titulo || ''}
                 onChange={(e) => setNuevoForm({ ...nuevoForm, titulo: e.target.value })}
                 placeholder="Ej: Rotura fibrilar gemelo derecho"
@@ -669,7 +675,7 @@ export default function EnfermeriaPage() {
                 <div>
                   <label className="text-sm font-medium mb-1 block">Severidad</label>
                   <select
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                    className="w-full rounded-md border bg-background px-3 py-2 text-sm max-md:h-12 max-md:text-base"
                     value={nuevoForm.severidad || ''}
                     onChange={(e) => setNuevoForm({ ...nuevoForm, severidad: e.target.value || undefined })}
                   >
@@ -682,7 +688,7 @@ export default function EnfermeriaPage() {
                 <div>
                   <label className="text-sm font-medium mb-1 block">Lado</label>
                   <select
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                    className="w-full rounded-md border bg-background px-3 py-2 text-sm max-md:h-12 max-md:text-base"
                     value={nuevoForm.lado || ''}
                     onChange={(e) => setNuevoForm({ ...nuevoForm, lado: e.target.value || undefined })}
                   >
@@ -734,7 +740,7 @@ export default function EnfermeriaPage() {
 
             <div>
               <label className="text-sm font-medium mb-1 block">Diagnóstico fisioterapéutico</label>
-              <Textarea
+              <Textarea className="max-md:text-base"
                 value={nuevoForm.diagnostico_fisioterapeutico || ''}
                 onChange={(e) =>
                   setNuevoForm({ ...nuevoForm, diagnostico_fisioterapeutico: e.target.value })
@@ -747,7 +753,7 @@ export default function EnfermeriaPage() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="text-sm font-medium mb-1 block">Fecha inicio</label>
-                <Input
+                <Input className="max-md:h-12 max-md:text-base"
                   type="date"
                   value={nuevoForm.fecha_inicio || ''}
                   onChange={(e) => setNuevoForm({ ...nuevoForm, fecha_inicio: e.target.value })}
@@ -756,7 +762,7 @@ export default function EnfermeriaPage() {
               {esHistorico ? (
                 <div>
                   <label className="text-sm font-medium mb-1 block">Fecha fin / alta</label>
-                  <Input
+                  <Input className="max-md:h-12 max-md:text-base"
                     type="date"
                     value={nuevoForm.fecha_fin || ''}
                     onChange={(e) => setNuevoForm({ ...nuevoForm, fecha_fin: e.target.value })}
@@ -765,7 +771,7 @@ export default function EnfermeriaPage() {
               ) : (
                 <div>
                   <label className="text-sm font-medium mb-1 block">Días estimados</label>
-                  <Input
+                  <Input className="max-md:h-12 max-md:text-base"
                     type="number"
                     min={1}
                     value={nuevoForm.dias_baja_estimados || ''}

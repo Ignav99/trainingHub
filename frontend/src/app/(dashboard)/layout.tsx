@@ -49,6 +49,8 @@ import { LimiteError } from '@/components/errores/LimiteError'
 import { SemanaTira } from '@/components/semana/SemanaTira'
 import { Toaster } from '@/components/ui/toast'
 import { MobileBottomNav } from '@/components/ui/mobile-nav'
+import { useIsTablet } from '@/hooks/useMediaQuery'
+import { tituloDeRuta } from '@/lib/tituloRuta'
 import { InstallPrompt } from '@/components/ui/install-prompt'
 import { PaletaComandos, PaletaBoton } from '@/components/comandos/PaletaComandos'
 import { registerServiceWorker } from '@/lib/register-sw'
@@ -139,7 +141,10 @@ export default function DashboardLayout({
   const authHydrated = usePersistHydrated(useAuthStore.persist)
   const clubHydrated = usePersistHydrated(useClubStore.persist)
   const equipoHydrated = usePersistHydrated(useEquipoStore.persist)
-  const { collapsed, toggle: toggleSidebar } = useSidebarStore()
+  const { collapsed: colapsadaPreferida, toggle: toggleSidebar } = useSidebarStore()
+  // Tablet (768–1023): siempre carril compacto; el escritorio respeta la preferencia guardada.
+  const esTablet = useIsTablet()
+  const collapsed = colapsadaPreferida || esTablet
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const isRevisionSala = pathname.startsWith('/revision/')
@@ -276,15 +281,16 @@ export default function DashboardLayout({
     return <SplashScreen />
   }
 
-  const sidebarWidth = collapsed ? 'lg:w-[4.5rem]' : 'lg:w-72'
-  const contentPad = collapsed ? 'lg:pl-[4.5rem]' : 'lg:pl-72'
+  const sidebarWidth = cn('md:w-[4.5rem]', colapsadaPreferida ? 'lg:w-[4.5rem]' : 'lg:w-72')
+  const contentPad = cn('md:pl-[4.5rem]', colapsadaPreferida ? 'lg:pl-[4.5rem]' : 'lg:pl-72')
+  const tituloMovil = tituloDeRuta(pathname)
 
   return (
     <div data-banda={collapsed ? 'plegada' : 'abierta'} className="app-canvas min-h-screen bg-muted/30 max-lg:max-w-full max-lg:overflow-x-clip">
       {/* Mobile sidebar overlay */}
-      <div className={cn('fixed inset-0 z-50 lg:hidden', sidebarOpen ? '' : 'hidden')}>
+      <div className={cn('fixed inset-0 z-50 md:hidden', sidebarOpen ? '' : 'hidden')}>
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={handleCloseSidebar} />
-        <div className="shell fixed inset-y-0 left-0 w-72 border-r">
+        <div className="shell fixed inset-y-0 left-0 w-[min(20rem,86vw)] border-r pb-[env(safe-area-inset-bottom)]">
           <SidebarContent
             pathname={pathname}
             equipos={equipos}
@@ -300,7 +306,7 @@ export default function DashboardLayout({
       </div>
 
       {/* Desktop sidebar */}
-      <div className={cn('hidden lg:fixed lg:inset-y-0 lg:z-30 lg:flex lg:flex-col transition-[width] duration-200 ease-out', sidebarWidth)}>
+      <div className={cn('hidden md:fixed md:inset-y-0 md:z-30 md:flex md:flex-col transition-[width] duration-200 ease-out', sidebarWidth)}>
         <div className="shell relative flex min-h-0 flex-1 flex-col border-r">
           <SidebarContent
             pathname={pathname}
@@ -317,7 +323,7 @@ export default function DashboardLayout({
             type="button"
             onClick={toggleSidebar}
             className={cn(
-              'absolute top-1/2 -translate-y-1/2 -right-3 z-40',
+              'absolute top-1/2 -translate-y-1/2 -right-3 z-40 max-lg:hidden',
               'flex h-8 w-6 items-center justify-center',
               'rounded-full border bg-card text-muted-foreground shadow-sm',
               'hover:text-foreground hover:border-foreground/20 hover:shadow',
@@ -337,33 +343,37 @@ export default function DashboardLayout({
 
       {/* Main column */}
       <div className={cn('min-w-0 max-lg:max-w-full max-lg:overflow-x-clip transition-[padding] duration-200 ease-out', contentPad)}>
-        {/* Mobile header */}
+        {/* Barra superior móvil: menú, título de la pantalla, avisos. Compacta (48 px) y con zona de toque de 44 px. */}
         <div
-          className="mobile-bar sticky top-0 z-40 flex h-14 shrink-0 items-center gap-x-3 border-b px-4 shadow-sm lg:hidden"
-          style={{ backgroundColor: theme.colorPrimario }}
+          className="mobile-bar sticky top-0 z-40 flex h-12 shrink-0 items-center gap-x-1 border-b px-2 pt-[env(safe-area-inset-top)] shadow-sm md:hidden"
+          style={{ backgroundColor: theme.colorPrimario, height: 'calc(3rem + env(safe-area-inset-top))' }}
         >
           <button
             type="button"
-            className="-m-2 p-2"
-            style={{ color: 'rgba(255,255,255,0.85)' }}
+            className="objetivo-44 rounded-lg"
+            style={{ color: 'rgba(255,255,255,0.9)' }}
             onClick={handleOpenSidebar}
             aria-label="Abrir menú"
           >
-            <Menu className="h-5 w-5" />
+            <Menu className="h-6 w-6" />
           </button>
 
-          <div className="flex flex-1 items-center gap-2.5 min-w-0">
-            <ClubAvatar logoUrl={theme.logoUrl} clubName={user?.organizacion?.nombre} size="sm" />
-            <span className="font-semibold text-sm truncate text-white">
-              {user?.organizacion?.nombre || 'Kabin-e'}
-            </span>
+          <div className="flex min-w-0 flex-1 items-center gap-2 pl-1">
+            {tituloMovil ? (
+              <span className="truncate text-base font-semibold text-white">{tituloMovil}</span>
+            ) : (
+              <>
+                <ClubAvatar logoUrl={theme.logoUrl} clubName={user?.organizacion?.nombre} size="sm" />
+                <span className="truncate text-sm font-semibold text-white">{user?.organizacion?.nombre || 'Kabin-e'}</span>
+              </>
+            )}
           </div>
 
           <NotificationBell variant="header" />
           <Link
             href="/configuracion"
-            className="p-2"
-            style={{ color: 'rgba(255,255,255,0.85)' }}
+            className="objetivo-44 rounded-lg"
+            style={{ color: 'rgba(255,255,255,0.9)' }}
             aria-label="Configuración"
           >
             <Settings className="h-5 w-5" />
@@ -379,7 +389,7 @@ export default function DashboardLayout({
           </div>
         )}
 
-        <main className="min-w-0 max-w-full py-6 pb-24 lg:pb-6 px-4 sm:px-6 lg:px-8 [html[data-appearance=cal]_&]:py-4 [html[data-appearance=cal]_&]:lg:pb-4">
+        <main className="min-w-0 max-w-full py-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:py-6 md:pb-6 px-4 sm:px-6 lg:px-8 [html[data-appearance=cal]_&]:py-4 [html[data-appearance=cal]_&]:md:pb-4">
           {children}
         </main>
       </div>
@@ -488,7 +498,7 @@ const SidebarContent = memo(function SidebarContent({
           )}
         </Link>
         {onClose && (
-          <button onClick={onClose} className="lg:hidden p-1 rounded-md hover:bg-white/10">
+          <button onClick={onClose} className="objetivo-44 md:hidden rounded-md hover:bg-white/10">
             <X className="h-5 w-5 text-white/80" />
           </button>
         )}

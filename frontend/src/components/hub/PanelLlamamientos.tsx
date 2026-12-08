@@ -95,7 +95,7 @@ export function PanelLlamamientos() {
         <Link
           href="/base-club"
           onClick={() => useHub.getState().cerrar()}
-          className="flex-none text-xs font-semibold text-primary underline-offset-2 hover:underline"
+          className="flex min-h-11 flex-none items-center text-xs font-semibold text-primary underline-offset-2 hover:underline"
         >
           Pedir jugador
         </Link>
@@ -111,7 +111,7 @@ export function PanelLlamamientos() {
         ) : error && !data ? (
           <div role="alert" className="space-y-3 p-4 text-sm">
             <p>{textoErrorLlamamiento(error)}</p>
-            <Button variant="outline" className="min-h-10" onClick={() => mutate()}>Reintentar</Button>
+            <Button variant="outline" className="min-h-11" onClick={() => mutate()}>Reintentar</Button>
           </div>
         ) : lista.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">{VACIO[lado]}</p>

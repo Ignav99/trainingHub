@@ -60,6 +60,13 @@ export default function AIChatPage() {
   const [conversaciones, setConversaciones] = useState<AIConversacion[]>([])
   const [loadingList, setLoadingList] = useState(true)
   const [showSidebar, setShowSidebar] = useState(true)
+  // En móvil se abre directamente el chat; la lista de conversaciones se abre a demanda.
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) setShowSidebar(false)
+  }, [])
+  const cerrarListaMovil = () => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) setShowSidebar(false)
+  }
 
   // Active conversation
   const [activeConversacion, setActiveConversacion] = useState<AIConversacion | null>(null)
@@ -179,6 +186,7 @@ export default function AIChatPage() {
     setActiveConversacion(null)
     setMensajes([])
     setInput('')
+    cerrarListaMovil()
     textareaRef.current?.focus()
   }
 
@@ -208,15 +216,20 @@ export default function AIChatPage() {
   }
 
   return (
-    <div className="animate-fade-in flex h-[calc(100vh-7rem)] gap-0">
+    <div className="animate-fade-in flex h-[calc(100vh-7rem)] max-md:h-[calc(100dvh-11rem)] gap-0">
       {/* Sidebar - conversation list */}
       {showSidebar && (
-        <div className="w-72 shrink-0 border-r flex flex-col bg-card rounded-l-lg">
+        <div className="w-72 max-md:w-full shrink-0 border-r flex flex-col bg-card rounded-l-lg">
           <div className="p-3 border-b flex items-center justify-between">
             <h2 className="font-semibold text-sm">Conversaciones</h2>
-            <Button variant="ghost" size="icon" onClick={startNewConversation} title="Nueva conversacion">
-              <Plus className="h-4 w-4" />
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="icon" className="max-md:h-11 max-md:w-11" onClick={startNewConversation} title="Nueva conversacion" aria-label="Nueva conversación">
+                <Plus className="h-4 w-4" />
+              </Button>
+              <Button variant="ghost" size="icon" className="h-11 w-11 md:hidden" onClick={() => setShowSidebar(false)} aria-label="Cerrar lista">
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto">
@@ -237,13 +250,13 @@ export default function AIChatPage() {
                   <div
                     key={conv.id}
                     className={`
-                      group flex items-start gap-2 rounded-lg px-2.5 py-2 cursor-pointer transition-colors
+                      group flex items-center gap-2 rounded-lg px-2.5 py-2 max-md:min-h-[56px] cursor-pointer transition-colors
                       ${activeConversacion?.id === conv.id
                         ? 'bg-[hsl(var(--club-primary)/0.1)] text-foreground'
                         : 'hover:bg-muted text-muted-foreground hover:text-foreground'
                       }
                     `}
-                    onClick={() => setActiveConversacion(conv)}
+                    onClick={() => { setActiveConversacion(conv); cerrarListaMovil() }}
                   >
                     <MessageSquare className="h-4 w-4 mt-0.5 shrink-0" />
                     <div className="flex-1 min-w-0">
@@ -256,7 +269,8 @@ export default function AIChatPage() {
                     </div>
                     <button
                       onClick={(e) => { e.stopPropagation(); setDeleteId(conv.id) }}
-                      className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-destructive/10 hover:text-destructive transition-all"
+                      aria-label="Eliminar conversación"
+                      className="objetivo-44 md:min-w-0 md:min-h-0 md:opacity-0 md:group-hover:opacity-100 p-1 rounded hover:bg-destructive/10 hover:text-destructive transition-all"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -270,7 +284,7 @@ export default function AIChatPage() {
           <div className="p-3 border-t">
             <Link
               href="/biblioteca-ai"
-              className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
+              className="flex items-center gap-2 text-xs max-md:min-h-11 text-muted-foreground hover:text-foreground transition-colors"
             >
               <BookOpen className="h-3.5 w-3.5" />
               Gestionar base de conocimiento
@@ -280,12 +294,13 @@ export default function AIChatPage() {
       )}
 
       {/* Main chat area */}
-      <div className="flex-1 flex flex-col bg-background rounded-r-lg">
+      <div className={`flex-1 min-w-0 flex flex-col bg-background rounded-r-lg ${showSidebar ? 'max-md:hidden' : ''}`}>
         {/* Chat header */}
         <div className="p-3 border-b flex items-center gap-3">
           <button
             onClick={() => setShowSidebar(!showSidebar)}
-            className="p-1.5 rounded-md hover:bg-muted transition-colors lg:hidden"
+            aria-label="Conversaciones"
+            className="objetivo-44 rounded-md hover:bg-muted transition-colors lg:hidden"
           >
             {showSidebar ? <X className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
@@ -317,7 +332,7 @@ export default function AIChatPage() {
             </div>
           ) : mensajes.length === 0 ? (
             /* Welcome screen */
-            <div className="flex flex-col items-center justify-center h-full text-center">
+            <div className="flex flex-col items-center justify-center min-h-full text-center">
               <div className="p-4 rounded-2xl bg-emerald-50 mb-4">
                 <Sparkles className="h-10 w-10 text-emerald-600" />
               </div>
@@ -332,7 +347,7 @@ export default function AIChatPage() {
                   <button
                     key={i}
                     onClick={() => handleSend(sp.prompt)}
-                    className="p-3 rounded-xl border text-left hover:bg-muted/50 hover:border-primary/30 transition-all group"
+                    className="p-3 min-h-[56px] rounded-xl border text-left hover:bg-muted/50 hover:border-primary/30 transition-all group"
                   >
                     <p className="text-sm font-medium group-hover:text-primary transition-colors">
                       {sp.label}
@@ -354,7 +369,7 @@ export default function AIChatPage() {
                 >
                   <div
                     className={`
-                      max-w-[80%] rounded-2xl px-4 py-3
+                      max-w-[88%] md:max-w-[80%] rounded-2xl px-4 py-3
                       ${msg.rol === 'user'
                         ? 'bg-[hsl(var(--club-primary))] text-[hsl(var(--club-primary-foreground))] rounded-br-md'
                         : 'bg-muted rounded-bl-md'
@@ -412,9 +427,9 @@ export default function AIChatPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Escribe tu mensaje... (Enter para enviar, Shift+Enter para nueva linea)"
+              placeholder="Escribe tu mensaje…"
               rows={1}
-              className="min-h-[44px] max-h-[120px] resize-none"
+              className="min-h-[44px] max-h-[120px] resize-none max-md:text-base"
               disabled={sending}
             />
             <Button
@@ -446,8 +461,8 @@ export default function AIChatPage() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteId(null)}>Cancelar</Button>
-            <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
+            <Button variant="outline" className="max-md:h-12" onClick={() => setDeleteId(null)}>Cancelar</Button>
+            <Button variant="destructive" className="max-md:h-12" onClick={handleDelete} disabled={deleting}>
               {deleting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
               Eliminar
             </Button>

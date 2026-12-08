@@ -40,6 +40,7 @@ import { PlayerAvatar } from '@/components/player/PlayerAvatar'
 import { FormGuide } from '@/components/player/FormGuide'
 import { PorAspecto } from '@/components/appearance/PorAspecto'
 import { PlantillaTablaCal } from '@/components/plantilla/PlantillaTablaCal'
+import { PlantillaListaMovil } from '@/components/plantilla/PlantillaListaMovil'
 import { useAuthStore } from '@/stores/authStore'
 import { isClubAdminRole, isSuperadminRole } from '@/lib/roles'
 import { soloPlantilla, filtrarPorBusqueda, contadoresPlantilla } from '@/lib/plantillaVista'
@@ -317,8 +318,8 @@ function EstadoModal({
     }))
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={onClose}>
-      <div className="bg-white rounded-xl p-6 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center max-md:items-end z-50" onClick={onClose}>
+      <div className="bg-white rounded-xl p-6 w-full max-w-md max-md:max-w-none max-md:rounded-b-none max-md:max-h-[92dvh] max-md:overflow-y-auto max-md:pb-[calc(1.5rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
         <h3 className="text-lg font-semibold mb-4">
           Cambiar estado de {jugador.nombre}
         </h3>
@@ -331,7 +332,7 @@ function EstadoModal({
                 <button
                   key={e.value}
                   onClick={() => setEstado(e.value as any)}
-                  className={`p-2 rounded-lg border text-sm font-medium transition-all ${
+                  className={`p-2 max-md:min-h-12 rounded-lg border text-sm font-medium transition-all ${
                     estado === e.value
                       ? 'border-2 shadow-sm'
                       : 'border-gray-200 hover:border-gray-300'
@@ -361,7 +362,7 @@ function EstadoModal({
                   value={motivo}
                   onChange={(e) => setMotivo(e.target.value)}
                   placeholder="Ej: Rotura fibrilar gemelo derecho"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                  className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
                 />
               </div>
 
@@ -373,7 +374,7 @@ function EstadoModal({
                   type="date"
                   value={fechaVuelta}
                   onChange={(e) => setFechaVuelta(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                  className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
                 />
               </div>
             </>
@@ -383,13 +384,13 @@ function EstadoModal({
         <div className="flex justify-end gap-3 mt-6">
           <button
             onClick={onClose}
-            className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+            className="px-4 py-2 max-md:min-h-12 text-gray-700 hover:bg-gray-100 rounded-lg"
           >
             Cancelar
           </button>
           <button
             onClick={() => onSave(estado, motivo || undefined, fechaVuelta || undefined)}
-            className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
+            className="px-4 py-2 max-md:min-h-12 bg-primary text-white rounded-lg hover:bg-primary/90"
           >
             Guardar
           </button>
@@ -437,8 +438,8 @@ function NuevaTemporadaModal({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white rounded-xl p-6 w-full max-w-lg max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center max-md:items-end z-50 p-4 max-md:p-0" onClick={onClose}>
+      <div className="bg-white rounded-xl p-6 w-full max-w-lg max-h-[85vh] max-md:max-h-[92dvh] max-md:max-w-none max-md:rounded-b-none max-md:pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <h3 className="text-lg font-semibold mb-1">Nueva temporada de {equipoNombre}</h3>
         <p className="text-sm text-gray-500 mb-4">
           Se crea un equipo nuevo para la temporada indicada. Los jugadores que marques como
@@ -453,7 +454,7 @@ function NuevaTemporadaModal({
             value={temporada}
             onChange={(e) => setTemporada(e.target.value)}
             placeholder="Ej: 2026/2027"
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+            className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
             autoFocus
           />
         </div>
@@ -471,7 +472,7 @@ function NuevaTemporadaModal({
                   : new Set(jugadoresPlantilla.map((j) => j.id))
               )
             }
-            className="text-xs text-primary hover:underline"
+            className="text-xs text-primary hover:underline max-md:min-h-11 max-md:px-2"
           >
             {seleccionados.size === jugadoresPlantilla.length ? 'Ninguno' : 'Todos'}
           </button>
@@ -482,12 +483,12 @@ function NuevaTemporadaModal({
             <p className="text-sm text-gray-500 p-3">Este equipo no tiene jugadores en plantilla.</p>
           )}
           {jugadoresPlantilla.map((j) => (
-            <label key={j.id} className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-gray-50">
+            <label key={j.id} className="flex items-center gap-3 px-3 py-2 max-md:min-h-12 cursor-pointer hover:bg-gray-50">
               <input
                 type="checkbox"
                 checked={seleccionados.has(j.id)}
                 onChange={() => toggle(j.id)}
-                className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary"
+                className="w-5 h-5 rounded border-gray-300 text-primary focus:ring-primary"
               />
               <span className="text-xs tabular-nums text-gray-400 w-9 shrink-0">{j.posicion_principal}</span>
               <span className="text-sm text-gray-900">
@@ -498,13 +499,13 @@ function NuevaTemporadaModal({
         </div>
 
         <div className="flex justify-end gap-3">
-          <button onClick={onClose} className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+          <button onClick={onClose} className="px-4 py-2 max-md:min-h-12 text-gray-700 hover:bg-gray-100 rounded-lg">
             Cancelar
           </button>
           <button
             onClick={handleConfirm}
             disabled={saving || !temporada.trim()}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2 max-md:min-h-12 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
             Crear nueva temporada
@@ -692,11 +693,11 @@ export default function PlantillaPage() {
   }
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-10 max-md:pantalla-movil max-md:space-y-4">
       {/* Cabecera en una sola fila: título, contadores, buscador y acciones */}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold tracking-tight">Plantilla</h1>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 max-md:gap-x-3">
+        <div className="min-w-0 max-md:flex-1">
+          <h1 className="text-xl font-bold tracking-tight max-md:sr-only">Plantilla</h1>
           {mostrarSelectorEquipo && (
             <select
               aria-label="Equipo"
@@ -717,13 +718,18 @@ export default function PlantillaPage() {
           )}
         </div>
         {contadores && (
-          <p className="text-xs tabular-nums text-muted-foreground" aria-label="Resumen de la plantilla">
-            {contadores.total} jugadores · {contadores.disponibles} disponibles · {contadores.porZona.porteria || 0} porteros ·{' '}
-            {contadores.porZona.defensa || 0} defensas · {contadores.porZona.mediocampo || 0} medios ·{' '}
-            {contadores.porZona.ataque || 0} delanteros
-          </p>
+          <>
+            <p className="text-xs tabular-nums text-muted-foreground md:hidden" aria-label="Resumen de la plantilla">
+              {contadores.total} jugadores · {contadores.disponibles} disponibles
+            </p>
+            <p className="text-xs tabular-nums text-muted-foreground max-md:hidden" aria-label="Resumen de la plantilla">
+              {contadores.total} jugadores · {contadores.disponibles} disponibles · {contadores.porZona.porteria || 0} porteros ·{' '}
+              {contadores.porZona.defensa || 0} defensas · {contadores.porZona.mediocampo || 0} medios ·{' '}
+              {contadores.porZona.ataque || 0} delanteros
+            </p>
+          </>
         )}
-        <div className="relative ml-auto w-full min-w-0 sm:w-56">
+        <div className="relative ml-auto w-full min-w-0 max-md:order-last sm:w-56 max-md:sm:w-full">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
@@ -731,20 +737,20 @@ export default function PlantillaPage() {
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder="Buscar jugador..."
             aria-label="Buscar jugador"
-            className="h-10 w-full rounded-[var(--radius)] border border-border bg-card pl-9 pr-3 text-sm outline-none focus:border-transparent focus:ring-2 focus:ring-primary"
+            className="h-10 w-full rounded-[var(--radius)] border border-border bg-card pl-9 pr-3 text-sm outline-none focus:border-transparent focus:ring-2 focus:ring-primary max-md:h-12 max-md:text-base"
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-md:flex-none">
           <Link
             href="/base-club"
-            className="inline-flex h-10 items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-sunken"
+            className="max-md:hidden inline-flex h-10 items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-sunken"
           >
             <Building2 className="h-4 w-4" />
             Base del club
           </Link>
           <Link
             href="/plantilla/nuevo"
-            className={`inline-flex h-10 items-center gap-2 rounded-[var(--radius)] bg-primary px-3 text-sm font-medium text-white transition-colors hover:bg-primary/90 ${!equipoActivo ? 'pointer-events-none opacity-50' : ''}`}
+            className={`max-md:hidden inline-flex h-10 items-center gap-2 rounded-[var(--radius)] bg-primary px-3 text-sm font-medium text-white transition-colors hover:bg-primary/90 ${!equipoActivo ? 'pointer-events-none opacity-50' : ''}`}
           >
             <Plus className="h-4 w-4" />
             Nuevo jugador
@@ -756,14 +762,23 @@ export default function PlantillaPage() {
               aria-expanded={masOpen}
               aria-label="Más acciones"
               onClick={() => setMasOpen((v) => !v)}
-              className="inline-flex h-10 w-9 items-center justify-center rounded-[var(--radius)] border border-border bg-card text-foreground hover:bg-sunken"
+              className="inline-flex h-10 w-9 items-center justify-center rounded-[var(--radius)] border border-border bg-card text-foreground hover:bg-sunken max-md:h-12 max-md:w-12"
             >
               <MoreHorizontal className="h-4 w-4" />
             </button>
             {masOpen && (
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setMasOpen(false)} aria-hidden="true" />
-                <div role="menu" className="cal-linea absolute right-0 top-full z-20 mt-1 w-48 bg-card py-1">
+                <div role="menu" className="cal-linea absolute right-0 top-full z-20 mt-1 w-56 bg-card py-1">
+                  <Link
+                    role="menuitem"
+                    href="/base-club"
+                    onClick={() => setMasOpen(false)}
+                    className="flex h-12 w-full items-center gap-2 px-3 text-left text-sm hover:bg-sunken md:hidden"
+                  >
+                    <Building2 className="h-4 w-4" />
+                    Base del club
+                  </Link>
                   <button
                     role="menuitem"
                     type="button"
@@ -772,7 +787,7 @@ export default function PlantillaPage() {
                       setMasOpen(false)
                       setShowNuevaTemporada(true)
                     }}
-                    className="flex h-10 w-full items-center gap-2 px-3 text-left text-sm hover:bg-sunken disabled:opacity-50"
+                    className="flex h-10 w-full items-center gap-2 px-3 text-left text-sm hover:bg-sunken disabled:opacity-50 max-md:h-12"
                   >
                     <CalendarPlus className="h-4 w-4" />
                     Nueva temporada
@@ -797,8 +812,10 @@ export default function PlantillaPage() {
 
       {/* Lista de jugadores */}
       {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <div className="space-y-2" role="status" aria-label="Cargando plantilla">
+          {Array.from({ length: 7 }).map((_, i) => (
+            <div key={i} className="h-[72px] animate-pulse rounded-[var(--radius)] border border-border bg-sunken" />
+          ))}
         </div>
       ) : error ? (
         <div className="text-center py-12">
@@ -806,7 +823,7 @@ export default function PlantillaPage() {
           <p className="text-red-600 mb-4">{error}</p>
           <button
             onClick={invalidateJugadores}
-            className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
+            className="inline-flex min-h-11 items-center px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
           >
             Reintentar
           </button>
@@ -835,7 +852,9 @@ export default function PlantillaPage() {
       ) : (
         <PorAspecto
           cal={
-            <PlantillaTablaCal
+            <>
+              <div className="hidden md:block">
+                <PlantillaTablaCal
               jugadores={jugadoresTab}
               resumenMap={resumenMap}
               cargaMap={cargaMap}
@@ -845,6 +864,20 @@ export default function PlantillaPage() {
               onDelete={(j) => handleDelete(j.id)}
               onChangeEstado={(j) => setEstadoModal(j)}
             />
+              </div>
+              <div className="md:hidden">
+                <PlantillaListaMovil
+                  jugadores={jugadoresTab}
+                  resumenMap={resumenMap}
+                  cargaMap={cargaMap}
+                  wellnessMap={wellnessMap}
+                  sancionMap={sancionMap ?? null}
+                  onEdit={(j) => router.push(`/plantilla/${j.id}?edit=true`)}
+                  onDelete={(j) => handleDelete(j.id)}
+                  onChangeEstado={(j) => setEstadoModal(j)}
+                />
+              </div>
+            </>
           }
           resto={
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3 animate-fade-in">
@@ -862,6 +895,19 @@ export default function PlantillaPage() {
         </div>
           }
         />
+      )}
+
+      {/* Acción principal al alcance del pulgar (solo móvil) */}
+      {!loading && !error && (
+        <div className="acciones-fijas md:hidden">
+          <Link
+            href="/plantilla/nuevo"
+            className={`inline-flex items-center justify-center gap-2 rounded-[var(--radius)] bg-primary px-4 text-base font-semibold text-white ${!equipoActivo ? 'pointer-events-none opacity-50' : ''}`}
+          >
+            <Plus className="h-5 w-5" />
+            Nuevo jugador
+          </Link>
+        </div>
       )}
 
       {/* Modal de estado */}

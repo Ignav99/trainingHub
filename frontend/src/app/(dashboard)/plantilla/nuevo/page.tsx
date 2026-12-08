@@ -19,11 +19,14 @@ import { useEquipoStore } from '@/stores/equipoStore'
 import { TIPO_JUGADOR_LABELS, TIPOS_ALTA_PLANTILLA } from '@/lib/jugadorTipo'
 import type { TipoJugador } from '@/types'
 
+const PASOS = ['Datos básicos', 'Posición y nivel', 'Confirmar']
+
 export default function NuevoJugadorPage() {
   const router = useRouter()
   const { equipos, equipoActivo, loadEquipos, isLoading } = useEquipoStore()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [paso, setPaso] = useState(1)
 
   // Form state - debe estar antes de cualquier return condicional
   const [formData, setFormData] = useState({
@@ -73,6 +76,22 @@ export default function NuevoJugadorPage() {
     )
   }
 
+  const avanzar = () => {
+    if (paso === 1 && (!formData.nombre.trim() || !formData.apellidos.trim())) {
+      setError('Escribe el nombre y los apellidos para continuar')
+      return
+    }
+    setError(null)
+    setPaso((p) => Math.min(PASOS.length, p + 1))
+    window.scrollTo({ top: 0 })
+  }
+
+  const retroceder = () => {
+    setError(null)
+    setPaso((p) => Math.max(1, p - 1))
+    window.scrollTo({ top: 0 })
+  }
+
   const handleChange = (field: string, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
   }
@@ -91,6 +110,12 @@ export default function NuevoJugadorPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    // En móvil el formulario va por pasos: Intro/Enviar en un paso intermedio solo avanza.
+    if (paso < PASOS.length && window.matchMedia('(max-width: 767px)').matches) {
+      avanzar()
+      return
+    }
 
     if (!equipoActivo) {
       setError('Debes seleccionar un equipo primero')
@@ -152,12 +177,25 @@ export default function NuevoJugadorPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto space-y-6 max-md:space-y-4 max-md:pantalla-movil">
       {/* Header */}
       <div>
         <BotonVolver href="/plantilla" />
-        <h1 className="text-2xl font-bold text-gray-900">Nuevo Jugador</h1>
-        <p className="text-gray-500">Añade un jugador a tu plantilla</p>
+        <h1 className="text-2xl font-bold text-gray-900 max-md:text-xl">Nuevo Jugador</h1>
+        <p className="text-gray-500 max-md:hidden">Añade un jugador a tu plantilla</p>
+      </div>
+
+      {/* Progreso (solo móvil) */}
+      <div className="md:hidden" aria-label="Progreso">
+        <div className="flex items-baseline justify-between text-sm">
+          <span className="font-semibold">{PASOS[paso - 1]}</span>
+          <span className="tabular-nums text-muted-foreground">Paso {paso} de {PASOS.length}</span>
+        </div>
+        <div className="mt-2 flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={PASOS.length} aria-valuenow={paso}>
+          {PASOS.map((t, i) => (
+            <span key={t} className={`h-1.5 flex-1 rounded-full ${i < paso ? 'bg-primary' : 'bg-border'}`} />
+          ))}
+        </div>
       </div>
 
       {/* Error */}
@@ -169,18 +207,18 @@ export default function NuevoJugadorPage() {
       )}
 
       {/* Formulario */}
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-6 max-md:space-y-4">
         {/* Tipología */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-2">Tipología</h2>
-          <p className="text-sm text-gray-500 mb-4">Define si es plantilla oficial o cantera</p>
+        <div className={`bg-white rounded-xl border border-gray-200 p-6 max-md:p-4 ${paso === 1 ? '' : 'max-md:hidden'}`}>
+          <h2 className="text-lg font-semibold text-gray-900 mb-2 max-md:text-base">Tipología</h2>
+          <p className="text-sm text-gray-500 mb-4 max-md:hidden">Define si es plantilla oficial o cantera</p>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
             {TIPOS_ALTA_PLANTILLA.map((tipo) => (
               <button
                 key={tipo}
                 type="button"
                 onClick={() => handleChange('tipo_jugador', tipo)}
-                className={`px-3 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                className={`px-3 py-2 max-md:min-h-12 rounded-lg border text-sm font-medium transition-colors ${
                   formData.tipo_jugador === tipo
                     ? 'border-primary bg-primary/10 text-primary'
                     : 'border-gray-200 text-gray-600 hover:bg-gray-50'
@@ -193,10 +231,10 @@ export default function NuevoJugadorPage() {
         </div>
 
         {/* Datos básicos */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className={`bg-white rounded-xl border border-gray-200 p-6 max-md:p-4 ${paso === 1 ? '' : 'max-md:hidden'}`}>
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Datos básicos</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
+          <div className="grid grid-cols-2 gap-4 md:gap-6">
+            <div className="col-span-2 md:col-span-1">
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Nombre *
               </label>
@@ -204,12 +242,12 @@ export default function NuevoJugadorPage() {
                 type="text"
                 value={formData.nombre}
                 onChange={(e) => handleChange('nombre', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
                 placeholder="Ej: Juan"
                 required
               />
             </div>
-            <div>
+            <div className="col-span-2 md:col-span-1">
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Apellidos *
               </label>
@@ -217,7 +255,7 @@ export default function NuevoJugadorPage() {
                 type="text"
                 value={formData.apellidos}
                 onChange={(e) => handleChange('apellidos', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
                 placeholder="Ej: García López"
                 required
               />
@@ -230,7 +268,7 @@ export default function NuevoJugadorPage() {
                 type="date"
                 value={formData.fecha_nacimiento}
                 onChange={(e) => handleChange('fecha_nacimiento', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
               />
             </div>
             <div>
@@ -243,7 +281,7 @@ export default function NuevoJugadorPage() {
                 max="99"
                 value={formData.dorsal}
                 onChange={(e) => handleChange('dorsal', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
                 placeholder="Ej: 10"
               />
             </div>
@@ -251,7 +289,7 @@ export default function NuevoJugadorPage() {
         </div>
 
         {/* Posición */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className={`bg-white rounded-xl border border-gray-200 p-6 max-md:p-4 ${paso === 2 ? '' : 'max-md:hidden'}`}>
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Posición</h2>
 
           <div className="mb-6">
@@ -270,7 +308,7 @@ export default function NuevoJugadorPage() {
                         key={code}
                         type="button"
                         onClick={() => handleChange('posicion_principal', code)}
-                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                        className={`px-3 py-1.5 max-md:min-h-11 max-md:min-w-12 rounded-lg text-sm font-medium transition-all ${
                           formData.posicion_principal === code
                             ? 'text-white shadow-sm'
                             : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -301,7 +339,7 @@ export default function NuevoJugadorPage() {
                     key={code}
                     type="button"
                     onClick={() => handlePosicionSecundaria(code)}
-                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                    className={`px-3 py-1.5 max-md:min-h-11 max-md:min-w-12 rounded-lg text-sm font-medium transition-all ${
                       formData.posiciones_secundarias.includes(code)
                         ? 'text-white'
                         : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -320,7 +358,7 @@ export default function NuevoJugadorPage() {
         </div>
 
         {/* Identificación */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className={`bg-white rounded-xl border border-gray-200 p-6 max-md:p-4 ${paso === 2 ? '' : 'max-md:hidden'}`}>
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Pierna dominante</h2>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -329,7 +367,7 @@ export default function NuevoJugadorPage() {
             <select
               value={formData.pierna_dominante}
               onChange={(e) => handleChange('pierna_dominante', e.target.value)}
-              className="w-full max-w-xs px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none bg-white"
+              className="w-full max-w-xs px-3 py-2 max-md:min-h-12 max-md:max-w-none max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none bg-white"
             >
               <option value="derecha">Derecha</option>
               <option value="izquierda">Izquierda</option>
@@ -342,7 +380,7 @@ export default function NuevoJugadorPage() {
         </div>
 
         {/* Niveles */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className={`bg-white rounded-xl border border-gray-200 p-6 max-md:p-4 ${paso === 2 ? '' : 'max-md:hidden'}`}>
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Niveles (1-10)</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {[
@@ -363,7 +401,7 @@ export default function NuevoJugadorPage() {
                     max="10"
                     value={formData[key as keyof typeof formData] as number}
                     onChange={(e) => handleChange(key, parseInt(e.target.value))}
-                    className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary"
+                    className="flex-1 h-2 max-md:h-10 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary"
                   />
                   <span className="w-8 text-center font-bold text-primary">
                     {formData[key as keyof typeof formData]}
@@ -374,16 +412,40 @@ export default function NuevoJugadorPage() {
           </div>
         </div>
 
+        {/* Resumen (solo móvil, paso 3) */}
+        {paso === 3 && (
+          <div className="rounded-xl border border-gray-200 bg-white p-4 md:hidden">
+            <h2 className="mb-2 text-base font-semibold text-gray-900">Resumen</h2>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+              <dt className="text-gray-500">Jugador</dt>
+              <dd className="font-medium">{formData.nombre} {formData.apellidos}</dd>
+              <dt className="text-gray-500">Tipología</dt>
+              <dd>{TIPO_JUGADOR_LABELS[formData.tipo_jugador]}</dd>
+              <dt className="text-gray-500">Dorsal</dt>
+              <dd>{formData.dorsal || 'Sin asignar'}</dd>
+              <dt className="text-gray-500">Posición</dt>
+              <dd>
+                {formData.posicion_principal}
+                {formData.posiciones_secundarias.length > 0 && ` (+ ${formData.posiciones_secundarias.join(', ')})`}
+              </dd>
+              <dt className="text-gray-500">Niveles</dt>
+              <dd className="tabular-nums">
+                TEC {formData.nivel_tecnico} · TAC {formData.nivel_tactico} · FIS {formData.nivel_fisico} · MEN {formData.nivel_mental}
+              </dd>
+            </dl>
+          </div>
+        )}
+
         {/* Opciones */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className={`bg-white rounded-xl border border-gray-200 p-6 max-md:p-4 ${paso === 3 ? '' : 'max-md:hidden'}`}>
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Opciones</h2>
           <div className="space-y-4">
-            <label className="flex items-center gap-3 cursor-pointer">
+            <label className="flex items-center gap-3 cursor-pointer max-md:min-h-12">
               <input
                 type="checkbox"
                 checked={formData.es_capitan}
                 onChange={(e) => handleChange('es_capitan', e.target.checked)}
-                className="w-5 h-5 rounded border-gray-300 text-primary focus:ring-primary"
+                className="w-6 h-6 md:w-5 md:h-5 rounded border-gray-300 text-primary focus:ring-primary"
               />
               <div>
                 <span className="text-sm font-medium text-gray-900">Es capitán</span>
@@ -391,12 +453,12 @@ export default function NuevoJugadorPage() {
               </div>
             </label>
 
-            <label className="flex items-center gap-3 cursor-pointer">
+            <label className="flex items-center gap-3 cursor-pointer max-md:min-h-12">
               <input
                 type="checkbox"
                 checked={formData.es_convocable}
                 onChange={(e) => handleChange('es_convocable', e.target.checked)}
-                className="w-5 h-5 rounded border-gray-300 text-primary focus:ring-primary"
+                className="w-6 h-6 md:w-5 md:h-5 rounded border-gray-300 text-primary focus:ring-primary"
               />
               <div>
                 <span className="text-sm font-medium text-gray-900">Es convocable</span>
@@ -407,19 +469,48 @@ export default function NuevoJugadorPage() {
         </div>
 
         {/* Notas */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div className={`bg-white rounded-xl border border-gray-200 p-6 max-md:p-4 ${paso === 3 ? '' : 'max-md:hidden'}`}>
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Notas</h2>
           <textarea
             value={formData.notas}
             onChange={(e) => handleChange('notas', e.target.value)}
             rows={3}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none resize-none"
+            className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none resize-none"
             placeholder="Añade notas sobre el jugador..."
           />
         </div>
 
-        {/* Botones */}
-        <div className="flex justify-end gap-3">
+        {/* Botones: móvil por pasos, fijos abajo */}
+        <div className="acciones-fijas md:hidden">
+          {paso > 1 && (
+            <button
+              type="button"
+              onClick={retroceder}
+              className="rounded-[var(--radius)] border-[1.5px] border-gray-300 px-4 text-base font-semibold text-gray-700"
+            >
+              Atrás
+            </button>
+          )}
+          {paso < PASOS.length ? (
+            <button
+              type="button"
+              onClick={avanzar}
+              className="rounded-[var(--radius)] bg-primary px-4 text-base font-semibold text-white"
+            >
+              Siguiente
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-2 rounded-[var(--radius)] bg-primary px-4 text-base font-semibold text-white disabled:opacity-50"
+            >
+              {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Save className="h-5 w-5" />}
+              {saving ? 'Guardando...' : 'Crear jugador'}
+            </button>
+          )}
+        </div>
+        <div className="flex justify-end gap-3 max-md:hidden">
           <Link
             href="/plantilla"
             className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"

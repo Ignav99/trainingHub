@@ -40,6 +40,7 @@ import type { Sesion, Microciclo, Partido, Descanso, PaginatedResponse } from '@
 
 import { NextMatchBanner } from '@/components/dashboard/NextMatchBanner'
 import { HoyCabeceraCal } from '@/components/dashboard/HoyCabeceraCal'
+import { HoyMovil } from '@/components/dashboard/HoyMovil'
 import { useAppearance } from '@/lib/useAppearance'
 import { PorAspecto } from '@/components/appearance/PorAspecto'
 import { CalendarSection } from '@/components/dashboard/CalendarSection'
@@ -534,6 +535,14 @@ export default function DashboardPage() {
   })()
 
   const proximoPartido = resumen?.proximo_partido
+  const hoyStr = toLocalDateStr(now)
+  const sesionesHoy = useMemo(
+    () =>
+      sesionesTemporada
+        .filter((s) => String(s.fecha).slice(0, 10) === hoyStr && s.estado !== 'cancelada')
+        .sort((a, b) => String(a.hora ?? '').localeCompare(String(b.hora ?? ''))),
+    [sesionesTemporada, hoyStr]
+  )
 
   const accionesCal = (
     <>
@@ -577,13 +586,26 @@ export default function DashboardPage() {
       <LimiteError zona="la cabecera" resetKeys={[equipoId]}>
       <PorAspecto
         cal={
-          <HoyCabeceraCal
-            proximoPartido={proximoPartido}
-            ligaPosition={ligaPosition}
-            plantilla={plantilla}
-            loading={loading}
-            onShowDisponibilidad={() => setShowDisponibilidad(true)}
-          />
+          <>
+            <div className="hidden lg:block">
+              <HoyCabeceraCal
+                proximoPartido={proximoPartido}
+                ligaPosition={ligaPosition}
+                plantilla={plantilla}
+                loading={loading}
+                onShowDisponibilidad={() => setShowDisponibilidad(true)}
+              />
+            </div>
+            <HoyMovil
+              proximoPartido={proximoPartido}
+              ligaPosition={ligaPosition}
+              plantilla={plantilla}
+              loading={loading}
+              sesionesHoy={sesionesHoy}
+              descansoHoy={descansosAll.has(hoyStr)}
+              onShowDisponibilidad={() => setShowDisponibilidad(true)}
+            />
+          </>
         }
         resto={
         <NextMatchBanner
@@ -688,6 +710,38 @@ export default function DashboardPage() {
       />
       </LimiteError>
       </div>
+
+      {/* Acciones del calendario en móvil (en la barra se apilaban en varias filas) */}
+      {cal && (
+        <div className="grid gap-2 sm:hidden">
+          {!loading && sesionesBorrador > 0 && (
+            <Link href="/sesiones?estado=borrador" className="tarjeta-fila">
+              <AlertTriangle aria-hidden className="h-5 w-5 flex-none text-warning" />
+              <span className="min-w-0 flex-1 text-sm font-medium">
+                {sesionesBorrador} sesión{sesionesBorrador > 1 ? 'es' : ''} en borrador
+              </span>
+              <ArrowRight aria-hidden className="h-4 w-4 flex-none text-muted-foreground" />
+            </Link>
+          )}
+          <button
+            type="button"
+            className="tarjeta-fila text-left"
+            onClick={() => {
+              setMicroDateForm(getDefaultMicroRange())
+              setShowCreateMicro(true)
+            }}
+          >
+            <CalendarDays aria-hidden className="h-5 w-5 flex-none" />
+            <span className="min-w-0 flex-1 text-sm font-medium">Nuevo microciclo</span>
+            <ArrowRight aria-hidden className="h-4 w-4 flex-none text-muted-foreground" />
+          </button>
+          <Link href="/microciclos" className="tarjeta-fila">
+            <CalendarDays aria-hidden className="h-5 w-5 flex-none text-muted-foreground" />
+            <span className="min-w-0 flex-1 text-sm font-medium">Biblioteca de microciclos</span>
+            <ArrowRight aria-hidden className="h-4 w-4 flex-none text-muted-foreground" />
+          </Link>
+        </div>
+      )}
 
       {/* ============ Avisos (solo borradores) ============ */}
       {!cal && !loading && sesionesBorrador > 0 && (

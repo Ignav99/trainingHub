@@ -29,9 +29,9 @@ export function normalizeSesionPhase(phase: SesionPhaseLegacy | string): SesionP
   return 'definir'
 }
 
-const PHASES: { id: SesionPhase; label: string; hint: string; icon: LucideIcon }[] = [
+const PHASES: { id: SesionPhase; label: string; corto?: string; hint: string; icon: LucideIcon }[] = [
   { id: 'definir', label: 'Definir', hint: 'Fases, ABP, objetivo', icon: ClipboardList },
-  { id: 'convocatoria', label: 'Convocatoria', hint: 'Quién asiste', icon: UserCheck },
+  { id: 'convocatoria', label: 'Convocatoria', corto: 'Convocar', hint: 'Quién asiste', icon: UserCheck },
   { id: 'diseno', label: 'Diseño', hint: 'Tareas y material', icon: PenTool },
   { id: 'cierre', label: 'Cierre', hint: 'PDF, link y planificar', icon: Flag },
 ]
@@ -49,7 +49,7 @@ export function SesionPhaseNav({
   if (appearance === 'cal') {
     return (
       <nav className="w-full min-w-0" aria-label="Fases de la sesión">
-        <ol className="grid grid-cols-2 lg:grid-cols-4 border border-border bg-card divide-border [&>li]:border-border">
+        <ol className="grid grid-cols-4 md:grid-cols-2 lg:grid-cols-4 border border-border bg-card divide-border [&>li]:border-border">
           {PHASES.map((phase, idx) => {
             const active = value === phase.id
             const isDone = !!done?.[phase.id]
@@ -59,9 +59,10 @@ export function SesionPhaseNav({
                 key={phase.id}
                 className={cn(
                   'min-w-0 border-border',
-                  idx % 2 === 1 && 'border-l',
+                  idx > 0 && 'max-md:border-l',
+                  idx % 2 === 1 && 'md:border-l',
                   idx > 0 && 'lg:border-l',
-                  idx >= 2 && 'border-t lg:border-t-0'
+                  idx >= 2 && 'md:border-t lg:border-t-0'
                 )}
               >
                 <button
@@ -70,6 +71,7 @@ export function SesionPhaseNav({
                   aria-current={active ? 'step' : undefined}
                   className={cn(
                     'flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors',
+                    'max-md:min-h-14 max-md:flex-col max-md:justify-center max-md:gap-1 max-md:px-1 max-md:py-2 max-md:text-center',
                     'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                     active
                       ? 'bg-primary text-primary-foreground'
@@ -82,8 +84,9 @@ export function SesionPhaseNav({
                     {isDone && !active ? <Check className="h-4 w-4 text-success" /> : <Icon className="h-4 w-4" />}
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-sm font-semibold leading-tight">{phase.label}</span>
-                    <span className={cn('block cal-rotulo leading-tight', active ? 'opacity-80' : isDone ? 'text-success' : 'text-muted-foreground')}>
+                    <span className="block text-sm font-semibold leading-tight max-md:hidden">{phase.label}</span>
+                    <span className="block text-xs font-semibold leading-tight md:hidden">{phase.corto || phase.label}</span>
+                    <span className={cn('block cal-rotulo leading-tight max-md:hidden', active ? 'opacity-80' : isDone ? 'text-success' : 'text-muted-foreground')}>
                       {active ? 'En curso' : isDone ? 'Completado' : 'Pendiente'}
                     </span>
                   </span>

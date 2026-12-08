@@ -27,10 +27,10 @@ export function SelectorTemporadaClub() {
   const opciones = (data ?? []).filter((t) => !!t.nombre)
 
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <span className="cal-rotulo text-muted-foreground">Temporada</span>
+    <label className="flex min-w-0 flex-1 items-center gap-2 text-sm md:flex-none">
+      <span className="cal-rotulo text-muted-foreground max-md:sr-only">Temporada</span>
       <select
-        className="min-h-10 rounded-md border border-input bg-card px-3 text-sm"
+        className="min-h-11 min-w-0 flex-1 rounded-md border border-input bg-card px-3 text-base md:min-h-10 md:flex-none md:text-sm"
         value={temporada ?? 'todas'}
         onChange={(e) => setTemporada(e.target.value)}
         aria-label="Temporada del club"

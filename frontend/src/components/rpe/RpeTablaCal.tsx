@@ -103,7 +103,8 @@ export function RpeTablaCal({
   const toggle = 'font-semibold hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary'
 
   return (
-    <div className="cal-linea bg-card overflow-x-auto">
+    <>
+    <div className="cal-linea bg-card overflow-x-auto hidden md:block">
       <table className="w-full min-w-[900px] border-collapse text-sm">
         <thead>
           <tr className="border-b border-border">
@@ -286,5 +287,74 @@ export function RpeTablaCal({
         </tbody>
       </table>
     </div>
+    <ul className="md:hidden space-y-2" aria-label="Jugadores">
+      {data.map((item) => {
+        const w = wellnessMap.get(item.jugador_id)
+        const abierto = expandedRow === item.jugador_id
+        const nv = nivelDe(item.nivel_carga)
+        const nombre = `${item.nombre} ${item.apellidos}`.trim()
+        const wGen = w?.wellness_general_avg ?? null
+        const rpe = item.rpe_ultimo
+        const dato = (et: string, val: React.ReactNode, tono?: TonoBarra) => (
+          <div className="min-w-0">
+            <p className="text-[11px] leading-none text-muted-foreground">{et}</p>
+            <p className={`mt-1 text-base font-semibold tabular-nums ${tono === 'destructive' ? 'text-destructive' : ''}`}>{val}</p>
+          </div>
+        )
+        return (
+          <li key={item.jugador_id} className="cal-linea bg-card">
+            <button
+              type="button"
+              aria-expanded={abierto}
+              onClick={() => setExpandedRow(abierto ? null : item.jugador_id)}
+              className="flex w-full min-h-[44px] flex-col gap-3 p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <Ficha dorsal={item.dorsal ?? undefined} estado={nv.ficha} size="sm" label={nombre} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{nombre}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {item.posicion_principal}
+                    {w?.wellness_alerta ? ' · alerta wellness' : ''}
+                  </span>
+                </span>
+                {nv.texto && <Estado tipo={nv.tipo}>{nv.texto}</Estado>}
+                {abierto ? <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+              </span>
+              <span className="grid grid-cols-4 gap-2">
+                {dato('Aguda', item.carga_aguda.toFixed(0))}
+                {dato('ACWR', item.ratio_acwr != null ? item.ratio_acwr.toFixed(2) : '–', item.ratio_acwr != null && item.ratio_acwr > 1.5 ? 'destructive' : undefined)}
+                {dato('Wellness', wGen != null ? wGen.toFixed(1) : '–', wGen != null && wGen < 15 ? 'destructive' : undefined)}
+                {dato('RPE', rpe != null ? rpe.toFixed(1) : '–', rpe != null && rpe >= 8 ? 'destructive' : undefined)}
+              </span>
+            </button>
+            {abierto && (
+              <div className="border-t border-border">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 bg-sunken px-3 py-3 text-xs">
+                  <span><span className="text-muted-foreground">Crónica: </span><span className="font-semibold tabular-nums">{item.carga_cronica.toFixed(0)}</span></span>
+                  <span><span className="text-muted-foreground">Carga últ.: </span><span className="font-semibold tabular-nums">{item.carga_ua_ultimo != null ? Math.round(item.carga_ua_ultimo) : '–'} UA</span></span>
+                  {item.monotonia != null && <span><span className="text-muted-foreground">Monotonía: </span><span className="font-semibold tabular-nums">{item.monotonia.toFixed(1)}</span></span>}
+                  {item.strain != null && <span><span className="text-muted-foreground">Strain: </span><span className="font-semibold tabular-nums">{item.strain.toFixed(0)}</span></span>}
+                  <span><span className="text-muted-foreground">Wellness 7 d: </span><span className="font-semibold tabular-nums">{w?.wellness_7d_avg != null ? w.wellness_7d_avg.toFixed(1) : '–'}</span></span>
+                  <span><span className="text-muted-foreground">Últ. RPE: </span><span className="font-semibold">{item.rpe_ultimo_tipo === 'partido' ? 'partido' : item.rpe_ultimo_tipo ? 'sesión' : '–'}</span></span>
+                </div>
+                <div className="px-3 py-2">
+                  <button
+                    type="button"
+                    onClick={() => onVerGrafica(item.jugador_id)}
+                    className="objetivo-44 font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                  >
+                    Ver gráfica de carga
+                  </button>
+                </div>
+                <PlayerRpeCharts jugadorId={item.jugador_id} />
+                {renderRegistros(item.jugador_id)}
+              </div>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+    </>
   )
 }

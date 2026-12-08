@@ -115,6 +115,8 @@ export default function NuevaSesionPage() {
   const [step, setStep] = useState(0)
   const [attendanceData, setAttendanceData] = useState<PlayerAttendance[] | null>(null)
   const totalSteps = isAssisted ? 4 : 3
+  // Móvil: la configuración se reparte en 3 pantallas cortas (qué y cuándo · contenido · objetivos).
+  const [subPaso, setSubPaso] = useState<1 | 2 | 3>(1)
 
   // Form data
   const [formData, setFormData] = useState<SesionCreateData>({
@@ -631,10 +633,43 @@ export default function NuevaSesionPage() {
     : ['Configuración', 'Tareas', 'Convocatoria']
 
 
+  const SUBPASOS = ['Qué y cuándo', 'Contenido', 'Objetivos'] as const
+  const pasosMovil = isAssisted
+    ? [...SUBPASOS, 'Recomendación IA', 'Tareas', 'Convocatoria']
+    : [...SUBPASOS, 'Tareas', 'Convocatoria']
+  const pasoMovilIdx = step === 0 ? subPaso - 1 : step + 2
+  const esConvocatoria = (step === 2 && !isAssisted) || (step === 3 && isAssisted)
+  const esTareas = (step === 1 && !isAssisted) || (step === 2 && isAssisted)
+  const atrasMovil = () => {
+    if (step === 0) {
+      if (subPaso > 1) setSubPaso((subPaso - 1) as 1 | 2)
+      return
+    }
+    const prev = Math.max(0, step - 1)
+    if (prev === 0) setSubPaso(3)
+    setStep(prev)
+    void persistDraft(wizardStepToPaso(prev, isAssisted))
+  }
+  const siguienteMovil = () => {
+    if (step === 0 && subPaso < 3) {
+      if (subPaso === 1 && !canPersistDraft(formData)) {
+        setError('Pon un título de al menos 3 letras, la fecha y el match day.')
+        return
+      }
+      setError(null)
+      setSubPaso((subPaso + 1) as 2 | 3)
+      void persistDraft('definir')
+      window.scrollTo({ top: 0 })
+      return
+    }
+    handleNext()
+    window.scrollTo({ top: 0 })
+  }
+
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="max-w-4xl mx-auto max-md:pb-16">
       {/* Header */}
-      <div className="flex items-center gap-4 mb-6">
+      <div className="flex items-center gap-4 mb-6 max-md:hidden">
         <Link
           href="/sesiones"
           onClick={() => { void persistDraft() }}
@@ -661,8 +696,24 @@ export default function NuevaSesionPage() {
         </div>
       </div>
 
+      {/* Progreso en móvil: un segmento por pantalla */}
+      <div className="mb-4 md:hidden" aria-label={`Paso ${pasoMovilIdx + 1} de ${pasosMovil.length}`}>
+        <p className="mb-2 flex items-baseline justify-between gap-2 text-sm">
+          <span className="font-semibold">{pasosMovil[pasoMovilIdx]}</span>
+          <span className="tabular-nums text-muted-foreground">
+            {draftState === 'saving' ? 'Guardando… · ' : draftState === 'saved' ? 'Guardado · ' : draftState === 'error' ? 'Sin guardar · ' : ''}
+            Paso {pasoMovilIdx + 1} de {pasosMovil.length}
+          </span>
+        </p>
+        <div className="flex gap-1" aria-hidden="true">
+          {pasosMovil.map((_, i) => (
+            <div key={i} className={`h-1.5 flex-1 ${i <= pasoMovilIdx ? 'bg-primary' : 'bg-border'}`} />
+          ))}
+        </div>
+      </div>
+
       {/* Progress bar */}
-      <div className="mb-8">
+      <div className="mb-8 max-md:hidden">
         <div className="flex gap-2">
           {Array.from({ length: totalSteps }).map((_, i) => (
             <div
@@ -711,6 +762,7 @@ export default function NuevaSesionPage() {
             </div>
           )}
           <SesionDefinirForm
+            pasoMovil={subPaso}
             value={{
               titulo: formData.titulo,
               fecha: formData.fecha,
@@ -792,7 +844,7 @@ export default function NuevaSesionPage() {
 
       {/* Paso 1 assisted: Recomendación IA */}
       {step === 1 && isAssisted && (
-        <div className={cal ? 'cal-linea bg-card p-6 space-y-6' : 'bg-white rounded-xl border border-gray-200 p-6 space-y-6'}>
+        <div className={cal ? 'cal-linea bg-card p-6 space-y-6 max-md:p-4' : 'bg-white rounded-xl border border-gray-200 p-6 space-y-6'}>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2 text-primary">
                 <Zap className="h-5 w-5" />
@@ -893,7 +945,7 @@ export default function NuevaSesionPage() {
 
       {/* Tareas: step 1 normal / step 2 assisted */}
       {((step === 1 && !isAssisted) || (step === 2 && isAssisted)) && (
-        <div className={cal ? 'cal-linea bg-card p-6 space-y-6' : 'bg-white rounded-xl border border-gray-200 p-6 space-y-6'}>
+        <div className={cal ? 'cal-linea bg-card p-6 space-y-6 max-md:p-4' : 'bg-white rounded-xl border border-gray-200 p-6 space-y-6'}>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2 text-primary">
                 <Target className="h-5 w-5" />
@@ -923,7 +975,7 @@ export default function NuevaSesionPage() {
 
       {/* Convocatoria opcional: último paso */}
       {((step === 2 && !isAssisted) || (step === 3 && isAssisted)) && (
-        <div className={cal ? 'cal-linea bg-card p-6' : 'bg-white rounded-xl border border-gray-200 p-6'}>
+        <div className={cal ? 'cal-linea bg-card p-6 max-md:p-4' : 'bg-white rounded-xl border border-gray-200 p-6'}>
           <p className="text-sm text-gray-500 mb-4">
             Opcional: define quién asiste ahora, o salta y hazlo en el detalle de la sesión.
           </p>
@@ -949,9 +1001,46 @@ export default function NuevaSesionPage() {
         </div>
       )}
 
+      {/* Móvil: Atrás / Siguiente fijos abajo (en convocatoria manda AttendanceStep) */}
+      {!esConvocatoria && (
+        <div className="md:hidden">
+          <div className="acciones-fijas">
+            {(step > 0 || subPaso > 1) && (
+              <button
+                type="button"
+                data-compacto
+                onClick={atrasMovil}
+                className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius)] border border-border bg-card px-4 text-sm font-semibold"
+              >
+                Atrás
+              </button>
+            )}
+            {esTareas && (
+              <button
+                type="button"
+                onClick={() => handleSubmit(null)}
+                disabled={loading || !formData.titulo || !formData.fecha}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius)] border border-primary bg-card px-3 text-sm font-semibold text-primary disabled:opacity-50"
+              >
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                Crear ya
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={siguienteMovil}
+              disabled={loading || (step > 0 && !canGoNext())}
+              className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius)] bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              {step === 0 && subPaso < 3 ? `Siguiente: ${pasosMovil[subPaso]}` : 'Siguiente'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Navegación — oculta en convocatoria (AttendanceStep tiene sus botones) */}
-      {!((step === 2 && !isAssisted) || (step === 3 && isAssisted)) && (
-        <div className="flex justify-between mt-8 pt-6 border-t border-gray-200">
+      {!esConvocatoria && (
+        <div className="flex justify-between mt-8 pt-6 border-t border-gray-200 max-md:hidden">
           {step > 0 ? (
             <button
               type="button"

@@ -52,7 +52,36 @@ export function RivalesTablaCal({ rivales, onEdit, onDelete }: Props) {
   const hayCiudad = rivales.some((r) => r.ciudad?.trim())
   const hayEstadio = rivales.some((r) => r.estadio?.trim())
   return (
-    <div className="cal-linea bg-card overflow-x-auto">
+    <>
+    {/* Móvil: tarjetas (toda la tarjeta abre la ficha; editar/borrar con objetivo de 44 px) */}
+    <ul className="space-y-2 md:hidden">
+      {rivales.map((r) => {
+        const informe = tieneInforme(r)
+        return (
+          <li key={r.id} className="tarjeta-fila !p-0 !gap-0">
+            <Link href={`/rivales/${r.id}`} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-3">
+              <span className="flex h-8 w-8 flex-none items-center justify-center">
+                <TeamCrest src={r.escudo_url} name={r.nombre} size="md" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold text-foreground">{r.nombre}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {informe ? <Estado tipo="disponible">Con informe</Estado> : 'Sin informe'}
+                  {r.ciudad ? ` · ${r.ciudad}` : ''}
+                </span>
+              </span>
+            </Link>
+            <button type="button" onClick={() => onEdit(r)} aria-label={`Editar ${r.nombre}`} className="objetivo-44 flex-none text-muted-foreground">
+              <Edit3 aria-hidden="true" className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={() => onDelete(r.id)} aria-label={`Eliminar ${r.nombre}`} className="objetivo-44 mr-1 flex-none text-muted-foreground">
+              <Trash2 aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+    <div className="cal-linea bg-card overflow-x-auto max-md:hidden">
       <table className="w-full text-sm">
         <thead>
           <tr className="h-9 border-b border-border bg-sunken">
@@ -123,5 +152,6 @@ export function RivalesTablaCal({ rivales, onEdit, onDelete }: Props) {
         </tbody>
       </table>
     </div>
+    </>
   )
 }

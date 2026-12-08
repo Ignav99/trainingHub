@@ -39,9 +39,10 @@ function Accion({ j, equipoActivoId, onPedir }: { j: BaseJugadorItem; equipoActi
     )
   }
   return (
-    <Button size="sm" variant="outline" className="min-h-10" onClick={() => onPedir(j)}>
+    <Button size="sm" variant="outline" className="min-h-11 md:min-h-10" onClick={() => onPedir(j)} aria-label={`Pedir a ${nombreJugador(j)}`}>
       <Send className="mr-1.5 h-4 w-4" aria-hidden="true" />
-      Pedir para…
+      <span className="md:hidden">Pedir</span>
+      <span className="hidden md:inline">Pedir para…</span>
     </Button>
   )
 }
@@ -49,7 +50,7 @@ function Accion({ j, equipoActivoId, onPedir }: { j: BaseJugadorItem; equipoActi
 function Nombre({ j, abre }: { j: BaseJugadorItem; abre: boolean }) {
   const texto = nombreJugador(j)
   return abre ? (
-    <Link href={`/plantilla/${j.id}`} className="truncate font-semibold hover:underline">{texto}</Link>
+    <Link href={`/plantilla/${j.id}`} className="truncate font-semibold hover:underline max-md:flex max-md:min-h-11 max-md:items-center">{texto}</Link>
   ) : (
     <span className="truncate font-semibold">{texto}</span>
   )
@@ -101,11 +102,11 @@ export function BaseClubTabla({ jugadores, equipoActivoId, fichaLibre, onPedir }
       {/* Móvil: lista sin scroll horizontal */}
       <ul className="cal-linea bg-card md:hidden">
         {jugadores.map((j) => (
-          <li key={j.id} className="flex min-h-14 items-center gap-3 border-b border-border px-3 py-2 last:border-b-0">
+          <li key={j.id} className="flex min-h-16 items-center gap-3 border-b border-border px-3 py-2 last:border-b-0">
             <PlayerAvatar player={j} size="md" preferDorsalFallback />
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1"><Nombre j={j} abre={abre(j)} /><Disponibilidad disponible={j.disponible} /></p>
-              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <p className="flex items-center gap-2 text-xs text-muted-foreground max-md:-mt-2 max-md:pb-1">
                 <span>{j.posicion_principal ?? '–'}</span>
                 <Procedencia equipo={j.equipo} />
               </p>

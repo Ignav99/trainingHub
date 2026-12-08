@@ -42,7 +42,7 @@ export function categoriasForVariant(variant: TareaFichaVariant) {
 }
 
 const selectClass =
-  'flex h-10 w-full items-center rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70'
+  'flex h-10 max-md:h-12 w-full items-center rounded-md border border-input bg-background px-3 py-2 text-sm max-md:text-base ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70'
 
 export interface TareaFichaBodyProps {
   form: TareaCreatorData
@@ -65,6 +65,8 @@ export interface TareaFichaBodyProps {
   hideVolumen?: boolean
   /** Oculta el título (p. ej. ya va en la cabecera de sesión). */
   hideTitulo?: boolean
+  /** Móvil por pasos: 'datos' (tipo, título, desarrollo) o 'detalles' (resto). Sin valor: todo. */
+  parte?: 'datos' | 'detalles'
 }
 
 export default function TareaFichaBody({
@@ -84,7 +86,10 @@ export default function TareaFichaBody({
   hideDesarrolloReglas = false,
   hideVolumen = false,
   hideTitulo = false,
+  parte,
 }: TareaFichaBodyProps) {
+  const verDatos = parte !== 'detalles'
+  const verDetalles = parte !== 'datos'
   const categorias = categoriasForVariant(variant)
   const showFaseJuego = variant === 'campo' || variant === 'portero' || variant === 'all'
   const nombreCategoria = categorias.find((c) => c.codigo === form.categoria_id)?.nombre || ''
@@ -106,6 +111,7 @@ export default function TareaFichaBody({
 
   return (
     <div className="space-y-10">
+      {verDatos && (
       <section className="space-y-4">
         <h2 className="text-sm font-semibold text-primary">Tipo de tarea y metodología</h2>
         {!hideTitulo && (
@@ -262,7 +268,9 @@ export default function TareaFichaBody({
           </Field>
         )}
       </section>
+      )}
 
+      {verDetalles && (<>
       <section className="space-y-4">
         <h2 className="text-sm font-semibold text-primary">Objetivos tácticos y técnicos</h2>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
@@ -366,7 +374,7 @@ export default function TareaFichaBody({
                 disabled={readOnly}
                 onClick={() => toggleOrientacion(o.codigo)}
                 className={cn(
-                  'rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
+                  'rounded-lg border px-3 py-2 max-md:min-h-11 text-sm font-medium transition-colors',
                   active ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-muted',
                   readOnly && !active && 'opacity-50',
                   readOnly && 'cursor-default'
@@ -551,6 +559,7 @@ export default function TareaFichaBody({
           )}
         </div>
       </section>
+      </>)}
     </div>
   )
 }
@@ -606,7 +615,7 @@ function MaterialPicker({
               aria-pressed={active}
               onClick={() => toggle(m.codigo)}
               className={cn(
-                'rounded-md border px-3 py-2 text-sm font-medium',
+                'rounded-md border px-3 py-2 max-md:min-h-11 text-sm font-medium',
                 active ? 'border-primary bg-primary/10 text-primary' : 'hover:bg-muted',
                 readOnly && !active && 'opacity-50',
                 readOnly && 'cursor-default'

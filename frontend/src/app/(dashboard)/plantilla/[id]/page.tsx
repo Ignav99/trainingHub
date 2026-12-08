@@ -355,10 +355,10 @@ export default function JugadorDetailPage() {
   const opcionesEquipo = equipoActual
     ? listaEquipos
     : [{ id: jugador.equipo_id, nombre: nombreEquipo ?? 'Equipo actual', categoria: jugador.equipos?.categoria }, ...listaEquipos]
-  const caja = cal ? 'cal-linea bg-card p-6' : 'bg-white rounded-xl border border-gray-200 p-6 card-hover'
+  const caja = cal ? 'cal-linea bg-card p-6 max-md:p-4' : 'bg-white rounded-xl border border-gray-200 p-6 card-hover'
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 animate-fade-in [[data-banda=plegada]_&]:max-w-none">
+    <div className="max-w-6xl mx-auto space-y-6 max-md:space-y-0 max-md:pantalla-movil animate-fade-in [[data-banda=plegada]_&]:max-w-none">
       {/* Header */}
       {cal ? (
         <>
@@ -691,7 +691,7 @@ export default function JugadorDetailPage() {
                           ...formData,
                           [valueKey]: parseInt(e.target.value),
                         })}
-                        className="w-full"
+                        className="w-full max-md:h-10"
                       />
                       <div className="text-center font-bold text-primary tabular-nums">
                         {(formData[valueKey] as number) || 5}
@@ -775,7 +775,7 @@ export default function JugadorDetailPage() {
           {/* Posiciones — Campograma */}
           <div className={caja}>
             <h3 className="font-semibold text-gray-900 mb-4">Posiciones</h3>
-            <div className="flex flex-col sm:flex-row gap-4 items-start">
+            <div className="flex flex-row gap-4 items-start">
               <PositionPitchMap
                 principal={jugador.posicion_principal}
                 secundarias={jugador.posiciones_secundarias || []}
@@ -828,14 +828,14 @@ export default function JugadorDetailPage() {
             <div className={`${caja} space-y-4`}>
               <h3 className="font-semibold text-gray-900">Datos adicionales</h3>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
                   <input
                     type="text"
                     value={formData.nombre || ''}
                     onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                    className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
                   />
                 </div>
                 <div>
@@ -844,27 +844,27 @@ export default function JugadorDetailPage() {
                     type="text"
                     value={formData.apellidos || ''}
                     onChange={(e) => setFormData({ ...formData, apellidos: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                    className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
                   />
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <label className="block text-sm font-medium text-gray-700 mb-1">Apodo</label>
                   <input
                     type="text"
                     value={formData.apodo || ''}
                     onChange={(e) => setFormData({ ...formData, apodo: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                    className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
                     placeholder="Nombre preferente (opcional)"
                   />
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <label htmlFor="jugador-equipo" className="block text-sm font-medium text-gray-700 mb-1">Equipo</label>
                   <select
                     id="jugador-equipo"
                     value={formData.equipo_id || jugador.equipo_id}
                     disabled={esAjeno || opcionesEquipo.length < 2}
                     onChange={(e) => setFormData({ ...formData, equipo_id: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-transparent outline-none disabled:bg-gray-50 disabled:text-gray-600"
+                    className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-transparent outline-none disabled:bg-gray-50 disabled:text-gray-600"
                   >
                     {opcionesEquipo.map((eq) => (
                       <option key={eq.id} value={eq.id}>
@@ -888,7 +888,7 @@ export default function JugadorDetailPage() {
                     max={99}
                     value={formData.dorsal || ''}
                     onChange={(e) => setFormData({ ...formData, dorsal: parseInt(e.target.value) || undefined })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                    className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
                   />
                 </div>
                 <div>
@@ -897,7 +897,7 @@ export default function JugadorDetailPage() {
                     type="date"
                     value={formData.fecha_nacimiento || ''}
                     onChange={(e) => setFormData({ ...formData, fecha_nacimiento: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                    className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
                   />
                 </div>
                 <div>
@@ -905,7 +905,7 @@ export default function JugadorDetailPage() {
                   <select
                     value={formData.posicion_principal || ''}
                     onChange={(e) => setFormData({ ...formData, posicion_principal: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none bg-white"
+                    className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none bg-white"
                   >
                     {Object.entries(POSICIONES)
                       .sort((a, b) => a[1].orden - b[1].orden)
@@ -919,7 +919,7 @@ export default function JugadorDetailPage() {
                   <select
                     value={formData.pierna_dominante || 'derecha'}
                     onChange={(e) => setFormData({ ...formData, pierna_dominante: e.target.value as any })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none bg-white"
+                    className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none bg-white"
                   >
                     <option value="derecha">Derecha</option>
                     <option value="izquierda">Izquierda</option>
@@ -928,33 +928,33 @@ export default function JugadorDetailPage() {
                 </div>
               </div>
 
-              <div className="flex gap-4">
-                <label className="flex items-center gap-2">
+              <div className="flex flex-wrap gap-x-6 gap-y-1">
+                <label className="flex items-center gap-2 max-md:min-h-11">
                   <input
                     type="checkbox"
                     checked={formData.es_capitan || false}
                     onChange={(e) => setFormData({ ...formData, es_capitan: e.target.checked })}
-                    className="w-4 h-4 text-primary rounded focus:ring-primary"
+                    className="w-6 h-6 md:w-4 md:h-4 text-primary rounded focus:ring-primary"
                   />
                   <span className="text-sm">Capitán</span>
                 </label>
-                <label className="flex items-center gap-2">
+                <label className="flex items-center gap-2 max-md:min-h-11">
                   <input
                     type="checkbox"
                     checked={formData.es_convocable !== false}
                     onChange={(e) => setFormData({ ...formData, es_convocable: e.target.checked })}
-                    className="w-4 h-4 text-primary rounded focus:ring-primary"
+                    className="w-6 h-6 md:w-4 md:h-4 text-primary rounded focus:ring-primary"
                   />
                   <span className="text-sm">Convocable</span>
                 </label>
               </div>
 
-              <label className="flex items-start gap-2">
+              <label className="flex items-start gap-2 max-md:min-h-11">
                 <input
                   type="checkbox"
                   checked={formData.convocable_superior !== false}
                   onChange={(e) => setFormData({ ...formData, convocable_superior: e.target.checked })}
-                  className="mt-0.5 w-4 h-4 text-primary rounded focus:ring-primary"
+                  className="mt-0.5 w-6 h-6 md:w-4 md:h-4 text-primary rounded focus:ring-primary"
                 />
                 <span>
                   <span className="block text-sm">Convocable para categorías superiores</span>
@@ -970,7 +970,7 @@ export default function JugadorDetailPage() {
                   value={formData.notas || ''}
                   onChange={(e) => setFormData({ ...formData, notas: e.target.value })}
                   rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none resize-none"
+                  className="w-full px-3 py-2 max-md:min-h-12 max-md:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none resize-none"
                   placeholder="Notas sobre el jugador..."
                 />
               </div>
@@ -1004,6 +1004,7 @@ export default function JugadorDetailPage() {
           nutricion={<PlayerNutritionTab jugadorId={jugador.id} equipoId={equipoPermisos ?? jugador.equipo_id} equipoEscrituraId={equipoParaEscritura(jugador.equipo_id, esAjeno)} />}
         />
       )}
+      {isEditing && <div className="h-20 md:hidden" aria-hidden="true" />}
     </div>
   )
 }
@@ -1351,7 +1352,7 @@ function PositionPitchMap({ principal, secundarias }: { principal: string; secun
   ]
 
   return (
-    <div className="rounded-xl overflow-hidden border border-border flex-shrink-0" style={{ width: 180 }}>
+    <div className="rounded-xl overflow-hidden border border-border flex-shrink-0 max-md:!w-28" style={{ width: 180 }}>
       <svg viewBox="0 0 100 140" className="w-full">
         {/* Pitch background */}
         <rect x="0" y="0" width="100" height="140" fill="#2D5016" />

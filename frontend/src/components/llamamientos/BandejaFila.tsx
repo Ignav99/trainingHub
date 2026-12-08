@@ -54,7 +54,7 @@ export function BandejaFila({ llamamiento: l, lado, destacado, directivaResoluto
       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
         <EstadoLlamamiento estado={l.estado} className="text-sm" />
         {onConversacion && (
-          <Button size="sm" variant="ghost" className="min-h-10" onClick={() => onConversacion(l)}>
+          <Button size="sm" variant="ghost" className="min-h-11 md:min-h-10" onClick={() => onConversacion(l)}>
             <MessageSquare className="mr-1 h-4 w-4" aria-hidden />
             Conversación
           </Button>
@@ -64,7 +64,7 @@ export function BandejaFila({ llamamiento: l, lado, destacado, directivaResoluto
             key={a}
             size="sm"
             variant={a === 'aceptar' ? 'default' : 'outline'}
-            className="min-h-10"
+            className="min-h-11 md:min-h-10"
             onClick={() => onAccion(a, l)}
           >
             {etiquetaAccion(a, lado, l.estado)}

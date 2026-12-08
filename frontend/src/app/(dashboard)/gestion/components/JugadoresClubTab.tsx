@@ -25,7 +25,7 @@ import {
 } from '@/lib/controlClub'
 
 const LIMIT = 50
-const campo = 'min-h-10 rounded-md border border-input bg-card px-3 text-sm'
+const campo = 'min-h-11 rounded-md border border-input bg-card px-3 text-base md:min-h-10 md:text-sm'
 
 /** Mensaje en español según el código HTTP (403 sin permiso, 404 ruta ausente, 503 servidor). */
 function mensajeError(err: unknown, accion: string): string {
@@ -127,13 +127,13 @@ export default function JugadoresClubTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="relative min-w-[12rem] flex-1">
+      <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center">
+        <label className="relative col-span-2 min-w-0 md:min-w-[12rem] md:flex-1">
           <span className="sr-only">Buscar jugador</span>
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <input className={`${campo} w-full pl-9`} placeholder="Buscar por nombre" value={texto} onChange={(e) => setTexto(e.target.value)} />
         </label>
-        <select aria-label="Equipo" className={campo} value={equipoId} onChange={(e) => setEquipoId(e.target.value)}>
+        <select aria-label="Equipo" className={`${campo} col-span-2 md:col-span-1`} value={equipoId} onChange={(e) => setEquipoId(e.target.value)}>
           <option value="">Todos los equipos</option>
           {(equipos ?? []).map((e) => (
             <option key={e.id} value={e.id}>{e.nombre}{e.activo ? '' : ' (cerrado)'}</option>
@@ -147,7 +147,7 @@ export default function JugadoresClubTab() {
           <option value="">Cualquier estado</option>
           {ESTADOS.map((s) => <option key={s} value={s}>{ESTADO_JUGADOR_TEXTO[s]}</option>)}
         </select>
-        <Button variant="outline" className="min-h-10" onClick={exportar} disabled={exportando || !data?.total}>
+        <Button variant="outline" className="col-span-2 min-h-11 md:col-span-1 md:min-h-10" onClick={exportar} disabled={exportando || !data?.total}>
           {exportando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="mr-2 h-4 w-4" aria-hidden="true" />}
           Exportar CSV
         </Button>
@@ -220,9 +220,9 @@ export default function JugadoresClubTab() {
 
           {totalPaginas > 1 && (
             <div className="flex items-center justify-center gap-2">
-              <Button variant="outline" className="min-h-10" disabled={page === 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Anterior</Button>
+              <Button variant="outline" className="min-h-11" disabled={page === 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Anterior</Button>
               <span className="text-sm tabular-nums text-muted-foreground">Página {page} de {totalPaginas}</span>
-              <Button variant="outline" className="min-h-10" disabled={page >= totalPaginas} onClick={() => setPage((p) => p + 1)}>Siguiente</Button>
+              <Button variant="outline" className="min-h-11" disabled={page >= totalPaginas} onClick={() => setPage((p) => p + 1)}>Siguiente</Button>
             </div>
           )}
         </>

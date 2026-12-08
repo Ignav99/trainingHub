@@ -94,15 +94,15 @@ export default function LoginPage() {
             type="button"
             onClick={() => setShowPassword(!showPassword)}
             aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 grid h-9 w-9 place-items-center rounded-lg text-[#9AA0BF] hover:bg-[#EEF1FF] hover:text-[#3346E0] transition-colors"
+            className="absolute right-0.5 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center rounded-lg text-[#9AA0BF] hover:bg-[#EEF1FF] hover:text-[#3346E0] transition-colors"
           >
             {showPassword ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
           </button>
         </div>
       </div>
 
-      <label className="flex w-fit cursor-pointer select-none items-center gap-2.5 text-[14px] text-[#5A618C]">
-        <input type="checkbox" className="h-4 w-4 rounded border-[#C3CAEB] accent-[#3346E0]" />
+      <label className="flex min-h-[44px] w-fit cursor-pointer select-none items-center gap-2.5 text-[14px] text-[#5A618C]">
+        <input type="checkbox" className="h-5 w-5 rounded border-[#C3CAEB] accent-[#3346E0]" />
         Recordarme en este dispositivo
       </label>
 

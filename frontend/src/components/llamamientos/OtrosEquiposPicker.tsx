@@ -139,7 +139,7 @@ export function OtrosEquiposPicker({
         <span className="sr-only">Buscar jugador de otro equipo</span>
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <input
-          className="min-h-10 w-full rounded-md border border-input bg-card pl-9 pr-3 text-sm"
+          className="min-h-11 w-full rounded-md border border-input bg-card pl-9 pr-3 text-base md:min-h-10 md:text-sm"
           placeholder="Buscar por nombre"
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
@@ -230,7 +230,7 @@ function Fila({
 }) {
   const j = c.jugador
   return (
-    <li className={cn('flex min-h-11 items-center gap-3 border-b border-border px-1 py-1.5', seleccionado && 'bg-sunken')}>
+    <li className={cn('flex min-h-14 items-center gap-3 border-b border-border px-1 py-1.5 md:min-h-11', seleccionado && 'bg-sunken')}>
       <PlayerAvatar player={j} size="sm" preferDorsalFallback />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1 text-sm font-medium">
@@ -250,7 +250,7 @@ function Fila({
         </p>
       </div>
       {c.grupo === 'convocable' && modo === 'anadir' && (
-        <Button size="sm" variant="outline" className="min-h-10" disabled={ocupado} onClick={() => onElegir(j)}>
+        <Button size="sm" variant="outline" className="min-h-11 md:min-h-10" disabled={ocupado} onClick={() => onElegir(j)}>
           <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
           Añadir
         </Button>
@@ -265,7 +265,7 @@ function Fila({
             disabled={ocupado}
             onClick={() => onElegir(j)}
             className={cn(
-              'flex h-10 w-10 flex-none items-center justify-center rounded-[2px] border disabled:opacity-50',
+              'flex h-11 w-11 flex-none items-center justify-center rounded-[2px] border disabled:opacity-50',
               seleccionado ? 'border-primary bg-primary text-primary-foreground' : 'border-input',
             )}
           >
@@ -275,7 +275,7 @@ function Fila({
       )}
       {c.grupo === 'pendiente' && <EstadoLlamamiento estado="pendiente" className="text-xs" />}
       {c.grupo === 'pedir' && (
-        <Button size="sm" variant="outline" className="min-h-10" onClick={onPedir}>
+        <Button size="sm" variant="outline" className="min-h-11 md:min-h-10" onClick={onPedir}>
           <Send className="mr-1 h-4 w-4" aria-hidden="true" />
           Pedir
         </Button>

@@ -113,7 +113,7 @@ export function VistaDirecta({ conversacionId, titulo }: { conversacionId: strin
         <div ref={fin} />
       </div>
       <form
-        className="flex items-end gap-2 border-t border-border p-3"
+        className="flex items-end gap-2 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         onSubmit={(e) => {
           e.preventDefault()
           void enviar()
@@ -133,9 +133,9 @@ export function VistaDirecta({ conversacionId, titulo }: { conversacionId: strin
           rows={1}
           maxLength={MAX_CARACTERES}
           placeholder="Escribe un mensaje…"
-          className="min-h-11 flex-1 resize-none border border-input bg-background px-3 py-2 text-sm"
+          className="min-h-11 flex-1 resize-none border border-input bg-background px-3 py-2 text-base md:text-sm"
         />
-        <Button type="submit" size="icon" className="h-11 w-11" disabled={enviando || !texto.trim()} aria-label="Enviar">
+        <Button type="submit" size="icon" className="h-11 w-11 flex-none" disabled={enviando || !texto.trim()} aria-label="Enviar">
           <Send className="h-4 w-4" />
         </Button>
       </form>

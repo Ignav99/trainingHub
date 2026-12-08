@@ -6,6 +6,7 @@ import { Plus, Loader2, Trophy } from 'lucide-react'
 import { toast } from 'sonner'
 import { clubAdminApi } from '@/lib/api/clubAdmin'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { puedeCerrarTemporada } from '@/lib/roles'
 import { useAuthStore } from '@/stores/authStore'
 import type { ClubEquipo } from './types'
@@ -78,52 +79,52 @@ export default function TeamsTab() {
         </h3>
         <button
           onClick={() => setShowCreate(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors"
+          className="flex min-h-11 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-700"
         >
           <Plus className="h-4 w-4" />
           Crear equipo
         </button>
       </div>
 
-      {/* Create form */}
-      {showCreate && (
-        <div className="bg-white rounded-xl border p-4 space-y-3">
-          <input
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Nombre del equipo"
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-            autoFocus
-          />
-          <div className="grid grid-cols-2 gap-3">
+      <Dialog open={showCreate} onOpenChange={setShowCreate}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Crear equipo</DialogTitle>
+            <DialogDescription>Añade un equipo a la temporada del club.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <input
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Nombre del equipo"
+              aria-label="Nombre del equipo"
+              className="min-h-12 w-full rounded-lg border bg-card px-3 text-base outline-none focus:ring-2 focus:ring-blue-500 md:min-h-11 md:text-sm"
+              autoFocus
+            />
             <input
               value={newCat}
               onChange={(e) => setNewCat(e.target.value)}
-              placeholder="Categoria (ej: Cadete A)"
-              className="border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+              placeholder="Categoría (ej: Cadete A)"
+              aria-label="Categoría"
+              className="min-h-12 w-full rounded-lg border bg-card px-3 text-base outline-none focus:ring-2 focus:ring-blue-500 md:min-h-11 md:text-sm"
             />
             <input
               value={newTemp}
               onChange={(e) => setNewTemp(e.target.value)}
               placeholder="Temporada (ej: 2025-26)"
-              className="border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+              aria-label="Temporada"
+              className="min-h-12 w-full rounded-lg border bg-card px-3 text-base outline-none focus:ring-2 focus:ring-blue-500 md:min-h-11 md:text-sm"
             />
           </div>
-          <div className="flex gap-2 justify-end">
-            <button onClick={() => setShowCreate(false)} className="px-3 py-1.5 text-sm text-gray-600 hover:text-gray-900">
-              Cancelar
-            </button>
-            <button
-              onClick={handleCreate}
-              disabled={creating || !newName.trim()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
-            >
-              {creating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Crear
-            </button>
-          </div>
-        </div>
-      )}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" className="min-h-11" onClick={() => setShowCreate(false)}>Cancelar</Button>
+            <Button className="min-h-11" onClick={handleCreate} disabled={creating || !newName.trim()}>
+              {creating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Crear equipo
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Team cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -149,7 +150,7 @@ export default function TeamsTab() {
             </Link>
             {eq.activo && puedeCerrar && (
               <div className="border-t border-border p-2">
-                <Button variant="ghost" className="min-h-10 w-full" onClick={() => setCerrando(eq)}>
+                <Button variant="ghost" className="min-h-11 w-full" onClick={() => setCerrando(eq)}>
                   Cerrar temporada…
                 </Button>
               </div>
