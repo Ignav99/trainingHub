@@ -92,6 +92,8 @@ describe('cableado de invitados externos', () => {
     const cal = leer('components/sesiones/ConvocatoriaSesionCal.tsx')
     assert.match(cal, /Añadir invitado/)
     assert.doesNotMatch(cal, /Jugador manual/)
-    assert.match(cal, /InvitadosExternosLista/)
+    // Los invitados salen dentro de su grupo de posición, con botón para quitarlos
+    assert.match(cal, /invitadosPorPos/)
+    assert.match(cal, /onQuitarInvitado/)
   })
 })

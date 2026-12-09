@@ -521,7 +521,11 @@ export default function PlantillaPage() {
   const { equipos, equipoActivo, setEquipoActivo, loadEquipos, isLoading: equiposLoading } = useEquipoStore()
   const user = useAuthStore((s) => s.user)
   // El selector global del menú lateral no se muestra a la directiva; ahí se conserva uno compacto.
-  const mostrarSelectorEquipo = equipos.length > 1 && (isClubAdminRole(user?.rol) || isSuperadminRole(user?.rol))
+  const esAdminClub = isClubAdminRole(user?.rol) || isSuperadminRole(user?.rol)
+  // El entrenador crea solo en su equipo; la directiva crea en otros equipos desde Gestión.
+  const hrefNuevoJugador = esAdminClub ? '/gestion?tab=equipos' : '/plantilla/nuevo'
+  const etiquetaNuevoJugador = esAdminClub ? 'Crear en Gestión' : 'Nuevo jugador'
+  const mostrarSelectorEquipo = equipos.length > 1 && esAdminClub
   const [masOpen, setMasOpen] = useState(false)
 
   // Búsqueda instantánea (sin filtros de posición/estado — la plantilla es pequeña, no hace falta)
@@ -749,11 +753,11 @@ export default function PlantillaPage() {
             Base del club
           </Link>
           <Link
-            href="/plantilla/nuevo"
+            href={hrefNuevoJugador}
             className={`max-md:hidden inline-flex h-10 items-center gap-2 rounded-[var(--radius)] bg-primary px-3 text-sm font-medium text-white transition-colors hover:bg-primary/90 ${!equipoActivo ? 'pointer-events-none opacity-50' : ''}`}
           >
             <Plus className="h-4 w-4" />
-            Nuevo jugador
+            {etiquetaNuevoJugador}
           </Link>
           <div className="relative">
             <button
@@ -840,11 +844,11 @@ export default function PlantillaPage() {
           action={
             !busquedaLower ? (
               <Link
-                href="/plantilla/nuevo"
+                href={hrefNuevoJugador}
                 className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90"
               >
                 <Plus className="h-4 w-4" />
-                Agregar jugador
+                {etiquetaNuevoJugador}
               </Link>
             ) : undefined
           }
@@ -901,11 +905,11 @@ export default function PlantillaPage() {
       {!loading && !error && (
         <div className="acciones-fijas md:hidden">
           <Link
-            href="/plantilla/nuevo"
+            href={hrefNuevoJugador}
             className={`inline-flex items-center justify-center gap-2 rounded-[var(--radius)] bg-primary px-4 text-base font-semibold text-white ${!equipoActivo ? 'pointer-events-none opacity-50' : ''}`}
           >
             <Plus className="h-5 w-5" />
-            Nuevo jugador
+            {etiquetaNuevoJugador}
           </Link>
         </div>
       )}

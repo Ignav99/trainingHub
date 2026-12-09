@@ -14,7 +14,6 @@ import {
   resolveTipoJugador,
   suggestAttendanceFromDisponibilidad,
 } from '@/lib/jugadorTipo'
-import { InvitadosExternosLista } from '@/components/sesiones/InvitadosExternosLista'
 import type {
   CargaJugador,
   EntrenamientoMargen,
@@ -51,6 +50,8 @@ interface Props {
   onManual: () => void
   /** Invitados externos de la sesión (sin ficha). */
   invitadosExternos?: InvitadoExterno[]
+  /** Invitados de la sesión por grupo de posición: salen dentro de su grupo, con el resto de jugadores. */
+  invitadosPorPos?: Record<string, InvitadoExterno[]>
   quitandoInvitado?: string | null
   onQuitarInvitado?: (id: string) => void
   /** Equipo de origen de un jugador de otro equipo del club (escudo del club + nombre). */
@@ -96,6 +97,7 @@ export function ConvocatoriaSesionCal({
   onManual,
   procedenciaDe,
   invitadosExternos = [],
+  invitadosPorPos = {},
   quitandoInvitado = null,
   onQuitarInvitado = () => {},
 }: Props) {
@@ -257,6 +259,30 @@ export function ConvocatoriaSesionCal({
                 </li>
               )
             })}
+            {(invitadosPorPos[pos] ?? []).map((inv) => (
+              <li key={inv.id} className="flex min-h-[44px] items-center gap-3 py-1.5">
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full border-[1.5px] border-dashed border-line text-xs font-semibold text-muted-foreground" aria-hidden="true">
+                  {inv.nombre.trim().charAt(0).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold leading-tight">{inv.nombre}</span>
+                  <span className="cal-rotulo text-xs text-muted-foreground">presente · sesión</span>
+                </span>
+                <span className="inline-flex flex-none items-center rounded-none border-[1.5px] border-line px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Invitado
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onQuitarInvitado(inv.id)}
+                  disabled={quitandoInvitado === inv.id}
+                  title="Quitar invitado"
+                  className="objetivo-44 flex-none rounded-[var(--radius)] text-muted-foreground transition-colors duration-rapido hover:bg-sunken hover:text-destructive disabled:opacity-50"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                  <span className="sr-only">Quitar a {inv.nombre} de la sesión</span>
+                </button>
+              </li>
+            ))}
           </ul>
         </section>
       ))}
@@ -290,8 +316,6 @@ export function ConvocatoriaSesionCal({
           </ul>
         </section>
       )}
-
-      <InvitadosExternosLista invitados={invitadosExternos} quitando={quitandoInvitado} onQuitar={onQuitarInvitado} />
 
       {baseClub}
 
