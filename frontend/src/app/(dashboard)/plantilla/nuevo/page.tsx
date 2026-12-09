@@ -3,6 +3,9 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import { useAuthStore } from '@/stores/authStore'
+import { isClubAdminRole, isSuperadminRole } from '@/lib/roles'
 import {
   ArrowLeft,
   Save,
@@ -23,7 +26,14 @@ const PASOS = ['Datos básicos', 'Posición y nivel', 'Confirmar']
 
 export default function NuevoJugadorPage() {
   const router = useRouter()
-  const { equipos, equipoActivo, loadEquipos, isLoading } = useEquipoStore()
+  const { equipos, equipoActivo: equipoDeTrabajo, loadEquipos, isLoading } = useEquipoStore()
+  const user = useAuthStore((st) => st.user)
+  const searchParams = useSearchParams()
+  // Un entrenador crea jugadores solo en SU equipo. Crear en otro equipo lo hace la directiva desde
+  // Gestión → Equipos (el equipo llega en ?equipo=).
+  const esAdminClub = isClubAdminRole(user?.rol) || isSuperadminRole(user?.rol)
+  const equipoParam = searchParams.get('equipo')
+  const equipoActivo = esAdminClub ? (equipos.find((e) => e.id === equipoParam) ?? null) : equipoDeTrabajo
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paso, setPaso] = useState(1)
@@ -61,12 +71,14 @@ export default function NuevoJugadorPage() {
     return (
       <div className="max-w-4xl mx-auto text-center py-12">
         <Users className="h-12 w-12 text-amber-500 mx-auto mb-4" />
-        <h2 className="text-lg font-medium text-gray-900 mb-2">Selecciona un equipo primero</h2>
+        <h2 className="text-lg font-medium text-gray-900 mb-2">{esAdminClub ? 'Elige el equipo en Gestión' : 'Selecciona un equipo primero'}</h2>
         <p className="text-gray-500 mb-4">
-          Debes seleccionar un equipo en la página de plantilla antes de añadir jugadores
+          {esAdminClub
+            ? 'Los jugadores de otros equipos se crean desde Gestión → Equipos, entrando en el equipo donde van.'
+            : 'Debes seleccionar un equipo en la página de plantilla antes de añadir jugadores'}
         </p>
         <Link
-          href="/plantilla"
+          href={esAdminClub ? '/gestion?tab=equipos' : '/plantilla'}
           className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -207,6 +219,11 @@ export default function NuevoJugadorPage() {
       )}
 
       {/* Formulario */}
+      <p className="mb-3 text-sm text-muted-foreground">
+        Se crea en <span className="font-semibold text-foreground">{equipoActivo.nombre}</span>
+        {!esAdminClub && ' — tu equipo'}
+      </p>
+
       <form onSubmit={handleSubmit} className="space-y-6 max-md:space-y-4">
         {/* Tipología */}
         <div className={`bg-white rounded-xl border border-gray-200 p-6 max-md:p-4 ${paso === 1 ? '' : 'max-md:hidden'}`}>

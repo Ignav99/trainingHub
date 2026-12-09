@@ -68,7 +68,7 @@ import type { BaseJugadorItem } from '@/lib/llamamientos'
 import { sesionesApi, SesionUpdateData } from '@/lib/api/sesiones'
 import { isPartialParticipation } from '@/lib/participacionSesion'
 import { microciclosApi } from '@/lib/api/microciclos'
-import { jugadoresApi } from '@/lib/api/jugadores'
+import { jugadoresApi, POSICIONES } from '@/lib/api/jugadores'
 import {
   Sesion,
   SesionTarea,
@@ -1130,6 +1130,10 @@ export default function SesionDetailPage() {
   }
 
   const handleQuickAddGuest = async () => {
+    if (!quickAddForm.posicion) {
+      toast.error('Elige la posición del invitado')
+      return
+    }
     const datos = prepararInvitado(quickAddForm.nombre, quickAddForm.posicion)
     if (!datos.ok) {
       toast.error(datos.error)
@@ -1312,9 +1316,18 @@ export default function SesionDetailPage() {
     return acc
   }, {} as Record<string, Jugador[]>)
 
-  const sortedPositions = Object.keys(jugadoresByPosition).sort(
+  // Los invitados de la sesión van en su grupo de posición, junto al resto de jugadores.
+  const invitadosPorPos = invitadosExternos.reduce((acc, i) => {
+    const pos = i.posicion && POSITION_ORDER[i.posicion] !== undefined ? i.posicion : 'Otro'
+    if (!acc[pos]) acc[pos] = []
+    acc[pos].push(i)
+    return acc
+  }, {} as Record<string, InvitadoExterno[]>)
+  const sortedPositions = Array.from(new Set(Object.keys(jugadoresByPosition).concat(Object.keys(invitadosPorPos)))).sort(
     (a, b) => (POSITION_ORDER[a] ?? 99) - (POSITION_ORDER[b] ?? 99)
   )
+  // Los invitados siempre vienen: cuentan como convocados y en la sesión.
+  const nInvitados = invitadosExternos.length
 
   return (
     <div className="max-w-5xl mx-auto animate-fade-in min-w-0 max-md:pb-16 [html[data-appearance=cal]_&]:max-w-6xl [[data-banda=plegada]_&]:max-w-none">
@@ -1332,7 +1345,7 @@ export default function SesionDetailPage() {
             minutos={totalDuration || sesion.duracion_total || 0}
             minutosEfectivos={totalEfectivo}
             tareas={allTareas.length + bloquesResueltos.filter((b) => b.tipo === 'partido_condicionado').length}
-            jugadores={enSesionCount}
+            jugadores={enSesionCount + nInvitados}
             autoSaving={autoSaving}
             previewingPdf={previewingPdf}
             generatingPdf={generatingPdf}
@@ -1734,14 +1747,14 @@ export default function SesionDetailPage() {
             className="sticky top-[calc(3rem+env(safe-area-inset-top))] z-20 -mx-4 flex items-center gap-x-3 gap-y-0.5 overflow-hidden border-y border-border bg-card px-4 py-2 text-sm tabular-nums md:hidden"
             role="status"
           >
-            <span className="font-semibold">{presentesCount} convocados</span>
+            <span className="font-semibold">{presentesCount + nInvitados} convocados</span>
             <span className="text-muted-foreground">·</span>
             <span className={jugadoresEnConvocatoria.length - presentesCount > 0 ? 'font-semibold text-destructive' : 'text-muted-foreground'}>
               {jugadoresEnConvocatoria.length - presentesCount} ausentes
             </span>
             <span className="text-muted-foreground">·</span>
             <span className="truncate text-muted-foreground">
-              {enSesionCount} en sesión{margenMap.size > 0 ? ` · ${margenMap.size} margen` : ''}
+              {enSesionCount + nInvitados} en sesión{margenMap.size > 0 ? ` · ${margenMap.size} margen` : ''}
             </span>
           </div>
           <Card>
@@ -1870,7 +1883,8 @@ export default function SesionDetailPage() {
                 <PorAspecto
                   cal={
                     <ConvocatoriaSesionCal
-                      grupos={sortedPositions.map((pos) => ({ pos, jugadores: jugadoresByPosition[pos] }))}
+                      grupos={sortedPositions.map((pos) => ({ pos, jugadores: jugadoresByPosition[pos] ?? [] }))}
+                      invitadosPorPos={invitadosPorPos}
                       asistencias={asistencias}
                       cargaMap={cargaMap}
                       margenMap={margenMap}
@@ -1897,7 +1911,7 @@ export default function SesionDetailPage() {
                     <div key={pos}>
                       <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">{pos}</h4>
                       <div className="space-y-1">
-                        {jugadoresByPosition[pos].map((jugador) => {
+                        {(jugadoresByPosition[pos] ?? []).map((jugador) => {
                           const asistencia = asistencias.get(jugador.id)
                           const suggestion = !asistencia ? suggestAttendanceFromDisponibilidad(jugador) : null
                           const presente = asistencia?.presente ?? suggestion?.presente ?? true
@@ -2295,14 +2309,18 @@ export default function SesionDetailPage() {
               />
             </div>
             <div>
-              <label htmlFor="invitado-posicion" className="text-sm font-medium mb-1 block">Posición (opcional)</label>
-              <Input
+              <label htmlFor="invitado-posicion" className="text-sm font-medium mb-1 block">Posición *</label>
+              <select
                 id="invitado-posicion"
                 value={quickAddForm.posicion}
-                maxLength={40}
                 onChange={(e) => setQuickAddForm((f) => ({ ...f, posicion: e.target.value }))}
-                placeholder="Ej. Portero, Lateral, Delantero"
-              />
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
+              >
+                <option value="">Elige una posición</option>
+                {Object.entries(POSICIONES).map(([codigo, meta]) => (
+                  <option key={codigo} value={codigo}>{codigo} · {meta.nombre}</option>
+                ))}
+              </select>
             </div>
           </form>
 
@@ -2313,7 +2331,7 @@ export default function SesionDetailPage() {
             <Button
               type="submit"
               form="form-invitado-externo"
-              disabled={addingInvitado || !quickAddForm.nombre.trim()}
+              disabled={addingInvitado || !quickAddForm.nombre.trim() || !quickAddForm.posicion}
             >
               {addingInvitado ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Plus className="h-4 w-4 mr-1" />}
               Añadir

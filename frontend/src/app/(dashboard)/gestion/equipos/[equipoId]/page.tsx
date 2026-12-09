@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import useSWR from 'swr'
@@ -57,7 +58,15 @@ export default function EquipoDetallePage() {
       <div className="bg-white border-b px-4 sm:px-6 py-4">
         <div className="max-w-7xl [[data-banda=plegada]_&]:max-w-none mx-auto">
           <BotonVolver href="/gestion?tab=equipos" etiqueta="Equipos" className="mb-1" />
-          <h1 className="text-2xl font-bold">{equipo.nombre}</h1>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-2xl font-bold">{equipo.nombre}</h1>
+            <Link
+              href={`/plantilla/nuevo?equipo=${equipo.id}`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-white hover:bg-primary/90"
+            >
+              Nuevo jugador en este equipo
+            </Link>
+          </div>
           {equipo.categoria && (
             <p className="text-sm text-muted-foreground">
               {equipo.categoria}{equipo.temporada ? ` · ${equipo.temporada}` : ''}
