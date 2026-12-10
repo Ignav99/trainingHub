@@ -1279,44 +1279,116 @@ def batch_update_tareas(
     batch: SesionTareasBatchUpdate,
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
-    """Reemplaza todas las tareas de una sesion (preserving formations). Recalcula duracion_total."""
+    """Guarda las tareas de la sesión sin riesgo de perder ninguna.
+
+    Nunca se borra "todo y se reinserta": cada tarea del payload actualiza la fila que ya existe
+    (misma tarea y fase) o se inserta nueva; solo se borran las de ``quitar_tarea_ids``. Lo que
+    la sesión ya tenía y el cliente no conocía (datos viejos en otra pestaña o en caché) se
+    conserva, al final. Recalcula duracion_total.
+    """
     exigir_recurso(get_supabase(), auth, "sesion", sesion_id)
     supabase = get_supabase()
 
-    # Verificar sesion
     existing = supabase.table("sesiones").select("id").eq(
         "id", str(sesion_id)
     ).maybe_single().execute()
     if not existing or not existing.data:
         raise HTTPException(status_code=404, detail="Sesion no encontrada")
 
-    # Save existing formations before delete (keyed by tarea_id)
-    old_tareas = supabase.table("sesion_tareas").select(
-        "tarea_id, formacion_equipos"
-    ).eq("sesion_id", str(sesion_id)).execute()
-    formaciones_map = {}
-    for ot in (old_tareas.data or []):
-        if ot.get("formacion_equipos"):
-            formaciones_map[ot["tarea_id"]] = ot["formacion_equipos"]
+    old_rows = (
+        supabase.table("sesion_tareas").select("id, tarea_id, fase_sesion, orden, formacion_equipos")
+        .eq("sesion_id", str(sesion_id)).order("orden").execute()
+    ).data or []
 
-    # Delete all existing tareas
-    supabase.table("sesion_tareas").delete().eq("sesion_id", str(sesion_id)).execute()
+    plan = _plan_guardado_tareas(old_rows, batch)
 
-    # Insert new tareas (restoring saved formations)
-    for tarea in batch.tareas:
-        data = _sesion_tarea_row(str(sesion_id), tarea)
-        # La formación se conserva, y dentro va quién del margen entra en la tarea.
-        data["formacion_equipos"] = _formacion_with_margen(
-            formaciones_map.get(str(tarea.tarea_id)),
-            data["jugadores_margen"],
-        )
-        _insert_sesion_tarea(supabase, data)
+    # 1) Aparta el orden de las filas actuales (UNIQUE sesion_id+orden) sin tocar su contenido.
+    for i, row in enumerate(old_rows):
+        supabase.table("sesion_tareas").update({"orden": 100000 + i}).eq("id", row["id"]).execute()
+
+    # 2) Filas del payload: actualiza la existente o inserta. Si algo falla, restaura el orden.
+    inserted_ids: list[str] = []
+    try:
+        for item in plan["guardar"]:
+            tarea = item["tarea"]
+            data = _sesion_tarea_row(str(sesion_id), tarea)
+            data["orden"] = item["orden"]
+            old = item["old"]
+            data["formacion_equipos"] = _formacion_with_margen(
+                (old or {}).get("formacion_equipos"), data["jugadores_margen"],
+            )
+            if old:
+                _update_sesion_tarea_row(supabase, old["id"], data)
+            else:
+                res = _insert_sesion_tarea(supabase, data)
+                for r in (res.data or []):
+                    inserted_ids.append(r["id"])
+        # 3) Las que el cliente no conocía se quedan, detrás de las suyas.
+        for row, orden in plan["conservar"]:
+            supabase.table("sesion_tareas").update({"orden": orden}).eq("id", row["id"]).execute()
+    except Exception:
+        for iid in inserted_ids:
+            supabase.table("sesion_tareas").delete().eq("id", iid).execute()
+        for i, row in enumerate(old_rows):
+            supabase.table("sesion_tareas").update({"orden": row.get("orden")}).eq("id", row["id"]).execute()
+        raise
+
+    # 4) Solo se borra lo que se pidió borrar expresamente.
+    for row in plan["quitar"]:
+        supabase.table("sesion_tareas").delete().eq("id", row["id"]).execute()
 
     _recalc_sesion_carga(supabase, str(sesion_id))
 
-    log_update(auth.user_id, "sesion", str(sesion_id), datos_nuevos={"tareas_batch": len(batch.tareas)})
+    log_update(auth.user_id, "sesion", str(sesion_id), datos_nuevos={
+        "tareas_batch": len(batch.tareas),
+        "tareas_quitadas": len(plan["quitar"]),
+        "tareas_conservadas": len(plan["conservar"]),
+    })
 
     return get_sesion(sesion_id, auth)
+
+
+def _plan_guardado_tareas(old_rows: list[dict], batch) -> dict:
+    """Decide, sin tocar la base, qué filas se actualizan, se insertan, se conservan o se quitan."""
+    quitar_ids = {str(t) for t in (batch.quitar_tarea_ids or [])}
+    disponibles: dict[tuple[str, str], list[dict]] = {}
+    for row in old_rows:
+        key = (str(row.get("tarea_id")), str(row.get("fase_sesion") or ""))
+        disponibles.setdefault(key, []).append(row)
+
+    guardar = []
+    usadas: set[str] = set()
+    for i, tarea in enumerate(batch.tareas, start=1):
+        fase = tarea.fase_sesion.value if tarea.fase_sesion else "desarrollo_1"
+        cola = disponibles.get((str(tarea.tarea_id), fase)) or []
+        old = cola.pop(0) if cola else None
+        if old:
+            usadas.add(old["id"])
+        guardar.append({"tarea": tarea, "orden": i, "old": old})
+
+    resto = [r for r in old_rows if r["id"] not in usadas]
+    quitar = [r for r in resto if str(r.get("tarea_id")) in quitar_ids]
+    quitar_set = {r["id"] for r in quitar}
+    conservar = []
+    orden = len(batch.tareas)
+    for row in resto:
+        if row["id"] in quitar_set:
+            continue
+        orden += 1
+        conservar.append((row, orden))
+    return {"guardar": guardar, "conservar": conservar, "quitar": quitar}
+
+
+def _update_sesion_tarea_row(supabase, row_id: str, data: dict):
+    """Actualiza la fila en su sitio (sin cambiar el id). Omite columnas que aún no existen."""
+    cambios = {k: v for k, v in data.items() if k not in ("sesion_id", "tarea_id")}
+    try:
+        return supabase.table("sesion_tareas").update(cambios).eq("id", row_id).execute()
+    except Exception as e:
+        if "jugadores_margen" in str(e).lower() and "jugadores_margen" in cambios:
+            slim = {k: v for k, v in cambios.items() if k != "jugadores_margen"}
+            return supabase.table("sesion_tareas").update(slim).eq("id", row_id).execute()
+        raise
 
 
 # ============ Asistencia Endpoints ============
@@ -1361,7 +1433,7 @@ def batch_save_asistencias(
     batch: AsistenciaBatchCreate,
     auth: AuthContext = Depends(require_permission(Permission.SESSION_UPDATE)),
 ):
-    """Guarda asistencias en batch (upsert: delete existing + insert new)."""
+    """Guarda asistencias en batch: upsert atómico, sin borrar nunca a nadie."""
     supabase = get_supabase()
 
     # Sesion del club y, antes de borrar nada, todos los jugadores convocables.
@@ -1378,12 +1450,12 @@ def batch_save_asistencias(
             detail=f"{len(rechazados)} jugador(es) de otro equipo necesitan un llamamiento aceptado para esta sesión",
         )
 
-    # Delete existing
-    supabase.table("asistencias_sesion").delete().eq("sesion_id", str(sesion_id)).execute()
-
-    # Insert new
+    # Un solo upsert (atómico): actualiza a quien ya estaba y añade a quien falta. NUNCA se borra a
+    # nadie aquí: quien no venga en la lista (datos viejos del cliente) conserva su convocatoria.
+    # Quitar a alguien es un acto explícito: DELETE /asistencias/jugador/{id}.
+    filas = {}
     for a in batch.asistencias:
-        data = {
+        filas[str(a.jugador_id)] = {
             "sesion_id": str(sesion_id),
             "jugador_id": str(a.jugador_id),
             "presente": a.presente,
@@ -1392,7 +1464,10 @@ def batch_save_asistencias(
             "hora_llegada": a.hora_llegada.isoformat() if a.hora_llegada else None,
             "tipo_participacion": [tp.value for tp in a.tipo_participacion] if a.tipo_participacion else [],
         }
-        supabase.table("asistencias_sesion").insert(data).execute()
+    if filas:
+        supabase.table("asistencias_sesion").upsert(
+            list(filas.values()), on_conflict="sesion_id,jugador_id"
+        ).execute()
 
     log_update(auth.user_id, "sesion", str(sesion_id), datos_nuevos={"asistencias_batch": len(batch.asistencias)})
 

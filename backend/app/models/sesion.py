@@ -263,8 +263,13 @@ class SesionTareaUpdate(BaseModel):
 
 
 class SesionTareasBatchUpdate(BaseModel):
-    """Schema para reemplazar todas las tareas de una sesion en batch."""
+    """Guarda las tareas de una sesión sin perder ninguna por accidente.
+
+    Solo se borran las tareas listadas en ``quitar_tarea_ids``. Una tarea que ya está en la
+    sesión y no viene en ``tareas`` (porque el cliente tenía datos viejos) se conserva.
+    """
     tareas: List[SesionTareaCreate]
+    quitar_tarea_ids: List[UUID] = Field(default_factory=list)
 
 
 class SesionBase(BaseModel):

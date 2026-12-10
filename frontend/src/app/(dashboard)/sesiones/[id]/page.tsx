@@ -568,7 +568,7 @@ export default function SesionDetailPage() {
 
   const saveBatchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const saveTareasBatch = async (newTareas: SesionTarea[]) => {
+  const saveTareasBatch = async (newTareas: SesionTarea[], quitarTareaIds: string[] = []) => {
     setSavingTareas(true)
     try {
       const batch = newTareas.map((t, i) => ({
@@ -581,7 +581,7 @@ export default function SesionDetailPage() {
         responsable: t.responsable || undefined,
         jugadores_margen: t.jugadores_margen || [],
       }))
-      const updated = await sesionesApi.batchUpdateTareas(sesionId, batch)
+      const updated = await sesionesApi.batchUpdateTareas(sesionId, batch, quitarTareaIds)
       setSesion(updated)
       mutate(
         (key: string) => typeof key === 'string' && (key.includes('/carga') || key.includes('/rpe'))
@@ -624,7 +624,7 @@ export default function SesionDetailPage() {
   const handleRemoveTarea = async (tareaToRemove: SesionTarea) => {
     const newAll = allTareas.filter((t) => t.id !== tareaToRemove.id)
     setSesion((prev) => prev ? { ...prev, tareas: newAll } : prev)
-    await saveTareasBatch(newAll)
+    await saveTareasBatch(newAll, [tareaToRemove.tarea_id])
   }
 
   const handleMoveTarea = async (

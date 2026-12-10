@@ -161,4 +161,5 @@ def test_rutas_de_convocar_pasan_por_el_filtro():
     for fn in (convocatorias.create_convocatorias_batch, sesiones.batch_save_asistencias):
         assert "filtrar_convocables(" in inspect.getsource(fn), fn.__name__
     fuente = inspect.getsource(sesiones.batch_save_asistencias)
-    assert fuente.index("filtrar_convocables(") < fuente.index('.delete().eq("sesion_id"')
+    assert fuente.index("filtrar_convocables(") < fuente.index(".upsert(")
+    assert ".delete(" not in fuente
