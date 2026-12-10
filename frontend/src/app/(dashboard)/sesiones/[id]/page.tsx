@@ -348,6 +348,17 @@ export default function SesionDetailPage() {
   for (const j of jugadores) {
     jugadoresMap.set(j.id, j)
   }
+  // Los invitados de la sesión se tratan como un jugador más (reparto de equipos, grupos, etc.).
+  for (const inv of invitadosExternos) {
+    jugadoresMap.set(inv.id, {
+      id: inv.id,
+      nombre: inv.nombre,
+      apellidos: '',
+      posicion_principal: inv.posicion || 'MC',
+      es_portero: (inv.posicion || '').toUpperCase() === 'POR',
+      es_invitado: true,
+    } as unknown as Jugador)
+  }
 
   // ============ Load data ============
   const jugadoresLoadedRef = useRef(false)
@@ -729,8 +740,9 @@ export default function SesionDetailPage() {
     asistencias.forEach((a, jid) => {
       if (a.presente && (a.tipo_participacion || []).includes('sesion')) ids.push(jid)
     })
+    for (const inv of invitadosExternos) ids.push(inv.id)
     return ids
-  }, [asistencias])
+  }, [asistencias, invitadosExternos])
 
   const handleFormacionChange = (stId: string, formacion: FormacionEquipos | null) => {
     setSesion((prev) => {

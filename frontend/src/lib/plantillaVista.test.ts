@@ -61,7 +61,7 @@ describe('filtrarPorBusqueda', () => {
 })
 
 describe('TIPOS_ALTA_PLANTILLA', () => {
-  it('no ofrece prueba ni invitado', () => {
-    assert.deepEqual(TIPOS_ALTA_PLANTILLA, ['plantilla', 'juvenil'])
+  it('solo se crea como plantilla (sin filial, prueba ni invitado)', () => {
+    assert.deepEqual(TIPOS_ALTA_PLANTILLA, ['plantilla'])
   })
 })

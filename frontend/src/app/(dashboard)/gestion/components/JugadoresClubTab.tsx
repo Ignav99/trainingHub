@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
-import { Download, Loader2, Search } from 'lucide-react'
+import { Download, Loader2, Plus, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -147,6 +147,12 @@ export default function JugadoresClubTab() {
           <option value="">Cualquier estado</option>
           {ESTADOS.map((s) => <option key={s} value={s}>{ESTADO_JUGADOR_TEXTO[s]}</option>)}
         </select>
+        <Button asChild className="col-span-2 min-h-11 md:col-span-1 md:min-h-10">
+          <Link href={equipoId ? `/plantilla/nuevo?equipo=${equipoId}` : '/plantilla/nuevo'}>
+            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+            Nuevo jugador
+          </Link>
+        </Button>
         <Button variant="outline" className="col-span-2 min-h-11 md:col-span-1 md:min-h-10" onClick={exportar} disabled={exportando || !data?.total}>
           {exportando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="mr-2 h-4 w-4" aria-hidden="true" />}
           Exportar CSV
