@@ -19,7 +19,6 @@ import { BotonVolver } from '@/components/ui/BotonVolver'
 import { CardGridSkeleton } from '@/components/ui/page-skeletons'
 import { jugadoresApi, JugadorCreate, POSICIONES } from '@/lib/api/jugadores'
 import { useEquipoStore } from '@/stores/equipoStore'
-import { TIPO_JUGADOR_LABELS, TIPOS_ALTA_PLANTILLA } from '@/lib/jugadorTipo'
 import type { TipoJugador } from '@/types'
 
 const PASOS = ['Datos básicos', 'Posición y nivel', 'Confirmar']
@@ -33,7 +32,8 @@ export default function NuevoJugadorPage() {
   // Gestión → Equipos (el equipo llega en ?equipo=).
   const esAdminClub = isClubAdminRole(user?.rol) || isSuperadminRole(user?.rol)
   const equipoParam = searchParams.get('equipo')
-  const equipoActivo = esAdminClub ? (equipos.find((e) => e.id === equipoParam) ?? null) : equipoDeTrabajo
+  const [equipoElegido, setEquipoElegido] = useState<string>(equipoParam ?? '')
+  const equipoActivo = esAdminClub ? (equipos.find((e) => e.id === equipoElegido) ?? null) : equipoDeTrabajo
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paso, setPaso] = useState(1)
@@ -67,18 +67,37 @@ export default function NuevoJugadorPage() {
     return <CardGridSkeleton />
   }
 
+  if (!equipoActivo && esAdminClub) {
+    return (
+      <div className="max-w-md mx-auto py-12 max-md:py-6 space-y-4">
+        <BotonVolver href="/gestion?tab=jugadores" etiqueta="Gestión" />
+        <h2 className="text-lg font-semibold text-foreground">¿En qué equipo lo creas?</h2>
+        <p className="text-sm text-muted-foreground">Desde Gestión puedes crear al jugador en cualquier equipo del club.</p>
+        <label className="block">
+          <span className="sr-only">Equipo</span>
+          <select
+            value={equipoElegido}
+            onChange={(e) => setEquipoElegido(e.target.value)}
+            className="w-full min-h-11 rounded-lg border border-border bg-card px-3 text-sm"
+          >
+            <option value="">Elige un equipo…</option>
+            {equipos.map((e) => (
+              <option key={e.id} value={e.id}>{e.nombre}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+    )
+  }
+
   if (!equipoActivo) {
     return (
       <div className="max-w-4xl mx-auto text-center py-12">
         <Users className="h-12 w-12 text-amber-500 mx-auto mb-4" />
-        <h2 className="text-lg font-medium text-gray-900 mb-2">{esAdminClub ? 'Elige el equipo en Gestión' : 'Selecciona un equipo primero'}</h2>
-        <p className="text-gray-500 mb-4">
-          {esAdminClub
-            ? 'Los jugadores de otros equipos se crean desde Gestión → Equipos, entrando en el equipo donde van.'
-            : 'Debes seleccionar un equipo en la página de plantilla antes de añadir jugadores'}
-        </p>
+        <h2 className="text-lg font-medium text-gray-900 mb-2">Selecciona un equipo primero</h2>
+        <p className="text-gray-500 mb-4">Debes seleccionar un equipo en la página de plantilla antes de añadir jugadores</p>
         <Link
-          href={esAdminClub ? '/gestion?tab=equipos' : '/plantilla'}
+          href="/plantilla"
           className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -222,31 +241,14 @@ export default function NuevoJugadorPage() {
       <p className="mb-3 text-sm text-muted-foreground">
         Se crea en <span className="font-semibold text-foreground">{equipoActivo.nombre}</span>
         {!esAdminClub && ' — tu equipo'}
+        {esAdminClub && (
+          <button type="button" onClick={() => setEquipoElegido('')} className="ml-2 underline text-primary">
+            cambiar equipo
+          </button>
+        )}
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-6 max-md:space-y-4">
-        {/* Tipología */}
-        <div className={`bg-white rounded-xl border border-gray-200 p-6 max-md:p-4 ${paso === 1 ? '' : 'max-md:hidden'}`}>
-          <h2 className="text-lg font-semibold text-gray-900 mb-2 max-md:text-base">Tipología</h2>
-          <p className="text-sm text-gray-500 mb-4 max-md:hidden">Define si es plantilla oficial o cantera</p>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            {TIPOS_ALTA_PLANTILLA.map((tipo) => (
-              <button
-                key={tipo}
-                type="button"
-                onClick={() => handleChange('tipo_jugador', tipo)}
-                className={`px-3 py-2 max-md:min-h-12 rounded-lg border text-sm font-medium transition-colors ${
-                  formData.tipo_jugador === tipo
-                    ? 'border-primary bg-primary/10 text-primary'
-                    : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-                }`}
-              >
-                {TIPO_JUGADOR_LABELS[tipo]}
-              </button>
-            ))}
-          </div>
-        </div>
-
         {/* Datos básicos */}
         <div className={`bg-white rounded-xl border border-gray-200 p-6 max-md:p-4 ${paso === 1 ? '' : 'max-md:hidden'}`}>
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Datos básicos</h2>
@@ -436,8 +438,6 @@ export default function NuevoJugadorPage() {
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
               <dt className="text-gray-500">Jugador</dt>
               <dd className="font-medium">{formData.nombre} {formData.apellidos}</dd>
-              <dt className="text-gray-500">Tipología</dt>
-              <dd>{TIPO_JUGADOR_LABELS[formData.tipo_jugador]}</dd>
               <dt className="text-gray-500">Dorsal</dt>
               <dd>{formData.dorsal || 'Sin asignar'}</dd>
               <dt className="text-gray-500">Posición</dt>

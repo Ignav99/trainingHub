@@ -522,8 +522,8 @@ export default function PlantillaPage() {
   const user = useAuthStore((s) => s.user)
   // El selector global del menú lateral no se muestra a la directiva; ahí se conserva uno compacto.
   const esAdminClub = isClubAdminRole(user?.rol) || isSuperadminRole(user?.rol)
-  // El entrenador crea solo en su equipo; la directiva crea en otros equipos desde Gestión.
-  const hrefNuevoJugador = esAdminClub ? '/gestion?tab=equipos' : '/plantilla/nuevo'
+  // El entrenador crea solo en su equipo; la directiva crea en cualquier equipo desde Gestión → Jugadores.
+  const hrefNuevoJugador = esAdminClub ? '/gestion?tab=jugadores' : '/plantilla/nuevo'
   const etiquetaNuevoJugador = esAdminClub ? 'Crear en Gestión' : 'Nuevo jugador'
   const mostrarSelectorEquipo = equipos.length > 1 && esAdminClub
   const [masOpen, setMasOpen] = useState(false)

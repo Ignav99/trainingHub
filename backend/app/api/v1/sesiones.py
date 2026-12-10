@@ -2205,6 +2205,16 @@ def generar_equipos_tarea(
         if not tipos or "sesion" in tipos:
             jugadores_presentes.append(jugador)
 
+    # Los invitados de la sesión se reparten igual que cualquier jugador (nivel medio; POR si lo es).
+    for inv in sesion_invitados.listar(supabase, sesion_id, auth.organizacion_id) or []:
+        jugadores_presentes.append({
+            "id": inv["id"],
+            "nombre": inv.get("nombre"),
+            "posicion_principal": inv.get("posicion"),
+            "es_portero": (inv.get("posicion") or "").upper() == "POR",
+            "es_invitado": True,
+        })
+
     if len(jugadores_presentes) < 4:
         raise HTTPException(
             status_code=400,
