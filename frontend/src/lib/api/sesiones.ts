@@ -148,8 +148,10 @@ export const sesionesApi = {
     notas?: string
     responsable?: string
     jugadores_margen?: string[]
-  }[]): Promise<Sesion> {
-    return api.put<Sesion>(`/sesiones/${sesionId}/tareas-batch`, { tareas })
+  }[], quitarTareaIds: string[] = []): Promise<Sesion> {
+    // El servidor solo borra las tareas listadas en `quitar_tarea_ids`; las que no conoce este
+    // cliente (datos viejos) se conservan.
+    return api.put<Sesion>(`/sesiones/${sesionId}/tareas-batch`, { tareas, quitar_tarea_ids: quitarTareaIds })
   },
 
   async generatePdf(

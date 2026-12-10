@@ -173,6 +173,8 @@ export default function NuevaSesionPage() {
   const draftReadyRef = useRef(false)
   const faseNotasRef = useRef<Record<string, string>>({})
   const tasksSyncedRef = useRef('')
+  // Tareas que el servidor ya tiene de este borrador: solo las que el usuario quita se borran allí.
+  const tasksSyncedIdsRef = useRef<Set<string>>(new Set())
   const hydratingRef = useRef(searchParams.get('continuar') != null)
   const persistChainRef = useRef(Promise.resolve())
   const [draftState, setDraftState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
@@ -393,8 +395,11 @@ export default function NuevaSesionPage() {
         const rows = persistedTaskRows(snap.tareasEnSesion)
         const key = taskSyncKey(rows)
         if (key !== tasksSyncedRef.current) {
-          await sesionesApi.batchUpdateTareas(clientSesionIdRef.current, rows)
+          const actuales = new Set(rows.map((r) => r.tarea_id))
+          const quitar = Array.from(tasksSyncedIdsRef.current).filter((id) => !actuales.has(id))
+          await sesionesApi.batchUpdateTareas(clientSesionIdRef.current, rows, quitar)
           tasksSyncedRef.current = key
+          tasksSyncedIdsRef.current = actuales
         }
         setDraftState('saved')
       } catch (err) {
@@ -521,6 +526,7 @@ export default function NuevaSesionPage() {
       })
       setTareasEnSesion(tareas)
       tasksSyncedRef.current = taskSyncKey(persistedTaskRows(tareas))
+      tasksSyncedIdsRef.current = new Set(persistedTaskRows(tareas).map((r) => r.tarea_id))
       setStep(pasoToWizardStep(paso, assisted))
       setDraftState('saved')
       hydratingRef.current = false
