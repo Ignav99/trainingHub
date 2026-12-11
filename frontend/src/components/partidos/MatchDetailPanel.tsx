@@ -389,8 +389,11 @@ export function MatchDetailPanel({
 
   // ============ Handlers: Convocatoria ============
 
+  // El equipo del partido manda sobre el equipo activo del menú (un admin puede no tener uno).
+  const equipoPartidoId = selectedPartido?.equipo_id ?? equipoActivo?.id
+
   const openAddDialog = () => {
-    if (!equipoActivo?.id) return
+    if (!equipoPartidoId) return
     setShowAdd(true)
     setSelected({})
     setLoadingJug(true)
@@ -407,41 +410,41 @@ export function MatchDetailPanel({
     () =>
       sortJugadoresByPosition(
         jugadores.filter((j) => {
-          if (j.equipo_id !== equipoActivo?.id) return false
+          if (j.equipo_id !== equipoPartidoId) return false
           if (!isPlantilla(j)) return false
           if (isPortero(j) && isOperativamenteConvocable(j)) return true
           return esAmistoso ? isConvocableAmistoso(j) : isConvocableOficial(j)
         })
       ),
-    [jugadores, equipoActivo?.id, esAmistoso] // eslint-disable-line react-hooks/exhaustive-deps
+    [jugadores, equipoPartidoId, esAmistoso] // eslint-disable-line react-hooks/exhaustive-deps
   )
   const filialJugadores = useMemo(
     () =>
       sortJugadoresByPosition(
         // Solo los del propio equipo: los de otros equipos entran por la Base del club (llamamiento).
-        jugadores.filter((j) => j.equipo_id === equipoActivo?.id && isFilial(j) && isOperativamenteConvocable(j))
+        jugadores.filter((j) => j.equipo_id === equipoPartidoId && isFilial(j) && isOperativamenteConvocable(j))
       ),
-    [jugadores, equipoActivo?.id] // eslint-disable-line react-hooks/exhaustive-deps
+    [jugadores, equipoPartidoId] // eslint-disable-line react-hooks/exhaustive-deps
   )
   const extraplantillaJugadores = useMemo(
     () =>
       sortJugadoresByPosition(
         jugadores.filter((j) => {
-          if (j.equipo_id !== equipoActivo?.id) return false
+          if (j.equipo_id !== equipoPartidoId) return false
           if (isPlantilla(j) || isFilial(j)) return false
           return esAmistoso
             ? isConvocableAmistoso(j, { incluirInvitados: true })
             : false
         })
       ),
-    [jugadores, equipoActivo?.id, esAmistoso] // eslint-disable-line react-hooks/exhaustive-deps
+    [jugadores, equipoPartidoId, esAmistoso] // eslint-disable-line react-hooks/exhaustive-deps
   )
   const crossTeamJugadores = useMemo(
     () =>
       sortJugadoresByPosition(
-        jugadores.filter((j) => j.equipo_id !== equipoActivo?.id && (isPlantilla(j) || isFilial(j)) && isOperativamenteConvocable(j))
+        jugadores.filter((j) => j.equipo_id !== equipoPartidoId && (isPlantilla(j) || isFilial(j)) && isOperativamenteConvocable(j))
       ),
-    [jugadores, equipoActivo?.id] // eslint-disable-line react-hooks/exhaustive-deps
+    [jugadores, equipoPartidoId] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   // Selector de otros equipos del club (llamamientos). Mismo criterio que antes para quien
@@ -1253,10 +1256,10 @@ export function MatchDetailPanel({
                                     style={{ backgroundColor: 'hsl(var(--destructive))', color: '#fff' }}
                                     onClick={(e) => {
                                       e.stopPropagation()
-                                      handleRemoveConvocado(conv.id)
+                                      handleRemoveFromSlot(slot.id)
                                     }}
-                                    title="Quitar de la convocatoria"
-                                    aria-label="Quitar de la convocatoria"
+                                    title="Quitar del once (sigue convocado)"
+                                    aria-label="Quitar del once; sigue convocado"
                                   >
                                     <X className="h-3.5 w-3.5" />
                                   </button>
@@ -1823,6 +1826,42 @@ export function MatchDetailPanel({
             </DialogDescription>
           </DialogHeader>
           <div className="flex-1 overflow-y-auto -mx-6 px-6 max-sm:mx-0 max-sm:overscroll-contain max-sm:px-3">
+            {selectedPartido && equipoPartidoId && (
+              <div className="pb-3">
+                <BaseClubDesplegable
+                  modo="seleccionar"
+                  equipoId={equipoPartidoId}
+                  fecha={selectedPartido.fecha}
+                  partidoId={selectedPartido.id}
+                  excluir={otrosEquipos.excluir}
+                  motivoBloqueo={otrosEquipos.motivoBloqueo}
+                  respaldo={otrosEquipos.respaldo}
+                  seleccionados={seleccionadosIds}
+                  ocupado={saving}
+                  onElegir={(j) =>
+                    setSelected((prev) => {
+                      const copy = { ...prev }
+                      if (copy[j.id]) delete copy[j.id]
+                      else copy[j.id] = { titular: false, dorsal: j.dorsal ?? undefined, posicion: j.posicion_principal ?? undefined }
+                      return copy
+                    })
+                  }
+                  extraSeleccionado={(j) => (
+                    <button
+                      type="button"
+                      aria-pressed={!!selected[j.id]?.titular}
+                      onClick={() => setSelected((prev) => (prev[j.id] ? { ...prev, [j.id]: { ...prev[j.id], titular: !prev[j.id].titular } } : prev))}
+                      className={cn(
+                        'h-8 flex-none rounded-[2px] border px-2 text-xs font-semibold max-sm:h-11 max-sm:px-3',
+                        selected[j.id]?.titular ? 'border-primary bg-primary text-primary-foreground' : 'border-input text-muted-foreground'
+                      )}
+                    >
+                      {selected[j.id]?.titular ? 'Titular' : 'Suplente'}
+                    </button>
+                  )}
+                />
+              </div>
+            )}
             {loadingJug ? (
               <div className="space-y-2 py-4">
                 {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-10 rounded max-sm:h-14" />)}
@@ -1887,7 +1926,7 @@ export function MatchDetailPanel({
                             onToggle={togglePlayer}
                             onToggleTitular={(id) => setSelected((prev) => ({ ...prev, [id]: { ...prev[id], titular: !prev[id].titular } }))}
                             tipoLabel={TIPO_JUGADOR_LABELS[resolveTipoJugador(jugador)]}
-                            crossTeam={jugador.equipo_id !== equipoActivo?.id}
+                            crossTeam={jugador.equipo_id !== equipoPartidoId}
                           />
                         ))}
                       </div>
@@ -1928,42 +1967,6 @@ export function MatchDetailPanel({
                     </>
                   )
                 })()}
-                {selectedPartido && equipoActivo?.id && (
-                  <div className="pt-3">
-                    <BaseClubDesplegable
-                      modo="seleccionar"
-                      equipoId={equipoActivo.id}
-                      fecha={selectedPartido.fecha}
-                      partidoId={selectedPartido.id}
-                      excluir={otrosEquipos.excluir}
-                      motivoBloqueo={otrosEquipos.motivoBloqueo}
-                      respaldo={otrosEquipos.respaldo}
-                      seleccionados={seleccionadosIds}
-                      ocupado={saving}
-                      onElegir={(j) =>
-                        setSelected((prev) => {
-                          const copy = { ...prev }
-                          if (copy[j.id]) delete copy[j.id]
-                          else copy[j.id] = { titular: false, dorsal: j.dorsal ?? undefined, posicion: j.posicion_principal ?? undefined }
-                          return copy
-                        })
-                      }
-                      extraSeleccionado={(j) => (
-                        <button
-                          type="button"
-                          aria-pressed={!!selected[j.id]?.titular}
-                          onClick={() => setSelected((prev) => (prev[j.id] ? { ...prev, [j.id]: { ...prev[j.id], titular: !prev[j.id].titular } } : prev))}
-                          className={cn(
-                            'h-8 flex-none rounded-[2px] border px-2 text-xs font-semibold max-sm:h-11 max-sm:px-3',
-                            selected[j.id]?.titular ? 'border-primary bg-primary text-primary-foreground' : 'border-input text-muted-foreground'
-                          )}
-                        >
-                          {selected[j.id]?.titular ? 'Titular' : 'Suplente'}
-                        </button>
-                      )}
-                    />
-                  </div>
-                )}
               </div>
             )}
           </div>
