@@ -61,7 +61,60 @@ MICRO_JOINS = (
 )
 
 
+def apercibido_por_amarillas(amarillas: int) -> bool:
+    """A una amarilla de la sanción (ciclo de 5). Misma regla que la tabla de Plantilla."""
+    return amarillas > 0 and amarillas % 5 == 4
+
+
+def _apercibidos_por_partidos_propios(supabase, jugadores: list) -> list:
+    """Apercibidos según las amarillas de NUESTROS partidos (las mismas que ve la Plantilla).
+
+    No depende de que RFEF haya publicado ya el acta: el partido de ayer cuenta en cuanto se anota.
+    """
+    from app.services.partido_ambito import AMBITO_COMPETICION, filtrar_por_ambito
+
+    try:
+        ids = [str(j["id"]) for j in jugadores]
+        if not ids:
+            return []
+        res = (
+            supabase.table("convocatorias")
+            .select("jugador_id, tarjeta_amarilla, partidos(competicion)")
+            .in_("jugador_id", ids)
+            .execute()
+        )
+        por_jugador: dict[str, list] = {}
+        for c in res.data or []:
+            por_jugador.setdefault(str(c["jugador_id"]), []).append(c)
+        out = []
+        for j in jugadores:
+            if j.get("estado") == "sancionado":
+                continue
+            convs = filtrar_por_ambito(por_jugador.get(str(j["id"]), []), AMBITO_COMPETICION)
+            if apercibido_por_amarillas(sum(1 for c in convs if c.get("tarjeta_amarilla"))):
+                out.append(j)
+        return out
+    except Exception:
+        logger.exception("No se pudieron calcular apercibidos por partidos propios")
+        return []
+
+
 def _jugadores_apercibidos(supabase, equipo_id: str, jugadores: list) -> list:
+    """Apercibidos del microciclo: los de nuestros partidos más los de RFEF, sin duplicar."""
+    propios = _apercibidos_por_partidos_propios(supabase, jugadores)
+    oficiales = _jugadores_apercibidos_rfef(supabase, equipo_id, jugadores)
+    vistos: set[str] = set()
+    out = []
+    for j in propios + oficiales:
+        jid = str(j["id"])
+        if jid in vistos or j.get("estado") == "sancionado":
+            continue
+        vistos.add(jid)
+        out.append(j)
+    return out
+
+
+def _jugadores_apercibidos_rfef(supabase, equipo_id: str, jugadores: list) -> list:
     """Cruza apercibidos RFAF (4 amarillas del ciclo) con la plantilla del microciclo."""
     try:
         comps = (
