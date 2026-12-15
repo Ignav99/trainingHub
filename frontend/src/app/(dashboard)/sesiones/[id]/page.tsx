@@ -1674,12 +1674,19 @@ export default function SesionDetailPage() {
             savingTareas={savingTareas}
             staffOptions={staffOptions}
             formacionDialogStId={formacionDialogStId}
-            jugadores={jugadoresEnConvocatoria.filter((j) => {
-              const a = asistencias.get(j.id)
-              if (!(a?.presente ?? isPlantilla(j))) return false
-              const tipos = a?.tipo_participacion || ['sesion']
-              return tipos.includes('sesion')
-            })}
+            jugadores={[
+              ...jugadoresEnConvocatoria.filter((j) => {
+                const a = asistencias.get(j.id)
+                if (!(a?.presente ?? isPlantilla(j))) return false
+                const tipos = a?.tipo_participacion || ['sesion']
+                return tipos.includes('sesion')
+              }),
+              // Los invitados de la sesión cuentan como un jugador más en las tareas.
+              ...invitadosExternos.flatMap((i) => {
+                const j = jugadoresMap.get(i.id)
+                return j ? [j] : []
+              }),
+            ]}
             onOpenTaskPicker={(fase) => {
               setTaskPickerFase(fase)
               setTaskPickerOpen(true)
@@ -1780,14 +1787,14 @@ export default function SesionDetailPage() {
                   <div className="flex items-center gap-3 text-sm max-md:hidden">
                     <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-blue-50 border border-blue-200 [html[data-appearance=cal]_&]:rounded-none [html[data-appearance=cal]_&]:bg-transparent [html[data-appearance=cal]_&]:border-0 [html[data-appearance=cal]_&]:px-0">
                       <div className="w-2 h-2 rounded-full bg-blue-500 [html[data-appearance=cal]_&]:hidden" />
-                      <span className="font-semibold text-blue-700 [html[data-appearance=cal]_&]:text-foreground [html[data-appearance=cal]_&]:tabular-nums">{enSesionCount}</span>
+                      <span className="font-semibold text-blue-700 [html[data-appearance=cal]_&]:text-foreground [html[data-appearance=cal]_&]:tabular-nums">{enSesionCount + nInvitados}</span>
                       <span className="text-blue-600 text-xs [html[data-appearance=cal]_&]:text-muted-foreground">en sesión</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <UserCheck className="h-4 w-4 text-green-600 [html[data-appearance=cal]_&]:text-muted-foreground" />
-                      <span className="font-medium">{presentesCount}</span>
+                      <span className="font-medium">{presentesCount + nInvitados}</span>
                       <span className="text-muted-foreground">/</span>
-                      <span className="font-medium">{jugadoresEnConvocatoria.length}</span>
+                      <span className="font-medium">{jugadoresEnConvocatoria.length + nInvitados}</span>
                       <span className="text-muted-foreground">presentes</span>
                     </div>
                     {margenMap.size > 0 && (
