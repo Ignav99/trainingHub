@@ -32,7 +32,7 @@ import {
   FaseSesion,
 } from '@/types'
 import { useEquipoStore } from '@/stores/equipoStore'
-import { AttendanceStep, PlayerAttendance } from '@/components/sesiones/AttendanceStep'
+import type { PlayerAttendance } from '@/components/sesiones/AttendanceStep'
 import { SesionDefinirForm } from '@/components/sesiones/SesionDefinirForm'
 import { SesionBloquesDraftPanel } from '@/components/sesiones/SesionBloquesDraftPanel'
 import { TaskPickerDialog } from '@/components/tareas/TaskPickerDialog'
@@ -61,6 +61,7 @@ import {
   wizardStepToPaso,
   type CreacionPaso,
 } from '@/lib/sesionBorrador'
+import { estadoAlCrear } from '@/lib/sesionEstadoInicial'
 
 function newClientSesionId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -113,7 +114,6 @@ export default function NuevaSesionPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [step, setStep] = useState(0)
-  const [attendanceData, setAttendanceData] = useState<PlayerAttendance[] | null>(null)
   const totalSteps = isAssisted ? 4 : 3
   // Móvil: la configuración se reparte en 3 pantallas cortas (qué y cuándo · contenido · objetivos).
   const [subPaso, setSubPaso] = useState<1 | 2 | 3>(1)
@@ -377,6 +377,11 @@ export default function NuevaSesionPage() {
         competicion: rest.competicion || 'liga',
         rival: rest.rival || undefined,
         fase_notas,
+        // Al cerrar el asistente: a ≤48 h de la sesión nace «planificada»; si no, sigue borrador.
+        ...(resolvedPaso ? {} : (() => {
+          const estado = estadoAlCrear(rest.fecha, rest.hora)
+          return estado ? { estado } : {}
+        })()),
       }
       setDraftState('saving')
       try {
@@ -413,7 +418,10 @@ export default function NuevaSesionPage() {
     return next
   }, [])
 
-  const handleSubmit = async (attendanceOverride?: PlayerAttendance[] | null) => {
+  const handleSubmit = async (
+    attendanceOverride?: PlayerAttendance[] | null,
+    abrirFase?: 'convocatoria',
+  ) => {
     if (creatingRef.current) return
     if (!canPersistDraft(formData)) {
       setError('Pon un título de al menos 3 letras, la fecha y el match day.')
@@ -427,7 +435,7 @@ export default function NuevaSesionPage() {
       await persistDraft(null, { force: true })
       const sesionId = clientSesionIdRef.current
 
-      const attendance = attendanceOverride !== undefined ? attendanceOverride : attendanceData
+      const attendance = attendanceOverride
       if (attendance && attendance.length > 0) {
         try {
           await sesionesApi.saveAsistenciasBatch(
@@ -446,7 +454,8 @@ export default function NuevaSesionPage() {
         }
       }
 
-      router.push(`/sesiones/${sesionId}`)
+      if (abrirFase) router.replace(`/sesiones/${sesionId}?fase=${abrirFase}`)
+      else router.push(`/sesiones/${sesionId}`)
     } catch (err: any) {
       creatingRef.current = false
       setLoading(false)
@@ -565,15 +574,12 @@ export default function NuevaSesionPage() {
     }
   }, [persistDraft])
 
-  function handleAttendanceConfirm(attendance: PlayerAttendance[]) {
-    setAttendanceData(attendance)
-    void handleSubmit(attendance)
-  }
-
-  function handleAttendanceSkip() {
-    setAttendanceData(null)
-    void handleSubmit(null)
-  }
+  const esConvocatoriaPaso = (step === 2 && !isAssisted) || (step === 3 && isAssisted)
+  useEffect(() => {
+    if (!esConvocatoriaPaso || hydratingRef.current) return
+    void handleSubmit(null, 'convocatoria')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [esConvocatoriaPaso])
 
   const addTareaToSesion = (tarea: Tarea, fase: string) => {
     setEstructuraFases((prev) => ensureBloqueForFase(prev, fase as FaseSesion))
@@ -979,31 +985,31 @@ export default function NuevaSesionPage() {
         </div>
       )}
 
-      {/* Convocatoria opcional: último paso */}
-      {((step === 2 && !isAssisted) || (step === 3 && isAssisted)) && (
+      {/* Convocatoria: es el mismo panel del detalle (margen, juveniles, base del club) */}
+      {esConvocatoria && (
         <div className={cal ? 'cal-linea bg-card p-6 max-md:p-4' : 'bg-white rounded-xl border border-gray-200 p-6'}>
-          <p className="text-sm text-gray-500 mb-4">
-            Opcional: define quién asiste ahora, o salta y hazlo en el detalle de la sesión.
-          </p>
-          {equipoActivo ? (
-            <AttendanceStep
-              equipoId={equipoActivo.id}
-              onConfirm={handleAttendanceConfirm}
-              onSkip={handleAttendanceSkip}
-              submitting={loading}
-            />
-          ) : (
-            <div className="text-center py-12 text-gray-500">
-              <p>No hay equipo activo. La convocatoria se registrará en el detalle.</p>
-              <button
-                className="mt-4 text-primary underline text-sm disabled:opacity-50"
-                onClick={handleAttendanceSkip}
-                disabled={loading}
-              >
-                Crear sesión
-              </button>
-            </div>
-          )}
+          <div className="flex flex-col items-center gap-3 py-10 text-center">
+            {error ? (
+              <>
+                <p className="text-sm text-destructive">{error}</p>
+                <button
+                  type="button"
+                  className="px-4 py-2 bg-primary text-white rounded-lg disabled:opacity-50"
+                  onClick={() => void handleSubmit(null, 'convocatoria')}
+                  disabled={loading}
+                >
+                  Reintentar
+                </button>
+              </>
+            ) : (
+              <>
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                <p className="text-sm text-muted-foreground">
+                  Guardando la sesión y abriendo la convocatoria…
+                </p>
+              </>
+            )}
+          </div>
         </div>
       )}
 
