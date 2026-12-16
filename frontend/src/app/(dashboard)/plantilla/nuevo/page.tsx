@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import useSWR from 'swr'
+import type { ClubEquipo } from '@/lib/api/clubAdmin'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -33,7 +35,13 @@ export default function NuevoJugadorPage() {
   const esAdminClub = isClubAdminRole(user?.rol) || isSuperadminRole(user?.rol)
   const equipoParam = searchParams.get('equipo')
   const [equipoElegido, setEquipoElegido] = useState<string>(equipoParam ?? '')
-  const equipoActivo = esAdminClub ? (equipos.find((e) => e.id === equipoElegido) ?? null) : equipoDeTrabajo
+  // La directiva elige entre TODOS los equipos del club (misma fuente que Gestión → Jugadores y la
+  // ficha de edición). La lista del store vive en el navegador y puede quedarse con un solo equipo.
+  const { data: equiposClub, isLoading: cargandoEquiposClub } = useSWR<ClubEquipo[]>(esAdminClub ? '/club/equipos' : null)
+  const equiposElegibles: Array<{ id: string; nombre: string }> = esAdminClub ? (equiposClub ?? []) : equipos
+  const equipoActivo = esAdminClub
+    ? (equiposElegibles.find((e) => e.id === equipoElegido) ?? null)
+    : equipoDeTrabajo
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paso, setPaso] = useState(1)
@@ -63,7 +71,7 @@ export default function NuevoJugadorPage() {
   }, [loadEquipos])
 
   // Si no hay equipo activo, mostrar mensaje
-  if (isLoading) {
+  if (isLoading || (esAdminClub && cargandoEquiposClub)) {
     return <CardGridSkeleton />
   }
 
@@ -81,7 +89,7 @@ export default function NuevoJugadorPage() {
             className="w-full min-h-11 rounded-lg border border-border bg-card px-3 text-sm"
           >
             <option value="">Elige un equipo…</option>
-            {equipos.map((e) => (
+            {equiposElegibles.map((e) => (
               <option key={e.id} value={e.id}>{e.nombre}</option>
             ))}
           </select>
