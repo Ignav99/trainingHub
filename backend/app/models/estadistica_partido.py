@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from typing import Optional, Dict, List, Any
 from datetime import datetime
 from uuid import UUID
+from app.models.vacios import VaciosANone
 
 
 class EstadisticaPartidoBase(BaseModel):
@@ -59,7 +60,7 @@ class EstadisticaPartidoCreate(EstadisticaPartidoBase):
     partido_id: UUID
 
 
-class EstadisticaPartidoUpdate(BaseModel):
+class EstadisticaPartidoUpdate(VaciosANone):
     """Schema para actualizar estadísticas de partido (todos opcionales)."""
     tiros_a_puerta: Optional[int] = Field(None, ge=0)
     ocasiones_gol: Optional[int] = Field(None, ge=0)

@@ -8,6 +8,7 @@ from typing import Optional, List
 from datetime import datetime, date
 from uuid import UUID
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 class NivelCarga(str, Enum):
@@ -66,7 +67,7 @@ class CargaEquipoResponse(BaseModel):
     resumen: dict
 
 
-class WellnessUpdate(BaseModel):
+class WellnessUpdate(VaciosANone):
     """Schema para actualizar wellness de un jugador."""
     wellness_valor: int = Field(..., ge=1, le=10)
 

@@ -8,9 +8,10 @@ from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel
+from app.models.vacios import VaciosANone
 
 
-class GameModelCreate(BaseModel):
+class GameModelCreate(VaciosANone):
     equipo_id: UUID
     nombre: str = "Modelo de Juego"
     sistema_juego: Optional[str] = None
@@ -27,7 +28,7 @@ class GameModelCreate(BaseModel):
     salida_balon: Optional[str] = None
 
 
-class GameModelUpdate(BaseModel):
+class GameModelUpdate(VaciosANone):
     nombre: Optional[str] = None
     sistema_juego: Optional[str] = None
     estilo: Optional[str] = None

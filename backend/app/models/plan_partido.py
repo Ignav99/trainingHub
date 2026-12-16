@@ -8,6 +8,7 @@ from typing import Optional, List
 from datetime import datetime, date
 from uuid import UUID
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 class EstadoPlanPartido(str, Enum):
@@ -139,7 +140,7 @@ class PlanPartidoCreate(PlanPartidoBase):
     pass
 
 
-class PlanPartidoUpdate(BaseModel):
+class PlanPartidoUpdate(VaciosANone):
     sistema_juego: Optional[str] = None
     estilo_previsto: Optional[str] = None
     once_inicial: Optional[dict] = None
@@ -190,7 +191,7 @@ class RivalPartidoHistorico(BaseModel):
     notas: Optional[str] = None
 
 
-class InformeRivalEnriquecidoCreate(BaseModel):
+class InformeRivalEnriquecidoCreate(VaciosANone):
     rival_id: UUID
     partido_id: Optional[UUID] = None
     sistema_juego: Optional[str] = None
@@ -237,7 +238,7 @@ class PrioridadAlerta(str, Enum):
     URGENTE = "urgente"
 
 
-class AlertaCreate(BaseModel):
+class AlertaCreate(VaciosANone):
     equipo_id: UUID
     microciclo_id: Optional[UUID] = None
     tipo: TipoAlerta
@@ -250,7 +251,7 @@ class AlertaCreate(BaseModel):
     metadata: dict = Field(default_factory=dict)
 
 
-class AlertaUpdate(BaseModel):
+class AlertaUpdate(VaciosANone):
     resuelta: Optional[bool] = None
     notas_resolucion: Optional[str] = None
 

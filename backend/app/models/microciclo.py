@@ -8,6 +8,7 @@ from typing import Optional, List
 from datetime import datetime, date
 from uuid import UUID
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 class EstadoMicrociclo(str, Enum):
@@ -41,7 +42,7 @@ class MicrocicloCreate(MicrocicloBase):
     pass
 
 
-class MicrocicloUpdate(BaseModel):
+class MicrocicloUpdate(VaciosANone):
     """Schema para actualizar microciclo."""
     fecha_inicio: Optional[date] = None
     fecha_fin: Optional[date] = None

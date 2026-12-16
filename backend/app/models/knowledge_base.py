@@ -8,6 +8,7 @@ from typing import Optional, List
 from datetime import datetime
 from uuid import UUID
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 # ============ Enums ============
@@ -75,7 +76,7 @@ class ChunkKBResponse(BaseModel):
 
 # ============ Búsqueda KB ============
 
-class KBSearchRequest(BaseModel):
+class KBSearchRequest(VaciosANone):
     """Request para búsqueda en KB."""
     query: str = Field(..., min_length=1, max_length=500)
     limite: int = Field(default=5, ge=1, le=20)

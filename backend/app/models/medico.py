@@ -9,6 +9,8 @@ from datetime import datetime, date
 from uuid import UUID
 from enum import Enum
 
+from app.models.vacios import VaciosANone
+
 
 class TipoRegistroMedico(str, Enum):
     LESION = "lesion"
@@ -85,7 +87,7 @@ class AccionMedica(str, Enum):
 
 # ============ Registros Medicos ============
 
-class RegistroMedicoCreate(BaseModel):
+class RegistroMedicoCreate(VaciosANone):
     """Schema para crear registro medico."""
     jugador_id: UUID
     equipo_id: UUID
@@ -118,7 +120,7 @@ class RegistroMedicoCreate(BaseModel):
     fase_tratamiento: Optional[FaseTratamiento] = None
 
 
-class RegistroMedicoUpdate(BaseModel):
+class RegistroMedicoUpdate(VaciosANone):
     """Schema para actualizar registro medico."""
     tipo: Optional[TipoRegistroMedico] = None
     titulo: Optional[str] = Field(None, max_length=255)
@@ -218,12 +220,12 @@ class RegistroMedicoListResponse(BaseModel):
     total: int
 
 
-class MarkFitRequest(BaseModel):
+class MarkFitRequest(VaciosANone):
     fecha_alta: Optional[date] = None
     dias_baja_reales: Optional[int] = None
 
 
-class PruebaMedicaCreate(BaseModel):
+class PruebaMedicaCreate(VaciosANone):
     tipo: TipoPruebaMedica = TipoPruebaMedica.OTRO
     titulo: str = Field(..., min_length=1, max_length=255)
     fecha: date
@@ -233,7 +235,7 @@ class PruebaMedicaCreate(BaseModel):
     notas: Optional[str] = None
 
 
-class PruebaMedicaUpdate(BaseModel):
+class PruebaMedicaUpdate(VaciosANone):
     tipo: Optional[TipoPruebaMedica] = None
     titulo: Optional[str] = Field(None, max_length=255)
     fecha: Optional[date] = None
@@ -284,7 +286,7 @@ class AccesoMedicoLogListResponse(BaseModel):
 
 # ============ Permisos Personalizados ============
 
-class PermisosPersonalizadosCreate(BaseModel):
+class PermisosPersonalizadosCreate(VaciosANone):
     """Schema para configurar permisos personalizados."""
     equipo_id: UUID
     rol_en_equipo: Optional[str] = None
@@ -333,7 +335,7 @@ class PermisosPersonalizadosResponse(BaseModel):
         from_attributes = True
 
 
-class TratamientoDiarioCreate(BaseModel):
+class TratamientoDiarioCreate(VaciosANone):
     fecha: date
     sesion_id: Optional[UUID] = None
     entrenamiento_margen_id: Optional[UUID] = None
@@ -345,7 +347,7 @@ class TratamientoDiarioCreate(BaseModel):
     suplementacion: Optional[str] = None
 
 
-class TratamientoDiarioUpdate(BaseModel):
+class TratamientoDiarioUpdate(VaciosANone):
     fecha: Optional[date] = None
     sesion_id: Optional[UUID] = None
     entrenamiento_margen_id: Optional[UUID] = None

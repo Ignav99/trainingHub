@@ -9,6 +9,7 @@ from typing import Optional, List, Literal, Any
 from datetime import datetime, date
 from uuid import UUID
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 def coerce_notas_pre(value: Any) -> Optional[str]:
@@ -65,7 +66,7 @@ class RivalCreate(RivalBase):
     pass
 
 
-class RivalUpdate(BaseModel):
+class RivalUpdate(VaciosANone):
     """Schema para actualizar rival."""
     nombre: Optional[str] = Field(None, min_length=1, max_length=100)
     nombre_corto: Optional[str] = Field(None, max_length=10)
@@ -151,7 +152,7 @@ class PartidoCreate(PartidoBase):
     equipo_id: Optional[UUID] = None  # Optional: backend will use default in test mode
 
 
-class PartidoUpdate(BaseModel):
+class PartidoUpdate(VaciosANone):
     """Schema para actualizar partido."""
     rival_id: Optional[UUID] = None
     fecha: Optional[date] = None

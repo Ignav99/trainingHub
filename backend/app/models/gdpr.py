@@ -7,6 +7,7 @@ from typing import Optional, List
 from datetime import datetime
 from uuid import UUID
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 class TipoConsentimiento(str, Enum):
@@ -50,7 +51,7 @@ class MetodoConsentimiento(str, Enum):
 
 # ============ Vinculos Tutor ============
 
-class VinculoTutorCreate(BaseModel):
+class VinculoTutorCreate(VaciosANone):
     """Schema para crear vinculo tutor-menor."""
     jugador_id: UUID
     relacion: RelacionTutor
@@ -85,7 +86,7 @@ class VinculoTutorListResponse(BaseModel):
 
 # ============ Consentimientos GDPR ============
 
-class ConsentimientoCreate(BaseModel):
+class ConsentimientoCreate(VaciosANone):
     """Schema para registrar consentimiento."""
     tipo: TipoConsentimiento
     version: str = "1.0"
@@ -112,14 +113,14 @@ class ConsentimientoListResponse(BaseModel):
     data: List[ConsentimientoResponse]
 
 
-class ConsentimientoBulkCreate(BaseModel):
+class ConsentimientoBulkCreate(VaciosANone):
     """Para registrar multiples consentimientos a la vez (registro/invitacion)."""
     consentimientos: List[ConsentimientoCreate]
 
 
 # ============ Solicitudes GDPR ============
 
-class SolicitudGDPRCreate(BaseModel):
+class SolicitudGDPRCreate(VaciosANone):
     """Schema para crear solicitud de derechos GDPR."""
     tipo: TipoSolicitudGDPR
     descripcion: Optional[str] = None
@@ -164,7 +165,7 @@ class TutorVerifyResponse(BaseModel):
     consentimientos_requeridos: List[str]
 
 
-class TutorAcceptRequest(BaseModel):
+class TutorAcceptRequest(VaciosANone):
     """Schema para que el tutor acepte y cree su cuenta."""
     token: str
     nombre: str = Field(..., min_length=2, max_length=255)

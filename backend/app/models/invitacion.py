@@ -7,6 +7,7 @@ from typing import Optional, List
 from datetime import datetime
 from uuid import UUID
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 class EstadoInvitacion(str, Enum):
@@ -26,7 +27,7 @@ class EstadoTransferencia(str, Enum):
 
 # ============ Invitaciones ============
 
-class InvitacionCreate(BaseModel):
+class InvitacionCreate(VaciosANone):
     """Schema para crear invitacion."""
     email: EmailStr
     nombre: Optional[str] = Field(None, max_length=255)
@@ -80,7 +81,7 @@ class InvitacionVerifyResponse(BaseModel):
     jugador_nombre: Optional[str] = None
 
 
-class InvitacionAcceptRequest(BaseModel):
+class InvitacionAcceptRequest(VaciosANone):
     """Schema para aceptar invitacion (usuario nuevo)."""
     token: str
     nombre: str = Field(..., min_length=2, max_length=255)
@@ -90,7 +91,7 @@ class InvitacionAcceptRequest(BaseModel):
 
 # ============ Transferencias de Propiedad ============
 
-class TransferenciaCreate(BaseModel):
+class TransferenciaCreate(VaciosANone):
     """Schema para iniciar transferencia de propiedad."""
     equipo_id: UUID
     a_usuario_id: UUID

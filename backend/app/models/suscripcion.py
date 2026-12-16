@@ -7,6 +7,7 @@ from typing import Optional, List
 from datetime import datetime
 from uuid import UUID
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 class TipoLicencia(str, Enum):
@@ -101,13 +102,13 @@ class SuscripcionResponse(BaseModel):
         from_attributes = True
 
 
-class SuscripcionCreate(BaseModel):
+class SuscripcionCreate(VaciosANone):
     """Schema para crear suscripcion."""
     plan_id: UUID
     ciclo: CicloSuscripcion = CicloSuscripcion.MENSUAL
 
 
-class SuscripcionUpdate(BaseModel):
+class SuscripcionUpdate(VaciosANone):
     """Schema para actualizar suscripcion."""
     plan_id: Optional[UUID] = None
     ciclo: Optional[CicloSuscripcion] = None
@@ -119,7 +120,7 @@ class SuscripcionUpgrade(BaseModel):
     ciclo: CicloSuscripcion = CicloSuscripcion.MENSUAL
 
 
-class CheckoutSessionRequest(BaseModel):
+class CheckoutSessionRequest(VaciosANone):
     """Schema para crear checkout session de Stripe."""
     plan_codigo: str
     ciclo: CicloSuscripcion = CicloSuscripcion.MENSUAL

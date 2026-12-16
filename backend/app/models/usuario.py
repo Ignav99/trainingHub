@@ -7,6 +7,7 @@ from typing import Optional, List
 from datetime import datetime, date
 from uuid import UUID
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 class RolUsuario(str, Enum):
@@ -68,7 +69,7 @@ class OrganizacionCreate(OrganizacionBase):
     tipo_licencia: str = Field(default="equipo")
 
 
-class OrganizacionUpdate(BaseModel):
+class OrganizacionUpdate(VaciosANone):
     """Schema para actualizar organizacion."""
     nombre: Optional[str] = Field(None, min_length=2, max_length=255)
     color_primario: Optional[str] = None
@@ -107,7 +108,7 @@ class EquipoCreate(EquipoBase):
     organizacion_id: Optional[UUID] = None
 
 
-class EquipoUpdate(BaseModel):
+class EquipoUpdate(VaciosANone):
     """Schema para actualizar equipo."""
     nombre: Optional[str] = Field(None, min_length=2, max_length=255)
     categoria: Optional[str] = None
@@ -155,7 +156,7 @@ class PromocionJugador(BaseModel):
     equipo_id: UUID
 
 
-class NuevaTemporadaRequest(BaseModel):
+class NuevaTemporadaRequest(VaciosANone):
     """Crea la siguiente temporada de un equipo existente."""
     temporada: str = Field(..., min_length=2, max_length=20)
     nombre: Optional[str] = None
@@ -197,7 +198,7 @@ class UsuarioCreate(UsuarioBase):
     gdpr_consentimiento: bool = False
 
 
-class UsuarioUpdate(BaseModel):
+class UsuarioUpdate(VaciosANone):
     """Schema para actualizar usuario."""
     nombre: Optional[str] = Field(None, min_length=2, max_length=255)
     apellidos: Optional[str] = None
@@ -271,7 +272,7 @@ class UsuarioEquipoResponse(UsuarioEquipoBase):
 
 # ============ Auth ============
 
-class LoginRequest(BaseModel):
+class LoginRequest(VaciosANone):
     """Schema para login. `email` acepta tanto un email real (staff invitado)
     como un username plano (superadmin/administrador_club/coordinador_club)."""
     email: str
@@ -287,6 +288,6 @@ class TokenResponse(BaseModel):
     user: UsuarioResponse
 
 
-class RefreshTokenRequest(BaseModel):
+class RefreshTokenRequest(VaciosANone):
     """Schema para refrescar token."""
     refresh_token: str

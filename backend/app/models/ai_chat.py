@@ -8,6 +8,7 @@ from typing import Optional, List
 from datetime import datetime
 from uuid import UUID
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 # ============ Enums ============
@@ -76,7 +77,7 @@ class AIMensajeResponse(AIMensajeBase):
 
 # ============ AI Chat Request/Response ============
 
-class AIChatRequest(BaseModel):
+class AIChatRequest(VaciosANone):
     """Request para chat con IA."""
     mensaje: str = Field(..., min_length=1, max_length=2000)
     conversacion_id: Optional[UUID] = None

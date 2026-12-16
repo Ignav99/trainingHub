@@ -9,6 +9,7 @@ from typing import Optional, List
 from datetime import datetime, date
 from uuid import UUID
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 # ============ Enums ============
@@ -42,7 +43,7 @@ class ContextoNutricional(str, Enum):
 
 # ============ Perfil Nutricional ============
 
-class PerfilNutricionalCreate(BaseModel):
+class PerfilNutricionalCreate(VaciosANone):
     jugador_id: UUID
     equipo_id: UUID
     peso_kg: Optional[float] = None
@@ -57,7 +58,7 @@ class PerfilNutricionalCreate(BaseModel):
     notas: Optional[str] = None
 
 
-class PerfilNutricionalUpdate(BaseModel):
+class PerfilNutricionalUpdate(VaciosANone):
     peso_kg: Optional[float] = None
     altura_cm: Optional[float] = None
     porcentaje_grasa: Optional[float] = None
@@ -102,7 +103,7 @@ class AlimentoItem(BaseModel):
     grasas_g: Optional[float] = None
 
 
-class PlantillaNutricionalCreate(BaseModel):
+class PlantillaNutricionalCreate(VaciosANone):
     equipo_id: UUID
     nombre: str = Field(..., min_length=1, max_length=255)
     tipo_comida: TipoComida
@@ -116,7 +117,7 @@ class PlantillaNutricionalCreate(BaseModel):
     notas: Optional[str] = None
 
 
-class PlantillaNutricionalUpdate(BaseModel):
+class PlantillaNutricionalUpdate(VaciosANone):
     nombre: Optional[str] = Field(None, max_length=255)
     tipo_comida: Optional[TipoComida] = None
     contexto: Optional[ContextoNutricional] = None
@@ -162,7 +163,7 @@ class ComidaPlan(BaseModel):
     hora_sugerida: Optional[str] = None
 
 
-class PlanNutricionalDiaCreate(BaseModel):
+class PlanNutricionalDiaCreate(VaciosANone):
     equipo_id: UUID
     jugador_id: Optional[UUID] = None
     fecha: date
@@ -176,7 +177,7 @@ class PlanNutricionalDiaCreate(BaseModel):
     notas: Optional[str] = None
 
 
-class PlanNutricionalDiaUpdate(BaseModel):
+class PlanNutricionalDiaUpdate(VaciosANone):
     jugador_id: Optional[UUID] = None
     fecha: Optional[date] = None
     contexto: Optional[ContextoNutricional] = None
@@ -211,7 +212,7 @@ class PlanNutricionalDiaResponse(BaseModel):
 
 # ============ Suplementacion ============
 
-class SuplementacionCreate(BaseModel):
+class SuplementacionCreate(VaciosANone):
     jugador_id: UUID
     equipo_id: UUID
     nombre: str = Field(..., min_length=1, max_length=255)
@@ -223,7 +224,7 @@ class SuplementacionCreate(BaseModel):
     notas: Optional[str] = None
 
 
-class SuplementacionUpdate(BaseModel):
+class SuplementacionUpdate(VaciosANone):
     nombre: Optional[str] = Field(None, max_length=255)
     dosis: Optional[str] = None
     frecuencia: Optional[str] = None
@@ -252,7 +253,7 @@ class SuplementacionResponse(BaseModel):
 
 # ============ Composicion Corporal ============
 
-class ComposicionCorporalCreate(BaseModel):
+class ComposicionCorporalCreate(VaciosANone):
     jugador_id: UUID
     equipo_id: UUID
     fecha: date

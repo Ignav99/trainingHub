@@ -7,6 +7,7 @@ from typing import Optional, List
 from datetime import datetime, date
 from uuid import UUID
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 class PiernaDominante(str, Enum):
@@ -150,7 +151,7 @@ class JugadorCreate(JugadorBase):
     equipo_origen_id: Optional[UUID] = None
 
 
-class JugadorUpdate(BaseModel):
+class JugadorUpdate(VaciosANone):
     """Schema para actualizar jugador."""
     nombre: Optional[str] = Field(None, min_length=1, max_length=100)
     apellidos: Optional[str] = Field(None, min_length=1, max_length=150)
@@ -238,7 +239,7 @@ class JugadorFiltros(BaseModel):
     busqueda: Optional[str] = None
 
 
-class JugadorInvitadoCreate(BaseModel):
+class JugadorInvitadoCreate(VaciosANone):
     """Schema para crear un jugador no-plantilla (invitado/prueba/juvenil)."""
     nombre: str = Field(..., min_length=1, max_length=100)
     apellidos: str = Field(default="", max_length=150)

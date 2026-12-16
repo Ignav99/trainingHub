@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field
+from app.models.vacios import VaciosANone
 
 
 class BloqueEvaluacion(str, Enum):
@@ -22,7 +23,7 @@ class MomentoEvaluacion(str, Enum):
     OTRO = "otro"
 
 
-class EvaluacionCreate(BaseModel):
+class EvaluacionCreate(VaciosANone):
     jugador_id: UUID
     equipo_id: UUID
     bloque: BloqueEvaluacion
@@ -33,7 +34,7 @@ class EvaluacionCreate(BaseModel):
     notas: Optional[str] = None
 
 
-class EvaluacionUpdate(BaseModel):
+class EvaluacionUpdate(VaciosANone):
     fecha: Optional[date] = None
     momento: Optional[MomentoEvaluacion] = None
     titulo: Optional[str] = Field(None, max_length=160)
@@ -64,7 +65,7 @@ class EvaluacionListResponse(BaseModel):
     total: int
 
 
-class HabitosUpdate(BaseModel):
+class HabitosUpdate(VaciosANone):
     comidas: Optional[str] = None
     sueno: Optional[str] = None
     actividades_nocivas: Optional[str] = None

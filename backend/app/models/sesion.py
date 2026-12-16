@@ -10,6 +10,7 @@ from uuid import UUID
 from enum import Enum
 
 from app.models.tarea import TareaResponse
+from app.models.vacios import VaciosANone
 
 
 class MatchDay(str, Enum):
@@ -184,7 +185,7 @@ class FormacionEquipos(BaseModel):
     espacios: List[EspacioFormacion]
 
 
-class FormacionEquiposUpdate(BaseModel):
+class FormacionEquiposUpdate(VaciosANone):
     """Schema para actualizar formacion de equipos."""
     formacion_equipos: Optional[FormacionEquipos] = None
 
@@ -251,7 +252,7 @@ class SesionTareaResponse(SesionTareaBase):
 
 # ============ Schemas de Sesión ============
 
-class SesionTareaUpdate(BaseModel):
+class SesionTareaUpdate(VaciosANone):
     """Schema para actualizar una tarea individual dentro de sesion."""
     orden: Optional[int] = None
     fase_sesion: Optional[FaseSesion] = None
@@ -262,7 +263,7 @@ class SesionTareaUpdate(BaseModel):
     jugadores_margen: Optional[List[UUID]] = None
 
 
-class SesionTareasBatchUpdate(BaseModel):
+class SesionTareasBatchUpdate(VaciosANone):
     """Guarda las tareas de una sesión sin perder ninguna por accidente.
 
     Solo se borran las tareas listadas en ``quitar_tarea_ids``. Una tarea que ya está en la
@@ -347,7 +348,7 @@ class SesionCreate(SesionBase):
     tareas: Optional[List[SesionTareaCreate]] = None
 
 
-class SesionUpdate(BaseModel):
+class SesionUpdate(VaciosANone):
     """Schema para actualizar sesión."""
     titulo: Optional[str] = Field(None, min_length=3, max_length=255)
     fecha: Optional[date] = None
@@ -520,7 +521,7 @@ class ReordenarSesionItem(BaseModel):
     orden: int = Field(default=1, ge=1, description="Orden de la sesión dentro del día")
 
 
-class ReordenarSesionesRequest(BaseModel):
+class ReordenarSesionesRequest(VaciosANone):
     """Request para reordenar sesiones mediante drag & drop."""
     sesiones: List[ReordenarSesionItem]
 

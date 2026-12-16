@@ -5,6 +5,7 @@ from typing import Any, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field
+from app.models.vacios import VaciosANone
 
 
 AMBITOS = ("partido_post", "rival", "partido_plan")
@@ -12,7 +13,7 @@ CLIP_STATUSES = ("hot", "en_drive", "missing")
 SLOT_TIPOS = ("folder", "once_jugador")
 
 
-class PackGetOrCreate(BaseModel):
+class PackGetOrCreate(VaciosANone):
     equipo_id: UUID
     ambito: str
     partido_id: Optional[UUID] = None
@@ -21,7 +22,7 @@ class PackGetOrCreate(BaseModel):
     folders_only: bool = False
 
 
-class FolderCreate(BaseModel):
+class FolderCreate(VaciosANone):
     pack_id: UUID
     nombre: str
     parent_id: Optional[UUID] = None
@@ -29,14 +30,14 @@ class FolderCreate(BaseModel):
     orden: Optional[int] = None
 
 
-class FolderUpdate(BaseModel):
+class FolderUpdate(VaciosANone):
     nombre: Optional[str] = None
     parent_id: Optional[UUID] = None
     orden: Optional[int] = None
     fase: Optional[str] = None
 
 
-class ClipUpdate(BaseModel):
+class ClipUpdate(VaciosANone):
     titulo: Optional[str] = None
     frase: Optional[str] = None
     nota: Optional[str] = None
@@ -46,7 +47,7 @@ class ClipUpdate(BaseModel):
     rival_jugador_dorsal: Optional[str] = None
 
 
-class ClipUploadUrlRequest(BaseModel):
+class ClipUploadUrlRequest(VaciosANone):
     pack_id: UUID
     equipo_id: UUID
     filename: str
@@ -54,7 +55,7 @@ class ClipUploadUrlRequest(BaseModel):
     mime_type: Optional[str] = None
 
 
-class ClipConfirmRequest(BaseModel):
+class ClipConfirmRequest(VaciosANone):
     pack_id: UUID
     equipo_id: UUID
     storage_path: str
@@ -75,7 +76,7 @@ class ClipConfirmRequest(BaseModel):
     slot_tipo: str = "folder"
 
 
-class ClipLinkCreate(BaseModel):
+class ClipLinkCreate(VaciosANone):
     folder_id: Optional[UUID] = None
     slot_tipo: str = "folder"
     jugador_id: Optional[UUID] = None
@@ -83,20 +84,20 @@ class ClipLinkCreate(BaseModel):
     rival_jugador_dorsal: Optional[str] = None
 
 
-class SessionCreate(BaseModel):
+class SessionCreate(VaciosANone):
     equipo_id: UUID
     pack_id: UUID
     clip_id: Optional[UUID] = None
 
 
-class SessionStateUpdate(BaseModel):
+class SessionStateUpdate(VaciosANone):
     current_clip_id: Optional[UUID] = None
     current_time_ms: Optional[int] = None
     paused: Optional[bool] = None
     overlay_json: Optional[list[Any]] = None
 
 
-class LocalSessionCreate(BaseModel):
+class LocalSessionCreate(VaciosANone):
     partido_id: UUID
     equipo_id: UUID
     filename: str

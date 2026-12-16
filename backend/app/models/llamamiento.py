@@ -5,12 +5,13 @@ from typing import List, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field
+from app.models.vacios import VaciosANone
 
 TipoLlamamiento = Literal["sesion", "partido", "periodo"]
 EstadoLlamamiento = Literal["pendiente", "aceptado", "rechazado", "cancelado", "expirado"]
 
 
-class LlamamientoCreate(BaseModel):
+class LlamamientoCreate(VaciosANone):
     jugador_id: UUID
     equipo_destino_id: UUID
     tipo: TipoLlamamiento
