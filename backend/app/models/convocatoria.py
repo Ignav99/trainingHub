@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from typing import Optional, List, Any
 from datetime import datetime
 from uuid import UUID
+from app.models.vacios import VaciosANone
 
 
 # ============ Convocatoria ============
@@ -32,7 +33,7 @@ class ConvocatoriaCreate(ConvocatoriaBase):
     pass
 
 
-class ConvocatoriaUpdate(BaseModel):
+class ConvocatoriaUpdate(VaciosANone):
     """Schema para actualizar convocatoria."""
     titular: Optional[bool] = None
     posicion_asignada: Optional[str] = Field(None, max_length=50)

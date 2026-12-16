@@ -8,11 +8,12 @@ from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel
+from app.models.vacios import VaciosANone
 
 
 # ============ Tag Categories ============
 
-class VideoTagCategoryCreate(BaseModel):
+class VideoTagCategoryCreate(VaciosANone):
     equipo_id: UUID
     nombre: str
     color: str = "#3B82F6"
@@ -22,7 +23,7 @@ class VideoTagCategoryCreate(BaseModel):
     orden: int = 0
 
 
-class VideoTagCategoryUpdate(BaseModel):
+class VideoTagCategoryUpdate(VaciosANone):
     nombre: Optional[str] = None
     color: Optional[str] = None
     shortcut_key: Optional[str] = None
@@ -46,7 +47,7 @@ class VideoTagCategoryResponse(BaseModel):
 
 # ============ Tag Descriptors ============
 
-class VideoTagDescriptorCreate(BaseModel):
+class VideoTagDescriptorCreate(VaciosANone):
     category_id: UUID
     nombre: str
     color: Optional[str] = None
@@ -54,7 +55,7 @@ class VideoTagDescriptorCreate(BaseModel):
     orden: int = 0
 
 
-class VideoTagDescriptorUpdate(BaseModel):
+class VideoTagDescriptorUpdate(VaciosANone):
     nombre: Optional[str] = None
     color: Optional[str] = None
     shortcut_key: Optional[str] = None
@@ -73,7 +74,7 @@ class VideoTagDescriptorResponse(BaseModel):
 
 # ============ Tags ============
 
-class VideoTagCreate(BaseModel):
+class VideoTagCreate(VaciosANone):
     video_id: UUID
     category_id: UUID
     descriptor_id: Optional[UUID] = None
@@ -89,11 +90,11 @@ class VideoTagCreate(BaseModel):
     confidence: Optional[float] = None
 
 
-class VideoTagBulkCreate(BaseModel):
+class VideoTagBulkCreate(VaciosANone):
     tags: list[VideoTagCreate]
 
 
-class VideoTagUpdate(BaseModel):
+class VideoTagUpdate(VaciosANone):
     category_id: Optional[UUID] = None
     descriptor_id: Optional[UUID] = None
     jugador_id: Optional[UUID] = None

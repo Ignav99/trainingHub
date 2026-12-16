@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from typing import Optional, List, Literal
 from datetime import datetime, date
 from uuid import UUID
+from app.models.vacios import VaciosANone
 
 
 # ============ RPE ============
@@ -39,7 +40,7 @@ class RPESesionAssignItem(BaseModel):
     rpe: Optional[int] = Field(None, ge=1, le=10)
 
 
-class RPESesionAssignRequest(BaseModel):
+class RPESesionAssignRequest(VaciosANone):
     items: List[RPESesionAssignItem]
 
 
@@ -65,7 +66,7 @@ class RPESesionAssignResponse(BaseModel):
     saved: int = 0
 
 
-class RPEUpdate(BaseModel):
+class RPEUpdate(VaciosANone):
     """Schema para actualizar registro RPE."""
     rpe: Optional[int] = Field(None, ge=1, le=10)
     duracion_percibida: Optional[int] = Field(None, ge=0)
@@ -95,7 +96,7 @@ class RPEListResponse(BaseModel):
 
 # ============ Wellness ============
 
-class WellnessCreate(BaseModel):
+class WellnessCreate(VaciosANone):
     """Schema para crear registro de wellness (sin RPE)."""
     jugador_id: UUID
     fecha: date = Field(default_factory=date.today)

@@ -4,9 +4,10 @@ from typing import Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
+from app.models.vacios import VaciosANone
 
 
-class MensajeCanalCreate(BaseModel):
+class MensajeCanalCreate(VaciosANone):
     contenido: str = Field(..., min_length=1, max_length=4000)
     entidad_tipo: Optional[Literal["jugador", "sesion", "partido"]] = None
     entidad_id: Optional[UUID] = None
@@ -18,7 +19,7 @@ class MensajeCanalCreate(BaseModel):
         return self
 
 
-class MensajeCanalUpdate(BaseModel):
+class MensajeCanalUpdate(VaciosANone):
     contenido: str = Field(..., min_length=1, max_length=4000)
 
 

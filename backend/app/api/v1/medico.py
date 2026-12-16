@@ -335,6 +335,10 @@ def update_registro_medico(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Registro medico no encontrado.")
 
     update_data = data.model_dump(exclude_unset=True)
+    # Columnas obligatorias: un valor en blanco se ignora, nunca las deja a NULL.
+    for obligatorio in ("tipo", "titulo", "fecha_inicio"):
+        if update_data.get(obligatorio) is None:
+            update_data.pop(obligatorio, None)
     update_data = _serialize_enums(update_data)
     update_data = _prepare_record_dates(update_data)
 

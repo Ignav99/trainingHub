@@ -7,9 +7,10 @@ from pydantic import BaseModel, Field
 from typing import Literal, Optional
 from datetime import datetime, date
 from uuid import UUID
+from app.models.vacios import VaciosANone
 
 
-class DescansoCreate(BaseModel):
+class DescansoCreate(VaciosANone):
     """Schema para crear/toggle descanso."""
     equipo_id: UUID
     fecha: date

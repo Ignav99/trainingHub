@@ -8,17 +8,18 @@ from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel
+from app.models.vacios import VaciosANone
 
 
 # ============ Playlists ============
 
-class VideoPlaylistCreate(BaseModel):
+class VideoPlaylistCreate(VaciosANone):
     equipo_id: UUID
     nombre: str
     descripcion: Optional[str] = None
 
 
-class VideoPlaylistUpdate(BaseModel):
+class VideoPlaylistUpdate(VaciosANone):
     nombre: Optional[str] = None
     descripcion: Optional[str] = None
 
@@ -35,7 +36,7 @@ class VideoPlaylistResponse(BaseModel):
 
 # ============ Playlist Items ============
 
-class VideoPlaylistItemCreate(BaseModel):
+class VideoPlaylistItemCreate(VaciosANone):
     tag_id: UUID
     orden: int = 0
 

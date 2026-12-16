@@ -8,6 +8,7 @@ from typing import Optional, List, Any
 from datetime import datetime
 from uuid import UUID
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 class FaseJuego(str, Enum):
@@ -253,7 +254,7 @@ class TareaCreate(TareaBase):
     equipo_id: Optional[UUID] = None  # None = disponible para toda la org
 
 
-class TareaUpdate(BaseModel):
+class TareaUpdate(VaciosANone):
     """Schema para actualizar tarea - todos los campos opcionales."""
     titulo: Optional[str] = Field(None, min_length=3, max_length=255)
     categoria_id: Optional[str] = None  # UUID or codigo — resolved in endpoint
@@ -420,7 +421,7 @@ class TareaFiltros(BaseModel):
     objetivo_gym: Optional[ObjetivoGym] = None
 
 
-class CrearVarianteRequest(BaseModel):
+class CrearVarianteRequest(VaciosANone):
     """Crear una variante a partir de una tarea madre."""
     tipo_variante: str = Field(
         default="adaptacion",

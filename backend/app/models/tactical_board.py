@@ -8,11 +8,12 @@ from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel
+from app.models.vacios import VaciosANone
 
 
 # ============ TacticalBoard ============
 
-class TacticalBoardCreate(BaseModel):
+class TacticalBoardCreate(VaciosANone):
     equipo_id: UUID
     nombre: str
     descripcion: Optional[str] = None
@@ -27,7 +28,7 @@ class TacticalBoardCreate(BaseModel):
     tags: Optional[list[str]] = None
 
 
-class TacticalBoardUpdate(BaseModel):
+class TacticalBoardUpdate(VaciosANone):
     nombre: Optional[str] = None
     descripcion: Optional[str] = None
     tipo: Optional[str] = None
@@ -62,7 +63,7 @@ class TacticalBoardResponse(BaseModel):
 
 # ============ TacticalBoardFrame ============
 
-class TacticalBoardFrameCreate(BaseModel):
+class TacticalBoardFrameCreate(VaciosANone):
     orden: int = 0
     nombre: Optional[str] = None
     duration_ms: int = 2000
@@ -73,7 +74,7 @@ class TacticalBoardFrameCreate(BaseModel):
     notes: Optional[str] = None
 
 
-class TacticalBoardFrameUpdate(BaseModel):
+class TacticalBoardFrameUpdate(VaciosANone):
     orden: Optional[int] = None
     nombre: Optional[str] = None
     duration_ms: Optional[int] = None

@@ -9,6 +9,7 @@ from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel
+from app.models.vacios import VaciosANone
 
 
 class TipoPorteroTarea(str, Enum):
@@ -35,7 +36,7 @@ class PorteroTareaCreate(PorteroTareaBase):
     equipo_id: UUID
 
 
-class PorteroTareaUpdate(BaseModel):
+class PorteroTareaUpdate(VaciosANone):
     nombre: Optional[str] = None
     descripcion: Optional[str] = None
     duracion: Optional[int] = None

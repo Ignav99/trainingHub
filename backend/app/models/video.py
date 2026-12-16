@@ -8,9 +8,10 @@ from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel
+from app.models.vacios import VaciosANone
 
 
-class VideoPartidoCreate(BaseModel):
+class VideoPartidoCreate(VaciosANone):
     partido_id: UUID
     equipo_id: UUID
     tipo: str  # 'veo' | 'enlace_externo' | 'upload'
@@ -20,7 +21,7 @@ class VideoPartidoCreate(BaseModel):
     url: Optional[str] = None  # Required for veo/enlace_externo, set by upload endpoint
 
 
-class VideoPartidoUpdate(BaseModel):
+class VideoPartidoUpdate(VaciosANone):
     titulo: Optional[str] = None
     descripcion: Optional[str] = None
     url: Optional[str] = None

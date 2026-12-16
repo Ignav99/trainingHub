@@ -8,6 +8,7 @@ from typing import Optional, List
 from uuid import UUID
 from datetime import datetime
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 # ============ ENUMS ============
@@ -44,7 +45,7 @@ class TipoEjercicioMargen(str, Enum):
 
 # ============ TAREA SCHEMAS ============
 
-class EntrenamientoMargenTareaCreate(BaseModel):
+class EntrenamientoMargenTareaCreate(VaciosANone):
     tarea_id: Optional[UUID] = None
     orden: int = Field(default=1, ge=1)
     titulo_custom: Optional[str] = Field(None, max_length=255)
@@ -84,7 +85,7 @@ class EntrenamientoMargenTareaResponse(BaseModel):
 
 # ============ ENTRENAMIENTO SCHEMAS ============
 
-class EntrenamientoMargenCreate(BaseModel):
+class EntrenamientoMargenCreate(VaciosANone):
     sesion_id: UUID
     jugador_id: UUID
     registro_medico_id: Optional[UUID] = None
@@ -96,7 +97,7 @@ class EntrenamientoMargenCreate(BaseModel):
     tareas: List[EntrenamientoMargenTareaCreate] = Field(default_factory=list)
 
 
-class EntrenamientoMargenUpdate(BaseModel):
+class EntrenamientoMargenUpdate(VaciosANone):
     registro_medico_id: Optional[UUID] = None
     objetivo: Optional[str] = None
     notas: Optional[str] = None

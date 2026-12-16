@@ -8,6 +8,7 @@ from typing import Optional, List
 from datetime import datetime, time, date
 from uuid import UUID
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 class MotivoAusencia(str, Enum):
@@ -32,7 +33,7 @@ class TipoParticipacion(str, Enum):
 
 # ============ Schemas de Asistencia ============
 
-class AsistenciaCreate(BaseModel):
+class AsistenciaCreate(VaciosANone):
     """Schema para crear/actualizar asistencia de un jugador."""
     jugador_id: UUID
     presente: bool = True
@@ -42,12 +43,12 @@ class AsistenciaCreate(BaseModel):
     tipo_participacion: Optional[List[TipoParticipacion]] = None
 
 
-class AsistenciaBatchCreate(BaseModel):
+class AsistenciaBatchCreate(VaciosANone):
     """Schema para guardar asistencias en batch."""
     asistencias: List[AsistenciaCreate]
 
 
-class AsistenciaUpdate(BaseModel):
+class AsistenciaUpdate(VaciosANone):
     """Schema para actualizar una asistencia individual."""
     presente: Optional[bool] = None
     motivo_ausencia: Optional[MotivoAusencia] = None

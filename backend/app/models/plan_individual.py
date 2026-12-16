@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field
+from app.models.vacios import VaciosANone
 
 
 class AreaPlan(str, Enum):
@@ -43,7 +44,7 @@ class MejorSi(str, Enum):
     MENOS = "menos"
 
 
-class MedicionCreate(BaseModel):
+class MedicionCreate(VaciosANone):
     fecha: date
     momento: MomentoMedicion = MomentoMedicion.SEGUIMIENTO
     metrica: str = Field(..., min_length=1, max_length=120)
@@ -54,7 +55,7 @@ class MedicionCreate(BaseModel):
     notas: Optional[str] = Field(None, max_length=1000)
 
 
-class MedicionUpdate(BaseModel):
+class MedicionUpdate(VaciosANone):
     fecha: Optional[date] = None
     momento: Optional[MomentoMedicion] = None
     metrica: Optional[str] = Field(None, min_length=1, max_length=120)
@@ -65,7 +66,7 @@ class MedicionUpdate(BaseModel):
     notas: Optional[str] = Field(None, max_length=1000)
 
 
-class EntradaCreate(BaseModel):
+class EntradaCreate(VaciosANone):
     jugador_id: UUID
     equipo_id: UUID
     area: AreaPlan
@@ -80,7 +81,7 @@ class EntradaCreate(BaseModel):
     corte_ids: List[UUID] = Field(default_factory=list, max_length=20)
 
 
-class EntradaUpdate(BaseModel):
+class EntradaUpdate(VaciosANone):
     titulo: Optional[str] = Field(None, min_length=1, max_length=160)
     fecha: Optional[date] = None
     descripcion: Optional[str] = Field(None, max_length=4000)

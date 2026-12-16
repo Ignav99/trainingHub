@@ -8,9 +8,10 @@ from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel
+from app.models.vacios import VaciosANone
 
 
-class VideoAnotacionCreate(BaseModel):
+class VideoAnotacionCreate(VaciosANone):
     partido_id: UUID
     equipo_id: UUID
     video_id: Optional[UUID] = None
@@ -22,7 +23,7 @@ class VideoAnotacionCreate(BaseModel):
     orden: int = 0
 
 
-class VideoAnotacionUpdate(BaseModel):
+class VideoAnotacionUpdate(VaciosANone):
     titulo: Optional[str] = None
     descripcion: Optional[str] = None
     timestamp_seconds: Optional[float] = None

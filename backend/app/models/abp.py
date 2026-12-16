@@ -8,6 +8,7 @@ from typing import Optional, List, Any
 from datetime import datetime
 from uuid import UUID
 from enum import Enum
+from app.models.vacios import VaciosANone
 
 
 class TipoABP(str, Enum):
@@ -100,7 +101,7 @@ class ABPJugadaCreate(ABPJugadaBase):
     equipo_id: Optional[str] = None
 
 
-class ABPJugadaUpdate(BaseModel):
+class ABPJugadaUpdate(VaciosANone):
     nombre: Optional[str] = Field(None, min_length=1, max_length=255)
     codigo: Optional[str] = Field(None, max_length=20)
     tipo: Optional[str] = None
@@ -146,7 +147,7 @@ class ABPRivalJugadaCreate(ABPRivalJugadaBase):
     pass
 
 
-class ABPRivalJugadaUpdate(BaseModel):
+class ABPRivalJugadaUpdate(VaciosANone):
     nombre: Optional[str] = Field(None, min_length=1, max_length=255)
     tipo: Optional[str] = None
     lado: Optional[str] = None
@@ -170,7 +171,7 @@ class ABPRivalJugadaResponse(ABPRivalJugadaBase):
 
 # ============ Schemas de Partido-Jugada ============
 
-class ABPPartidoJugadaCreate(BaseModel):
+class ABPPartidoJugadaCreate(VaciosANone):
     jugada_id: str
     asignaciones_override: Optional[List[ABPAsignacion]] = None
     notas: Optional[str] = None
@@ -193,7 +194,7 @@ class ABPPartidoJugadaResponse(BaseModel):
 
 # ============ Schemas de Sesion-Jugada ============
 
-class ABPSesionJugadaCreate(BaseModel):
+class ABPSesionJugadaCreate(VaciosANone):
     jugada_id: str
     notas: Optional[str] = None
     orden: int = 0
