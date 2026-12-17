@@ -1,8 +1,16 @@
 export type SalaLinkStatus = 'offline' | 'cloud' | 'direct'
 
-export const SALA_PING_MS = 10_000
+export const SALA_PING_MS = 4_000
 export const SALA_RETRY_MS = 350
 export const SALA_RETRY_MAX = 12
+/** Órdenes fiables sin confirmar que se guardan para reintentar (las más viejas se sueltan). */
+export const SALA_PENDING_MAX = 20
+/** Una orden sin confirmar tras tanto tiempo ya no es lo que el usuario quiere: se suelta en vez de aplicarse de golpe al volver. */
+export const SALA_PENDING_TTL_MS = 10_000
+/** Sin aviso de «vídeo directo ok» en este tiempo, el ordenador vuelve a mandar fotogramas por el servidor. */
+export const SALA_VIDEO_OK_TTL_MS = 10_000
+/** Pasado SALA_RETRY_MAX intentos, se reintenta solo cada tantos ciclos para no inundar un enlace malo. */
+export const SALA_RETRY_SLOW_EVERY = 8
 export const SALA_RECONNECT_BASE_MS = 400
 export const SALA_RECONNECT_MAX_MS = 8_000
 /** Por encima de esto el canal directo está atascado: el control sale por la nube. */
@@ -35,10 +43,92 @@ export function shouldApplySeq(lastApplied: number, incoming: number | undefined
   return incoming > lastApplied
 }
 
-export function salaLinkLabel(status: SalaLinkStatus): string {
+export function salaLinkLabel(status: SalaLinkStatus, rttMs?: number | null): string {
   if (status === 'offline') return 'reconectando…'
-  if (status === 'direct') return 'enlace directo'
-  return 'en vivo'
+  const base = status === 'direct' ? 'enlace directo' : 'en vivo'
+  return typeof rttMs === 'number' && Number.isFinite(rttMs) ? `${base} · ${Math.round(rttMs)} ms` : base
+}
+
+/** Identificador de este enlace: tras recargar la página cambia y el otro lado no confunde los números de orden. */
+export function newSalaSid(): string {
+  const bytes = new Uint8Array(6)
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes)
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256)
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+export type SalaSeqState = { seen: Set<number>; groupMax: Map<string, number> }
+export type SalaSeqTracker = Map<string, SalaSeqState>
+
+/** Cuántos números recientes se recuerdan por emisor para detectar repetidos. */
+const SALA_SEEN_MAX = 500
+
+/**
+ * Grupo de «estado» de un mensaje: ahí gana la última orden (play/pausa, diapositiva, estado del
+ * ordenador). Las órdenes acumulativas (fotograma, salto) no tienen grupo: se aplican todas.
+ */
+export function salaSeqGroup(msg: { action?: unknown; type?: unknown; show?: unknown }): string | undefined {
+  // Un mensaje con el «show» no se descarta aunque ya haya llegado otro posterior: lleva la lista de diapositivas.
+  if (msg.show !== undefined && msg.show !== null) return undefined
+  if (msg.action === 'play' || msg.action === 'pause') return 'reproduccion'
+  if (msg.action === 'select') return 'diapositiva'
+  if (typeof msg.action === 'string') return undefined
+  return 'estado'
+}
+
+/**
+ * Decide si un mensaje fiable se aplica. Se lleva por emisor (`sid`): si el otro aparato se recarga
+ * y vuelve a contar desde 1, sus órdenes se aplican. Un repetido nunca se aplica dos veces; una orden
+ * de estado más vieja que otra ya aplicada de su grupo tampoco (llegó tarde tras un reintento).
+ */
+export function acceptSeq(
+  tracker: SalaSeqTracker,
+  sid: string | undefined,
+  seq: number | undefined,
+  group?: string,
+): boolean {
+  if (typeof seq !== 'number' || !Number.isFinite(seq)) return true
+  const key = sid || ''
+  let state = tracker.get(key)
+  if (!state) {
+    state = { seen: new Set(), groupMax: new Map() }
+    tracker.set(key, state)
+  }
+  if (state.seen.has(seq)) return false
+  state.seen.add(seq)
+  if (state.seen.size > SALA_SEEN_MAX) {
+    const oldest = state.seen.values().next().value
+    if (oldest !== undefined) state.seen.delete(oldest)
+  }
+  if (!group) return true
+  const max = state.groupMax.get(group) ?? 0
+  if (seq < max) return false
+  state.groupMax.set(group, seq)
+  return true
+}
+
+/** Guarda una orden por número de orden; si se pasa del tope suelta la más antigua. */
+export function pushPending<T>(pending: Map<number, T>, seq: number, entry: T, max = SALA_PENDING_MAX): void {
+  pending.set(seq, entry)
+  while (pending.size > max) {
+    const oldest = pending.keys().next().value
+    if (oldest === undefined) break
+    pending.delete(oldest)
+  }
+}
+
+/** Reintento rápido las primeras veces y espaciado después. */
+export function shouldRetryNow(tries: number, tick: number): boolean {
+  return tries < SALA_RETRY_MAX || tick % SALA_RETRY_SLOW_EVERY === 0
+}
+
+/** Media móvil del retraso medido: un pico suelto no baila el número. */
+export function smoothRtt(prev: number | null, sample: number): number {
+  if (!Number.isFinite(sample) || sample < 0) return prev ?? 0
+  return prev === null ? sample : prev * 0.7 + sample * 0.3
 }
 
 export function sameSalaCode(incoming: string, current: string): boolean {

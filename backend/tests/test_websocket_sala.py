@@ -144,3 +144,102 @@ class TestSalaFramePayload:
         assert sala_frame_payload({"jpeg": ""}, "user-1") is None
         assert sala_frame_payload({"jpeg": "a" * (FRAME_MAX_CHARS + 1)}, "user-1") is None
         assert sala_frame_payload({"jpeg": True}, "user-1") is None
+
+
+class TestSalaControlPorServidor:
+    """La tablet sin canal directo manda sus órdenes por el servidor: no pueden perderse."""
+
+    def test_las_ordenes_de_la_tablet_llegan_al_ordenador(self):
+        from app.api.v1.websocket import sala_sync_payload
+
+        toggle = sala_sync_payload({"session_code": "a1", "action": "toggle", "seq": 3, "sid": "x1"}, "u")
+        assert toggle["action"] == "toggle" and toggle["seq"] == 3 and toggle["sid"] == "x1"
+        fotograma = sala_sync_payload({"session_code": "a1", "action": "frame", "direction": -1}, "u")
+        assert fotograma["direction"] == -1
+        salto = sala_sync_payload({"session_code": "a1", "action": "jog", "delta": -2.5}, "u")
+        assert salto["delta"] == -2.5
+        for accion in ("play", "pause", "select"):
+            assert sala_sync_payload({"session_code": "a1", "action": accion}, "u")["action"] == accion
+
+    def test_una_orden_desconocida_no_pasa(self):
+        from app.api.v1.websocket import sala_sync_payload
+
+        payload = sala_sync_payload({"session_code": "a1", "action": "rm -rf", "direction": 5}, "u")
+        assert "action" not in payload and "direction" not in payload
+
+    def test_el_aviso_de_video_directo_es_un_mensaje_propio(self):
+        from app.api.v1.websocket import sala_video_payload
+
+        assert sala_video_payload({"session_code": "a1", "role": "tablet", "ok": True})["ok"] is True
+        assert sala_video_payload({"session_code": "a1", "ok": "si"})["ok"] is False
+        assert sala_video_payload({"session_code": "a1", "role": "intruso"})["role"] == "tablet"
+
+    def test_un_salto_absurdo_o_no_numerico_no_pasa(self):
+        from app.api.v1.websocket import sala_sync_payload
+
+        for malo in (float("nan"), float("inf"), 99999, True):
+            assert "delta" not in sala_sync_payload({"session_code": "a1", "action": "jog", "delta": malo}, "u")
+
+    def test_el_rol_lo_decide_el_servidor_no_el_cliente(self):
+        m = ConnectionManager()
+        for rol in ("a", "b", "c", "host"):
+            m.remember_sala_sync("s9", {"type": "sala_sync", "role": rol, "slide": 1})
+        assert set(m.sala_last_sync["S9"]) == {"tablet", "host"}
+
+    def test_la_sala_vacia_se_olvida(self):
+        m = ConnectionManager()
+        ws = FakeWS()
+        m.join_sala(ws, "s8")
+        m.remember_sala_sync("s8", {"type": "sala_sync", "role": "host", "slide": 1})
+        m.leave_all_salas(ws)
+        assert "S8" not in m.sala_last_sync
+
+    def test_una_tablet_que_entra_tarde_recibe_el_show_del_ordenador(self):
+        m = ConnectionManager()
+        host, tablet = FakeWS(), FakeWS()
+        m.join_sala(host, "s7")
+        m.remember_sala_sync("s7", {
+            "type": "sala_sync", "role": "host", "slide": 2, "seq": 11, "sid": "h",
+            "show": {"kind": "plan", "slides": [{"id": "a"}]},
+        })
+        m.remember_sala_sync("s7", {"type": "sala_sync", "role": "host", "slide": 3, "seq": 12, "sid": "h"})
+        asyncio.run(m.replay_sala_sync(tablet, "s7", "tablet"))
+        recibido = tablet.sent[0]
+        assert recibido["slide"] == 3 and recibido["show"]["slides"] == [{"id": "a"}]
+        assert "seq" not in recibido and "sid" not in recibido and "action" not in recibido
+
+    def test_una_orden_no_se_repite_al_reconectar(self):
+        m = ConnectionManager()
+        m.remember_sala_sync("s1", {"type": "sala_sync", "role": "tablet", "action": "toggle"})
+        host = FakeWS()
+        asyncio.run(m.replay_sala_sync(host, "s1", "host"))
+        assert host.sent == []
+
+    def test_al_reconectar_no_se_recibe_el_propio_estado_ni_numeros_viejos(self):
+        m = ConnectionManager()
+        m.remember_sala_sync("s2", {"type": "sala_sync", "role": "host", "slide": 3, "t": 12.0, "seq": 40, "sid": "h"})
+        m.remember_sala_sync("s2", {"type": "sala_sync", "role": "tablet", "slide": 1, "paused": True, "seq": 9, "sid": "t"})
+        host, tablet = FakeWS(), FakeWS()
+        asyncio.run(m.replay_sala_sync(host, "s2", "host"))
+        assert [p["role"] for p in host.sent] == ["tablet"]
+        asyncio.run(m.replay_sala_sync(tablet, "s2", "tablet"))
+        assert [p["role"] for p in tablet.sent] == ["host"]
+        for payload in host.sent + tablet.sent:
+            assert "seq" not in payload and "sid" not in payload
+
+    def test_un_campo_vacio_no_pisa_un_valor_bueno(self):
+        m = ConnectionManager()
+        m.remember_sala_sync("s3", {"type": "sala_sync", "role": "host", "slide": 5, "t": 8.0, "overlay": [{"id": 1}]})
+        m.remember_sala_sync("s3", {"type": "sala_sync", "role": "host", "t": 9.0, "overlay": None, "slide": None})
+        tablet = FakeWS()
+        asyncio.run(m.replay_sala_sync(tablet, "s3", "tablet"))
+        assert tablet.sent[0]["slide"] == 5
+        assert tablet.sent[0]["overlay"] == [{"id": 1}]
+        assert tablet.sent[0]["t"] == 9.0
+
+    def test_el_pong_devuelve_la_marca_de_tiempo(self):
+        from app.api.v1.websocket import _pong
+
+        assert _pong({"type": "ping", "t": 1234.5}) == {"type": "pong", "t": 1234.5}
+        assert _pong({"type": "ping"}) == {"type": "pong"}
+        assert _pong({"type": "ping", "t": "x"}) == {"type": "pong"}

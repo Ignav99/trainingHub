@@ -4,17 +4,23 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { trainingHubSalaGuestUrl, trainingHubWsUrl } from '@/lib/wsUrl'
 import {
   SALA_ICE_SERVERS,
+  SALA_PENDING_TTL_MS,
   SALA_PING_MS,
-  SALA_RETRY_MAX,
   SALA_RETRY_MS,
+  acceptSeq,
+  newSalaSid,
   orderVideoCodecs,
+  pushPending,
   reconnectDelay,
   salaSendTargets,
   salaSocketMode,
   sameSalaCode,
-  shouldApplySeq,
+  salaSeqGroup,
+  shouldRetryNow,
+  smoothRtt,
   wrapSalaEnvelope,
   type SalaLinkStatus,
+  type SalaSeqTracker,
 } from '@/lib/salaLink'
 
 function attachSendOnlyVideo(pc: RTCPeerConnection, track: MediaStreamTrack, stream: MediaStream) {
@@ -49,6 +55,8 @@ interface UseSalaLinkParams {
   getLocalStream?: () => MediaStream | null
   /** Tablet: llega la imagen del ordenador. */
   onRemoteStream?: (stream: MediaStream) => void
+  /** Ordenador: la tablet avisa de si le llega el vídeo directo (y se mueve). */
+  onVideoOk?: (ok: boolean) => void
 }
 
 export function useSalaLink({
@@ -63,6 +71,7 @@ export function useSalaLink({
   guestPass,
   getLocalStream,
   onRemoteStream,
+  onVideoOk,
 }: UseSalaLinkParams) {
   const [status, setStatus] = useState<SalaLinkStatus>('offline')
   const [jwtRejected, setJwtRejected] = useState(false)
@@ -72,8 +81,12 @@ export function useSalaLink({
   const dcRef = useRef<RTCDataChannel | null>(null)
   const iceQueueRef = useRef<RTCIceCandidateInit[]>([])
   const seqRef = useRef(0)
-  const lastRemoteSeqRef = useRef(0)
-  const pendingRef = useRef<{ seq: number; envelope: Record<string, unknown>; tries: number } | null>(null)
+  const lastRemoteSeqRef = useRef<SalaSeqTracker>(new Map())
+  const sidRef = useRef<string>('')
+  if (!sidRef.current) sidRef.current = newSalaSid()
+  const pendingRef = useRef<Map<number, { envelope: Record<string, unknown>; tries: number; at: number }>>(new Map())
+  const [rttMs, setRttMs] = useState<number | null>(null)
+  const rttRef = useRef<number | null>(null)
   const unmountedRef = useRef(false)
   const attemptRef = useRef(0)
   const reconnectTimer = useRef<number | null>(null)
@@ -102,6 +115,9 @@ export function useSalaLink({
   guestPassRef.current = guestPass
   const onRemoteStreamRef = useRef(onRemoteStream)
   onRemoteStreamRef.current = onRemoteStream
+  const onVideoOkRef = useRef(onVideoOk)
+  onVideoOkRef.current = onVideoOk
+  const [videoFlowing, setVideoFlowing] = useState(false)
 
   const setLinkStatus = useCallback((next: SalaLinkStatus) => {
     statusRef.current = next
@@ -139,11 +155,17 @@ export function useSalaLink({
     return sent
   }, [])
 
-  const flushPending = useCallback(() => {
-    const pending = pendingRef.current
-    if (!pending) return
-    pending.tries += 1
-    transmit(pending.envelope, true)
+  const flushPending = useCallback((tick = 0) => {
+    const now = Date.now()
+    pendingRef.current.forEach((pending, seq) => {
+      if (now - pending.at > SALA_PENDING_TTL_MS) {
+        pendingRef.current.delete(seq)
+        return
+      }
+      if (!shouldRetryNow(pending.tries, tick)) return
+      pending.tries += 1
+      transmit(pending.envelope, true)
+    })
   }, [transmit])
 
   const send = useCallback((
@@ -152,13 +174,14 @@ export function useSalaLink({
   ) => {
     if (disabled) return
     const reliable = opts?.reliable === true
-    const extra: Record<string, unknown> = { ...payload }
+    const extra: Record<string, unknown> = { ...payload, sid: sidRef.current }
     if (reliable) {
       seqRef.current += 1
       extra.seq = seqRef.current
     }
     const envelope = wrapSalaEnvelope('sala_sync', codeRef.current, roleRef.current, extra)
-    if (reliable) pendingRef.current = { seq: seqRef.current, envelope, tries: 0 }
+    // Cada orden espera su propia confirmación: una nueva ya no pisa a la anterior sin confirmar.
+    if (reliable) pushPending(pendingRef.current, seqRef.current, { envelope, tries: 0, at: Date.now() })
     transmit(envelope, reliable)
   }, [disabled, transmit])
 
@@ -180,6 +203,11 @@ export function useSalaLink({
       slide,
     }))
   }, [disabled])
+
+  const sendVideoOk = useCallback((ok: boolean) => {
+    if (disabled) return
+    transmit(wrapSalaEnvelope('sala_video', codeRef.current, roleRef.current, { ok }), false)
+  }, [disabled, transmit])
 
   const sendSignal = useCallback((signal: SignalMsg) => {
     const ws = wsRef.current
@@ -360,6 +388,8 @@ export function useSalaLink({
   incomingRef.current = (msg, viaDc) => {
     const msgCode = typeof msg.session_code === 'string' ? msg.session_code : ''
     if (!sameSalaCode(msgCode, codeRef.current)) return
+    // El servidor puede devolver al emisor su propio mensaje al reconectar: no se aplica.
+    if (typeof msg.sid === 'string' && msg.sid === sidRef.current) return
 
     if (msg.type === 'sala_joined') {
       const peers = typeof msg.peers === 'number' ? msg.peers : 0
@@ -373,6 +403,10 @@ export function useSalaLink({
       const peers = typeof msg.peers === 'number' ? msg.peers : 1
       onPeerJoinedRef.current?.(peers)
       if (dcRef.current?.readyState !== 'open') void startOffer()
+      return
+    }
+    if (msg.type === 'sala_video') {
+      onVideoOkRef.current?.(msg.ok === true)
       return
     }
     if (msg.type === 'sala_sync_request') {
@@ -390,21 +424,17 @@ export function useSalaLink({
     }
     if (msg.type === 'sala_sync_ack') {
       const seq = msg.seq
-      if (typeof seq === 'number' && pendingRef.current?.seq === seq) {
-        pendingRef.current = null
-      }
+      if (typeof seq === 'number') pendingRef.current.delete(seq)
       return
     }
     if (msg.type !== 'sala_sync') return
 
     const seq = typeof msg.seq === 'number' ? msg.seq : undefined
-    if (!shouldApplySeq(lastRemoteSeqRef.current, seq)) {
-      ackSeq(seq, viaDc)
-      return
-    }
-    if (typeof seq === 'number') lastRemoteSeqRef.current = seq
+    const sid = typeof msg.sid === 'string' ? msg.sid : undefined
+    // Repetido o más viejo del mismo emisor: se confirma (ya lo teníamos) y no se vuelve a aplicar.
+    const apply = acceptSeq(lastRemoteSeqRef.current, sid, seq, salaSeqGroup(msg))
     if (typeof seq === 'number') ackSeq(seq, viaDc)
-    onMessageRef.current(msg)
+    if (apply) onMessageRef.current(msg)
   }
 
   function ackSeq(seq: unknown, _viaDc: boolean) {
@@ -428,6 +458,36 @@ export function useSalaLink({
       }
     }
   }
+
+  // Tablet: ¿llegan fotogramas de verdad? Una pista «viva» puede estar congelada con mala red.
+  useEffect(() => {
+    if (role !== 'tablet' || disabled) return
+    let last = -1
+    let lastAdvance = 0
+    const timer = window.setInterval(async () => {
+      const pc = pcRef.current
+      if (!pc) {
+        setVideoFlowing(false)
+        return
+      }
+      try {
+        const stats = await pc.getStats()
+        let decoded = -1
+        stats.forEach((report) => {
+          if (report.type === 'inbound-rtp' && (report.kind === 'video' || report.mediaType === 'video')) {
+            if (typeof report.framesDecoded === 'number') decoded = report.framesDecoded
+          }
+        })
+        const now = Date.now()
+        if (decoded > last) lastAdvance = now
+        last = decoded
+        setVideoFlowing(decoded >= 0 && now - lastAdvance < 3500)
+      } catch {
+        setVideoFlowing(false)
+      }
+    }, 2000)
+    return () => window.clearInterval(timer)
+  }, [role, disabled])
 
   const socketMode = salaSocketMode({
     role,
@@ -458,12 +518,15 @@ export function useSalaLink({
           session_code: codeRef.current.trim().toUpperCase(),
           role: roleRef.current,
         }))
+        ws.send(JSON.stringify({ type: 'ping', t: Date.now() }))
         flushPending()
       }
       ws.onclose = (event) => {
         if (event.code === 4001) setJwtRejected(true)
         if (wsRef.current === ws) wsRef.current = null
         if (statusRef.current !== 'direct') setLinkStatus('offline')
+        rttRef.current = null
+        setRttMs(null)
         if (unmountedRef.current) return
         const delay = reconnectDelay(attemptRef.current)
         attemptRef.current += 1
@@ -474,7 +537,15 @@ export function useSalaLink({
       }
       ws.onmessage = (event) => {
         try {
-          incomingRef.current(JSON.parse(event.data), false)
+          const parsed = JSON.parse(event.data)
+          if (parsed?.type === 'pong') {
+            if (typeof parsed.t === 'number') {
+              rttRef.current = smoothRtt(rttRef.current, Date.now() - parsed.t)
+              setRttMs(rttRef.current)
+            }
+            return
+          }
+          incomingRef.current(parsed, false)
         } catch {
           /* ignore */
         }
@@ -484,13 +555,12 @@ export function useSalaLink({
     connect()
     pingTimer.current = window.setInterval(() => {
       const ws = wsRef.current
-      if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping' }))
+      if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping', t: Date.now() }))
     }, SALA_PING_MS)
+    let retryTick = 0
     retryTimer.current = window.setInterval(() => {
-      const pending = pendingRef.current
-      if (!pending) return
-      if (pending.tries >= SALA_RETRY_MAX) pending.tries = 0
-      flushPending()
+      retryTick += 1
+      flushPending(retryTick)
     }, SALA_RETRY_MS)
 
     return () => {
@@ -508,9 +578,12 @@ export function useSalaLink({
   return {
     send,
     sendFrame,
+    sendVideoOk,
+    videoFlowing,
     requestSync,
     publishLocalVideo,
     status,
+    rttMs,
     wsOk: status !== 'offline',
     direct: status === 'direct',
   }
