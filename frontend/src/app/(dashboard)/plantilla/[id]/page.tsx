@@ -45,6 +45,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { equiposApi } from '@/lib/api/equipos'
+import type { ClubEquipo } from '@/lib/api/clubAdmin'
 import { aplicarTrasladoEnCache, claveAfectadaPorTraslado } from '@/lib/trasladoCache'
 import { jugadoresApi, POSICIONES, ESTADOS_JUGADOR } from '@/lib/api/jugadores'
 import type { Jugador, JugadorUpdate } from '@/lib/api/jugadores'
@@ -123,8 +124,14 @@ export default function JugadorDetailPage() {
   const esClubSolo = isClubAdminRole(rolUsuario) || isSuperadminRole(rolUsuario)
   const equipoActivoStore = useEquipoStore((s) => s.equipoActivo?.id)
   const misEquipos = useEquipoStore((s) => s.equipos)
-  // Lista fresca al editar: la del store se guarda en el navegador y no conoce los equipos creados después
-  const { data: equiposFrescos } = useSWR(isEditing ? '/equipos?selector-ficha' : null, () => equiposApi.list())
+  // Lista fresca nada más abrir la ficha (no al pulsar «editar»): la del store se guarda en el navegador
+  // y puede tener un solo equipo. La directiva usa la lista completa del club (/club/equipos), la misma
+  // de Gestión → Jugadores; el resto, los equipos a los que pertenece.
+  const { data: equiposClub } = useSWR<ClubEquipo[]>(esClubSolo ? '/club/equipos' : null, { revalidateOnMount: true })
+  const { data: equiposMios } = useSWR(!esClubSolo ? '/equipos?selector-ficha' : null, () => equiposApi.list(), { revalidateOnMount: true })
+  const equiposFrescos = esClubSolo
+    ? (equiposClub?.length ? { data: equiposClub as unknown as typeof misEquipos } : undefined)
+    : equiposMios
   const obligatorios = useClubStore((s) => s.organizacion?.config?.llamamientos_obligatorios === true)
   const miEquipoId = esClubSolo ? undefined : equipoActivoStore
   const esAjeno =
