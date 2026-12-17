@@ -1,6 +1,14 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  acceptSeq,
+  salaSeqGroup,
+  newSalaSid,
+  type SalaSeqTracker,
+  pushPending,
+  shouldRetryNow,
+  smoothRtt,
+  SALA_PENDING_MAX,
   orderVideoCodecs,
   reconnectDelay,
   salaLinkLabel,
@@ -140,5 +148,117 @@ describe('sala link helpers', () => {
   it('opens the sala websocket with the QR code and without a user token', () => {
     const url = trainingHubSalaGuestUrl('ab12cd', null, 'https://api.example.com/v1')
     assert.equal(url, 'wss://api.example.com/v1/ws?token=sala%3AAB12CD')
+  })
+})
+
+
+describe('sala link: control fiable aunque la red falle', () => {
+  it('tras recargar la tablet (otro sid, cuenta desde 1) el ordenador aplica sus órdenes', () => {
+    const t: SalaSeqTracker = new Map()
+    assert.equal(acceptSeq(t, 'viejo', 57, 'reproduccion'), true)
+    // Antes: seq 1 <= 57 se descartaba y se confirmaba: la pausa se perdía en silencio.
+    assert.equal(acceptSeq(t, 'nuevo', 1, 'reproduccion'), true)
+    assert.equal(acceptSeq(t, 'nuevo', 2, 'reproduccion'), true)
+  })
+
+  it('un repetido no se aplica dos veces', () => {
+    const t: SalaSeqTracker = new Map()
+    assert.equal(acceptSeq(t, 'a', 5), true)
+    assert.equal(acceptSeq(t, 'a', 5), false)
+    assert.equal(acceptSeq(t, 'a', undefined), true)
+  })
+
+  it('una orden de estado vieja que llega tarde no deshace la nueva, pero un fotograma sí se aplica', () => {
+    const t: SalaSeqTracker = new Map()
+    assert.equal(acceptSeq(t, 'a', 2, 'reproduccion'), true) // play, llegó primero
+    assert.equal(acceptSeq(t, 'a', 1, 'reproduccion'), false) // pausa anterior, retrasada: gana la última
+    assert.equal(acceptSeq(t, 'a', 3), true) // fotograma sin grupo: no lo tapa nada
+    assert.equal(acceptSeq(t, 'a', 0), true) // salto retrasado: acumulativo, se aplica
+  })
+
+  it('cada tipo de mensaje cae en su grupo', () => {
+    assert.equal(salaSeqGroup({ action: 'play' }), 'reproduccion')
+    assert.equal(salaSeqGroup({ action: 'pause' }), 'reproduccion')
+    assert.equal(salaSeqGroup({ action: 'select' }), 'diapositiva')
+    assert.equal(salaSeqGroup({ action: 'frame' }), undefined)
+    assert.equal(salaSeqGroup({ action: 'jog' }), undefined)
+    assert.equal(salaSeqGroup({ type: 'sala_sync' }), 'estado')
+    // El show lleva la lista de diapositivas: si se pierde, el reintento no puede tirarse por «llegó tarde».
+    assert.equal(salaSeqGroup({ type: 'sala_sync', show: { slides: [] } }), undefined)
+    const t: SalaSeqTracker = new Map()
+    assert.equal(acceptSeq(t, 'h', 6, salaSeqGroup({ type: 'sala_sync' })), true) // diapositiva
+    assert.equal(acceptSeq(t, 'h', 5, salaSeqGroup({ type: 'sala_sync', show: {} })), true) // show reintentado
+  })
+
+  it('el sid es distinto en cada enlace', () => {
+    assert.notEqual(newSalaSid(), newSalaSid())
+    assert.match(newSalaSid(), /^[0-9a-f]{12}$/)
+  })
+
+  it('las órdenes sin confirmar se guardan por separado y la cola tiene tope', () => {
+    const pending = new Map<number, string>()
+    for (let i = 1; i <= SALA_PENDING_MAX + 5; i += 1) pushPending(pending, i, `o${i}`)
+    assert.equal(pending.size, SALA_PENDING_MAX)
+    assert.equal(pending.has(1), false)
+    assert.equal(pending.has(SALA_PENDING_MAX + 5), true)
+  })
+
+  it('reintenta rápido y luego espaciado', () => {
+    assert.equal(shouldRetryNow(0, 3), true)
+    assert.equal(shouldRetryNow(11, 3), true)
+    assert.equal(shouldRetryNow(12, 3), false)
+    assert.equal(shouldRetryNow(40, 8), true)
+  })
+
+  it('el retraso se suaviza y se muestra', () => {
+    assert.equal(smoothRtt(null, 100), 100)
+    assert.equal(Math.round(smoothRtt(100, 400)), 190)
+    assert.equal(smoothRtt(100, -5), 100)
+    assert.equal(salaLinkLabel('cloud', 143.4), 'en vivo · 143 ms')
+    assert.equal(salaLinkLabel('direct', null), 'enlace directo')
+    assert.equal(salaLinkLabel('offline', 50), 'reconectando…')
+  })
+
+  it('simulación: con un enlace que pierde el 60 % no se pierde ni se duplica ninguna orden, ni recargando', () => {
+    let seed = 42
+    const rnd = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296
+      return seed / 4294967296
+    }
+    const llega = () => rnd() > 0.6
+
+    type Msg = { sid: string; seq: number; accion: string }
+    const enviar = (acciones: string[], sid: string, tracker: SalaSeqTracker, aplicadas: string[]) => {
+      const pending = new Map<number, { msg: Msg; tries: number }>()
+      acciones.forEach((accion, i) => pushPending(pending, i + 1, { msg: { sid, seq: i + 1, accion }, tries: 0 }))
+      let ciclo = 0
+      while (pending.size > 0 && ciclo < 3000) {
+        ciclo += 1
+        pending.forEach((p, k) => {
+          if (!shouldRetryNow(p.tries, ciclo)) return
+          p.tries += 1
+          if (!llega()) return
+          const grupo = salaSeqGroup({ action: p.msg.accion })
+          if (acceptSeq(tracker, p.msg.sid, p.msg.seq, grupo)) aplicadas.push(p.msg.accion)
+          if (llega()) pending.delete(k) // el ack también puede perderse: se reintenta y el repetido se ignora
+        })
+      }
+      assert.equal(pending.size, 0, 'quedaron órdenes sin confirmar')
+    }
+
+    // Órdenes acumulativas (fotograma/salto): todas, una sola vez, aunque se recargue la tablet.
+    const tracker: SalaSeqTracker = new Map()
+    const aplicadas: string[] = []
+    enviar(['frame', 'jog', 'frame'], 'tablet-1', tracker, aplicadas)
+    enviar(['jog', 'frame'], 'tablet-2', tracker, aplicadas) // recarga: otro sid, vuelve a contar desde 1
+    assert.deepEqual([...aplicadas].sort(), ['frame', 'frame', 'frame', 'jog', 'jog'])
+
+    // Play/pausa: la última orden de la tablet manda, pase lo que pase por el camino.
+    for (let ronda = 0; ronda < 30; ronda += 1) {
+      const t: SalaSeqTracker = new Map()
+      const ap: string[] = []
+      enviar(['pause', 'play', 'pause'], `r${ronda}`, t, ap)
+      assert.equal(ap[ap.length - 1], 'pause', `ronda ${ronda}: acabó en ${ap.join(',')}`)
+    }
   })
 })

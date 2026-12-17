@@ -18,7 +18,7 @@ import { SalaFloatingChrome, SalaReviewBar, WhiteboardBar } from '@/components/r
 import { SalaZoomCatcher } from '@/components/revision/SalaZoomCatcher'
 import { useSalaVideoShare } from '@/components/revision/useSalaVideoShare'
 import { useSalaLink } from '@/hooks/useSalaLink'
-import { salaLinkLabel } from '@/lib/salaLink'
+import { SALA_VIDEO_OK_TTL_MS, salaLinkLabel } from '@/lib/salaLink'
 import {
   buildDirectoPlaylist,
   chapterIndexForSlide,
@@ -119,6 +119,8 @@ export function PresentacionSala({
   const applyingRemote = useRef(false)
   const leaderRef = useRef(false)
   const droveRef = useRef(false)
+  /** Cuándo avisó la tablet de que el vídeo directo le llega y se mueve (0 = no). Caduca: sin aviso, vuelven los JPEG. */
+  const tabletVideoOkAtRef = useRef(0)
   const videoAttemptRef = useRef(0)
   const showRef = useRef<DossierShow | null>(show)
   showRef.current = show
@@ -183,7 +185,7 @@ export function PresentacionSala({
     return next
   }, [])
 
-  const { send, sendFrame, requestSync, publishLocalVideo, status, wsOk } = useSalaLink({
+  const { send, sendFrame, sendVideoOk, videoFlowing, requestSync, publishLocalVideo, status, rttMs, wsOk } = useSalaLink({
     code,
     role,
     accessToken,
@@ -197,7 +199,11 @@ export function PresentacionSala({
       setVideoFrame(Boolean(track && track.readyState === 'live' && !track.muted))
     },
     onMessage: (msg) => remoteHandlerRef.current(msg),
+    onVideoOk: (ok) => {
+      tabletVideoOkAtRef.current = ok ? Date.now() : 0
+    },
     onPeerJoined: () => {
+      tabletVideoOkAtRef.current = 0
       setPeerReady(true)
       setQrOpen(false)
       if (isHost) broadcastShowRef.current(indexRef.current)
@@ -214,6 +220,18 @@ export function PresentacionSala({
   const sendSync = useCallback((payload: Record<string, unknown>) => {
     send(payload)
   }, [send])
+
+  // Tablet: el vídeo directo vale si hay pista y llegan fotogramas de verdad (no congelado).
+  const videoOk = videoFrame && videoFlowing
+
+  // Tablet: avisa al ordenador de si el vídeo directo le llega, para que no duplique la subida con JPEG.
+  useEffect(() => {
+    if (!directoTablet) return
+    const avisar = () => sendVideoOk(videoOk)
+    avisar()
+    const timer = window.setInterval(avisar, 4000)
+    return () => window.clearInterval(timer)
+  }, [directoTablet, videoOk, sendVideoOk])
 
   const {
     paneRef: videoPaneRef,
@@ -339,7 +357,9 @@ export function PresentacionSala({
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      if (!droveRef.current) return
+      // La tablet espejo no tiene vídeo propio: su «paused» y su «t» no son los del ordenador y,
+      // enviados, lo reanudaban o lo movían justo después de pausar.
+      if (!droveRef.current || mirrorRef.current) return
       const current = showRef.current
       if (!current || current.slides.length === 0) return
       const i = indexRef.current
@@ -494,6 +514,16 @@ export function PresentacionSala({
     else v.pause()
   }
 
+  const setPlayState = (play: boolean) => {
+    const v = playerRef.current?.getVideoElement()
+    if (!v) return
+    if (play) {
+      if (v.paused) v.play()?.catch(() => toast.error('Pulsa play en este dispositivo para desbloquear el audio'))
+    } else if (!v.paused) {
+      v.pause()
+    }
+  }
+
   hostActionRef.current = (msg) => {
     if (!directoHostRef.current) return false
     if (msg.action === 'frame' && (msg.direction === 1 || msg.direction === -1)) {
@@ -502,6 +532,10 @@ export function PresentacionSala({
     }
     if (msg.action === 'jog' && typeof msg.delta === 'number') {
       jogBy(msg.delta)
+      return true
+    }
+    if (msg.action === 'play' || msg.action === 'pause') {
+      setPlayState(msg.action === 'play')
       return true
     }
     if (msg.action === 'toggle') {
@@ -542,7 +576,10 @@ export function PresentacionSala({
 
   const onToggle = () => {
     if (directoTablet) {
-      sendTabletAction({ action: 'toggle' })
+      // Orden explícita (no «alternar»): con el estado desfasado, pausar no acaba en play.
+      const next = !playing
+      setPlaying(next)
+      sendTabletAction({ action: next ? 'play' : 'pause' })
       return
     }
     togglePlay()
@@ -574,6 +611,7 @@ export function PresentacionSala({
     let lastT = -1
     let bound: HTMLVideoElement | null = null
     const push = (force: boolean) => {
+      if (Date.now() - tabletVideoOkAtRef.current < SALA_VIDEO_OK_TTL_MS) return
       const el = playerRef.current?.getVideoElement()
       if (!el) return
       const now = performance.now()
@@ -803,7 +841,7 @@ export function PresentacionSala({
           </>
         )}
         <span className={`text-[10px] ${wsOk ? 'text-success' : 'text-warning'}`}>
-          {salaLinkLabel(status)}
+          {salaLinkLabel(status, rttMs)}
         </span>
         {((directoHost && shareDevice) || (isHost && shareDevice && !directoLive)) && (
           <button
@@ -954,7 +992,7 @@ export function PresentacionSala({
                       Clip no disponible
                     </div>
                   )}
-                  {directoTablet && relayFrame && !videoFrame && (
+                  {directoTablet && relayFrame && !videoOk && (
                     <img
                       alt=""
                       src={relayFrame}

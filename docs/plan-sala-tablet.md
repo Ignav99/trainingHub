@@ -1,6 +1,8 @@
 # Plan: sala tablet-ordenador (control instantáneo, dibujos sincronizados)
 
-Estado: PENDIENTE de implementar (estudio hecho el 2026-12-17; verificado leyendo el código, NO probado con red móvil real).
+Estado: FASE 1 implementada (2026-12-17). Fases 2 y 3 pendientes. Verificado con tests (dos WebSockets reales contra el servidor + simulación de enlace con 60 % de pérdida), NO probado aún con red móvil real.
+
+Hallazgo añadido al implementar: el servidor descartaba `action`/`direction`/`delta` en `sala_sync_payload`, así que las órdenes de la tablet (play/pausa, fotograma, saltar, elegir diapositiva) solo llegaban por el canal directo WebRTC; sin él (datos móviles sin TURN) se perdían. Arreglado en la fase 1.
 
 ## Problema
 Con hotspot móvil inestable: imagen lenta en tablet y ordenador; al pausar en la tablet el ordenador sigue; dibujos sobre el vídeo con retraso o perdidos.

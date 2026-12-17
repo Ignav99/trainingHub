@@ -5,6 +5,7 @@ Real-time notifications and team chat via WebSocket.
 
 import json
 import logging
+import math
 from typing import Optional
 from uuid import UUID
 
@@ -37,7 +38,8 @@ class ConnectionManager:
         self.sala_rooms: dict[str, list[WebSocket]] = {}
         self.ws_salas: dict[int, list[str]] = {}
         # Last presentation/clip sync, replayed when a tablet joins late.
-        self.sala_last_sync: dict[str, dict] = {}
+        # código de sala -> rol -> último estado de ese rol (para el replay al reconectar)
+        self.sala_last_sync: dict[str, dict[str, dict]] = {}
 
     async def connect_user(self, websocket: WebSocket, user_id: str, team_id: Optional[str] = None):
         """Accept and register a user's WebSocket connection."""
@@ -85,26 +87,37 @@ class ConnectionManager:
         return len(self.sala_rooms.get(session_code.upper().strip(), []))
 
     def remember_sala_sync(self, session_code: str, payload: dict) -> None:
-        """Keep the latest deck so a tablet that enters a second later still gets it."""
-        if payload.get("type") != "sala_sync":
+        """Guarda el último estado de cada rol para que quien entra (o reconecta) lo reciba.
+
+        Solo estado: nunca órdenes (`action`), que repetidas moverían el vídeo otra vez, ni
+        `seq`/`sid`, que son del emisor, ni campos vacíos, que pisarían un valor bueno.
+        """
+        if payload.get("type") != "sala_sync" or payload.get("action"):
             return
         code = session_code.upper().strip()
         if not code:
             return
-        prev = dict(self.sala_last_sync.get(code) or {})
-        merged = {**prev, **payload}
-        if "show" not in payload and "show" in prev:
-            merged["show"] = prev["show"]
-        self.sala_last_sync[code] = merged
+        role = payload.get("role") if payload.get("role") in SALA_ROLES else "tablet"
+        por_rol = self.sala_last_sync.setdefault(code, {})
+        prev = por_rol.get(role) or {}
+        nuevos = {
+            k: v for k, v in payload.items()
+            if v is not None and k not in SALA_CAMPOS_NO_GUARDADOS
+        }
+        por_rol[role] = {**prev, **nuevos}
 
-    async def replay_sala_sync(self, websocket: WebSocket, session_code: str) -> None:
-        payload = self.sala_last_sync.get(session_code.upper().strip())
-        if not payload:
+    async def replay_sala_sync(self, websocket: WebSocket, session_code: str, role: Optional[str] = None) -> None:
+        """Manda a quien entra el estado de los demás roles (no el suyo propio)."""
+        por_rol = self.sala_last_sync.get(session_code.upper().strip())
+        if not por_rol:
             return
-        try:
-            await websocket.send_json(payload)
-        except Exception:
-            logger.warning("sala sync replay failed for %s", session_code)
+        for rol_guardado, payload in list(por_rol.items()):
+            if role and rol_guardado == role:
+                continue
+            try:
+                await websocket.send_json(payload)
+            except Exception:
+                logger.warning("sala sync replay failed for %s", session_code)
 
     def leave_all_salas(self, websocket: WebSocket):
         for code in self.ws_salas.pop(id(websocket), []):
@@ -113,6 +126,7 @@ class ConnectionManager:
                 self.sala_rooms[code] = remaining
             else:
                 self.sala_rooms.pop(code, None)
+                self.sala_last_sync.pop(code, None)
 
     async def broadcast_sala(self, session_code: str, message: dict, exclude: Optional[WebSocket] = None):
         code = session_code.upper().strip()
@@ -274,7 +288,7 @@ async def announce_sala_join(websocket: WebSocket, code: str, role: str) -> None
         "role": role,
         "peers": peers,
     })
-    await manager.replay_sala_sync(websocket, code)
+    await manager.replay_sala_sync(websocket, code, role)
     await manager.broadcast_sala(
         code,
         {
@@ -357,7 +371,7 @@ async def websocket_endpoint(
             msg_type = data.get("type")
 
             if msg_type == "ping":
-                await websocket.send_json({"type": "pong"})
+                await websocket.send_json(_pong(data))
 
             elif msg_type == "chat_send" and equipo_id:
                 await _handle_chat_message(user_id, user.get("nombre", ""), equipo_id, data)
@@ -426,6 +440,11 @@ async def websocket_endpoint(
                         },
                         exclude=websocket,
                     )
+
+            elif msg_type == "sala_video":
+                code = (data.get("session_code") or "").upper().strip()
+                if code:
+                    await manager.broadcast_sala(code, sala_video_payload(data), exclude=websocket)
 
             elif msg_type == "sala_signal":
                 code = (data.get("session_code") or "").upper().strip()
@@ -496,7 +515,7 @@ async def _serve_sala_guest(websocket: WebSocket, code: str) -> None:
             data = await websocket.receive_json()
             msg_type = data.get("type")
             if msg_type == "ping":
-                await websocket.send_json({"type": "pong"})
+                await websocket.send_json(_pong(data))
                 continue
             if msg_type == "sala_join":
                 join_code = (data.get("session_code") or code).upper().strip()
@@ -504,7 +523,7 @@ async def _serve_sala_guest(websocket: WebSocket, code: str) -> None:
                     continue
                 await announce_sala_join(websocket, join_code, data.get("role") or "tablet")
                 continue
-            if msg_type not in {"sala_sync", "sala_sync_request", "sala_sync_ack", "sala_signal", "sala_frame"}:
+            if msg_type not in {"sala_sync", "sala_sync_request", "sala_sync_ack", "sala_signal", "sala_frame", "sala_video"}:
                 continue
             msg_code = (data.get("session_code") or "").upper().strip()
             if msg_code != code:
@@ -523,6 +542,8 @@ async def _serve_sala_guest(websocket: WebSocket, code: str) -> None:
                     {"type": "sala_sync_ack", "session_code": code, "role": data.get("role"), "seq": data.get("seq")},
                     exclude=websocket,
                 )
+            elif msg_type == "sala_video":
+                await manager.broadcast_sala(code, sala_video_payload(data), exclude=websocket)
             elif msg_type == "sala_signal":
                 await manager.broadcast_sala(
                     code,
@@ -555,6 +576,14 @@ async def _serve_sala_guest(websocket: WebSocket, code: str) -> None:
 
 FRAME_MAX_CHARS = 480_000
 
+# Campos que viajan con cada mensaje pero no forman parte del estado que se repite al reconectar.
+SALA_CAMPOS_NO_GUARDADOS = frozenset({"seq", "sid", "action", "direction", "delta"})
+SALA_ROLES = frozenset({"host", "tablet"})
+# Un salto de vídeo razonable; evita NaN/Infinity y valores absurdos.
+SALA_DELTA_MAX = 600
+# Órdenes que la tablet manda al ordenador por el servidor cuando no hay canal directo.
+SALA_ACCIONES = frozenset({"toggle", "play", "pause", "frame", "jog", "select"})
+
 
 def sala_frame_payload(data: dict, user_id: str) -> Optional[dict]:
     """Fotograma JPEG del ordenador. Se reenvía por el mismo canal que ya une la sala."""
@@ -573,6 +602,25 @@ def sala_frame_payload(data: dict, user_id: str) -> Optional[dict]:
     if isinstance(data.get("slide"), int) and not isinstance(data.get("slide"), bool):
         payload["slide"] = data.get("slide")
     return payload
+
+
+def sala_video_payload(data: dict) -> dict:
+    """La tablet avisa de si le llega el vídeo directo (mensaje propio: un cliente viejo lo ignora)."""
+    return {
+        "type": "sala_video",
+        "session_code": (data.get("session_code") or "").upper().strip(),
+        "role": data.get("role") if data.get("role") in SALA_ROLES else "tablet",
+        "ok": data.get("ok") is True,
+    }
+
+
+def _pong(data: dict) -> dict:
+    """Responde al ping devolviendo su marca de tiempo, para que el cliente mida el retraso."""
+    pong: dict = {"type": "pong"}
+    t = data.get("t")
+    if isinstance(t, (int, float)) and not isinstance(t, bool):
+        pong["t"] = t
+    return pong
 
 
 def sala_sync_payload(data: dict, user_id: str) -> dict:
@@ -596,6 +644,22 @@ def sala_sync_payload(data: dict, user_id: str) -> dict:
         payload["show"] = data.get("show")
     if "seq" in data:
         payload["seq"] = data.get("seq")
+    if isinstance(data.get("sid"), str) and 0 < len(data["sid"]) <= 64:
+        payload["sid"] = data["sid"]
+    accion = data.get("action")
+    if isinstance(accion, str) and accion in SALA_ACCIONES:
+        payload["action"] = accion
+        direccion = data.get("direction")
+        if direccion in (1, -1) and not isinstance(direccion, bool):
+            payload["direction"] = direccion
+        delta = data.get("delta")
+        if (
+            isinstance(delta, (int, float))
+            and not isinstance(delta, bool)
+            and math.isfinite(delta)
+            and abs(delta) <= SALA_DELTA_MAX
+        ):
+            payload["delta"] = delta
     return payload
 
 def _uuid_o_none(valor) -> Optional[str]:

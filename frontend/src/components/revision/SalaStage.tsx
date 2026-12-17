@@ -115,7 +115,7 @@ export function SalaStage({ code, role, initialSession, onClose }: SalaStageProp
     || null
   const playSrc = clipPlaySrc(currentClip)
 
-  const { send, requestSync, status, wsOk } = useSalaLink({
+  const { send, requestSync, status, rttMs, wsOk } = useSalaLink({
     code,
     role,
     accessToken,
@@ -378,7 +378,7 @@ export function SalaStage({ code, role, initialSession, onClose }: SalaStageProp
         <div className="min-w-0 flex-1 text-sm font-medium truncate">
           Sala {session.code} · {isHost ? 'TV / portátil' : 'Tablet'}
           <span className={`ml-2 text-[10px] ${wsOk ? 'text-success' : 'text-warning'}`}>
-            {salaLinkLabel(status)}
+            {salaLinkLabel(status, rttMs)}
           </span>
         </div>
         <div className="flex items-center gap-1">
