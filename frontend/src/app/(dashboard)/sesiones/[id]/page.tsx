@@ -1198,16 +1198,26 @@ export default function SesionDetailPage() {
 
   const handleRemoveFromSession = (jugadorId: string) => {
     const jugador = jugadores.find((j) => j.id === jugadorId)
+    const asistenciaPrevia = asistencias.get(jugadorId)
+    // De otro equipo (Base del club): aunque sea «plantilla» de su equipo, aquí solo está por la
+    // convocatoria; al quitarlo debe salir de la lista (si no, se queda en pantalla como si la X no hiciera nada).
+    const esDeOtroEquipo = !!jugador && !!sesion?.equipo_id && !!jugador.equipo_id && jugador.equipo_id !== sesion.equipo_id
+    const salenDeLaLista = !!jugador && (esDeOtroEquipo || (!isFilial(jugador) && !isPlantilla(jugador)))
     setAsistencias((prev) => {
       const next = new Map(prev)
       next.delete(jugadorId)
       return next
     })
-    if (jugador && !isFilial(jugador) && !isPlantilla(jugador)) {
+    if (jugador && salenDeLaLista) {
       setJugadores((prev) => prev.filter((j) => j.id !== jugadorId))
     }
     void sesionesApi.deleteAsistenciaJugador(sesionId, jugadorId).catch((err) => {
       console.error('Error removing player:', err)
+      // El servidor no lo quitó: se devuelve a la pantalla tal y como estaba.
+      if (jugador && salenDeLaLista) {
+        setJugadores((prev) => (prev.some((j) => j.id === jugadorId) ? prev : [...prev, jugador]))
+      }
+      if (asistenciaPrevia) setAsistencias((prev) => new Map(prev).set(jugadorId, asistenciaPrevia))
       toast.error('No se pudo quitar al jugador')
     })
   }
