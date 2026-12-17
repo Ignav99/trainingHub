@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     #   CLAUDE_MODEL → equilibrado: análisis y generación de tareas
     #   HEAVY → solo donde aporta: diagramas y estructurado complejo
     ANTHROPIC_API_KEY: str | None = None
+    # Sala tablet-ordenador: servidor TURN (Cloudflare Realtime). Sin estas dos, solo STUN (como hasta ahora).
+    CLOUDFLARE_TURN_KEY_ID: str | None = None
+    CLOUDFLARE_TURN_API_TOKEN: str | None = None
     AI_PROVIDER: str = "claude"
     CLAUDE_MODEL: str = "claude-sonnet-4-6"
     CLAUDE_MODEL_FAST: str = "claude-haiku-4-5"

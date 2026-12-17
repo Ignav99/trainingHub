@@ -24,6 +24,27 @@ export const SALA_ICE_SERVERS: RTCIceServer[] = [
   { urls: ['stun:stun.l.google.com:19302'] },
 ]
 
+/** Tope de bitrate del vídeo directo: sin él, un hotspot flojo se satura y todo va con retraso. */
+export const SALA_VIDEO_MAX_BITRATE = 1_500_000
+
+/** Solo entradas stun/turn/turns bien formadas del servidor; si no queda ninguna, se devuelve vacío. */
+export function parseIceServers(raw: unknown): RTCIceServer[] {
+  if (!Array.isArray(raw)) return []
+  const out: RTCIceServer[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const entry = item as { urls?: unknown; username?: unknown; credential?: unknown }
+    const urls = typeof entry.urls === 'string' ? [entry.urls] : entry.urls
+    if (!Array.isArray(urls) || urls.length === 0) continue
+    if (!urls.every((u) => typeof u === 'string' && /^(stun|turn|turns):/i.test(u))) continue
+    const server: RTCIceServer = { urls: urls as string[] }
+    if (typeof entry.username === 'string') server.username = entry.username
+    if (typeof entry.credential === 'string') server.credential = entry.credential
+    out.push(server)
+  }
+  return out
+}
+
 /** H.264 primero: es el códec que reproduce la tablet. */
 export function orderVideoCodecs<T extends { mimeType: string }>(codecs: readonly T[]): T[] {
   const h264: T[] = []

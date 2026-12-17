@@ -4,6 +4,7 @@ import {
   acceptSeq,
   dropPendingByKey,
   nextFrameSlow,
+  parseIceServers,
   salaSeqGroup,
   newSalaSid,
   type SalaSeqTracker,
@@ -294,5 +295,26 @@ describe('sala link: dibujos y fotogramas con enlace justo', () => {
     assert.equal(slow, 2000)
     for (let i = 0; i < 25; i += 1) slow = nextFrameSlow(slow, true)
     assert.equal(slow, 0)
+  })
+})
+
+describe('sala link: servidores ICE', () => {
+  it('acepta stun/turn bien formados y descarta lo raro', () => {
+    const out = parseIceServers([
+      { urls: ['stun:a:3478'] },
+      { urls: 'turn:b:3478?transport=udp', username: 'u', credential: 'c' },
+      { urls: ['javascript:alert(1)'] },
+      { urls: [] },
+      { urls: ['turns:c:443', 5] },
+      null,
+      'x',
+    ])
+    assert.equal(out.length, 2)
+    assert.deepEqual(out[1], { urls: ['turn:b:3478?transport=udp'], username: 'u', credential: 'c' })
+  })
+
+  it('una respuesta que no es lista da vacío (se queda el STUN de siempre)', () => {
+    assert.deepEqual(parseIceServers(undefined), [])
+    assert.deepEqual(parseIceServers({ urls: 'stun:a' }), [])
   })
 })

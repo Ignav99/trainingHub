@@ -157,3 +157,12 @@ def test_los_dibujos_llegan_fiables_y_se_repiten_a_quien_entra_tarde():
                                 "sid": "h", "seq": 1, "overlay": trazo, "clip_id": "c1", "slide": 0})
                 # Quien entra después recibe el último dibujo guardado del otro lado.
                 assert _siguiente(tablet2, "sala_sync")["overlay"] == trazo
+
+
+def test_el_cliente_recibe_servidores_ice_por_el_websocket():
+    with _cliente() as client:
+        with client.websocket_connect(_url()) as conn:
+            _entrar(conn, "host")
+            conn.send_json({"type": "sala_ice_request", "session_code": CODE, "role": "host"})
+            ice = _siguiente(conn, "sala_ice")
+            assert ice["iceServers"] and all("urls" in e for e in ice["iceServers"])
