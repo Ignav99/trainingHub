@@ -383,7 +383,10 @@ export default function SesionDetailPage() {
   }
 
   const loadAsistencias = async () => {
-    if (asistenciasLoaded) return
+    // Sin el equipo de la sesión no se sabe quién es «de otro equipo» (Base del club): cargar antes
+    // marcaba la convocatoria como cargada y dejaba a esos jugadores fuera de la lista, aunque
+    // siguieran guardados. El efecto de abajo vuelve a llamar cuando llega la sesión.
+    if (asistenciasLoaded || !sesion?.equipo_id) return
     try {
       const response = await sesionesApi.getAsistencias(sesionId)
       const map = new Map<string, { presente: boolean; motivo?: MotivoAusencia; notas?: string; tipo_participacion: TipoParticipacion[] }>()
@@ -930,6 +933,28 @@ export default function SesionDetailPage() {
     // convocatoria abierta por enlace se quedaba en "Cargando jugadores…".
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sesionId, sesion?.equipo_id])
+
+  // Red de seguridad: quien tiene fila de asistencia siempre se ve en la convocatoria. Si por la
+  // razón que sea falta su ficha en pantalla, se pide y se añade (una vez por jugador).
+  const fichasRecuperadasRef = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    if (!asistenciasLoaded || !jugadoresLoadedRef.current) return
+    const known = new Set(jugadores.map((j) => j.id))
+    const faltan = Array.from(asistencias.keys()).filter(
+      (id) => !known.has(id) && !fichasRecuperadasRef.current.has(id)
+    )
+    if (faltan.length === 0) return
+    faltan.forEach((id) => fichasRecuperadasRef.current.add(id))
+    void Promise.all(faltan.map((id) => jugadoresApi.get(id).catch(() => null))).then((fichas) => {
+      const nuevas = fichas.filter((f): f is NonNullable<typeof f> => !!f) as unknown as Jugador[]
+      if (nuevas.length === 0) return
+      setJugadores((prev) => {
+        const ids = new Set(prev.map((j) => j.id))
+        const toAdd = nuevas.filter((j) => !ids.has(j.id))
+        return toAdd.length > 0 ? [...prev, ...toAdd] : prev
+      })
+    })
+  }, [asistenciasLoaded, asistencias, jugadores])
 
   // Rellenar solo plantilla sin fila de asistencia. El filial se añade a mano.
   useEffect(() => {
