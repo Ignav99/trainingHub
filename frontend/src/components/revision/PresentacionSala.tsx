@@ -18,7 +18,7 @@ import { SalaFloatingChrome, SalaReviewBar, WhiteboardBar } from '@/components/r
 import { SalaZoomCatcher } from '@/components/revision/SalaZoomCatcher'
 import { useSalaVideoShare } from '@/components/revision/useSalaVideoShare'
 import { useSalaLink } from '@/hooks/useSalaLink'
-import { SALA_VIDEO_OK_TTL_MS, salaLinkLabel } from '@/lib/salaLink'
+import { SALA_VIDEO_OK_TTL_MS, nextFrameSlow, salaLinkLabel } from '@/lib/salaLink'
 import {
   buildDirectoPlaylist,
   chapterIndexForSlide,
@@ -109,6 +109,8 @@ export function PresentacionSala({
   const [zoomMode, setZoomMode] = useState(false)
   const [zoom, setZoom] = useState<ZoomState>(IDENTITY_ZOOM)
   const skipOverlaySend = useRef(true)
+  /** Último dibujo recibido del otro aparato: no se le devuelve (se reconoce por identidad, sin ventanas de tiempo). */
+  const remoteOverlayRef = useRef<unknown>(null)
   const zoomRef = useRef(zoom)
   zoomRef.current = zoom
   const remoteHandlerRef = useRef<(msg: Record<string, unknown>) => void>(() => {})
@@ -323,6 +325,7 @@ export function PresentacionSala({
         }
       }
       if (Array.isArray(msg.overlay)) {
+        remoteOverlayRef.current = msg.overlay
         reset(msg.overlay)
       }
       if (msg.zoom && typeof msg.zoom === 'object' && typeof (msg.zoom as ZoomState).scale === 'number') {
@@ -402,13 +405,11 @@ export function PresentacionSala({
       skipOverlaySend.current = false
       return
     }
-    if (applyingRemote.current) {
-      applyingRemote.current = false
-      return
-    }
+    if (elements === remoteOverlayRef.current) return
     if (!isVideo) return
-    sendSync({ overlay: elements, clip_id: clipId, slide: indexRef.current })
-  }, [elements, sendSync, clipId, isVideo])
+    // Fiable (con confirmación y reintento) y solo la última versión: un dibujo no puede perderse.
+    send({ overlay: elements, clip_id: clipId, slide: indexRef.current }, { reliable: true, replaceKey: 'overlay' })
+  }, [elements, send, clipId, isVideo])
 
   useEffect(() => {
     const tick = window.setInterval(() => {
@@ -609,6 +610,7 @@ export function PresentacionSala({
     if (!directoHost || !shareDevice || !peerReady) return
     let lastAt = 0
     let lastT = -1
+    let slow = 0
     let bound: HTMLVideoElement | null = null
     const push = (force: boolean) => {
       if (Date.now() - tabletVideoOkAtRef.current < SALA_VIDEO_OK_TTL_MS) return
@@ -617,13 +619,15 @@ export function PresentacionSala({
       const now = performance.now()
       const playing = !el.paused && !el.ended
       const sameSpot = Math.abs(el.currentTime - lastT) < 0.04
-      const gap = playing ? 220 : (sameSpot ? 2000 : 80)
+      const gap = Math.max(playing ? 220 : (sameSpot ? 2000 : 80), slow)
       if (!force && now - lastAt < gap) return
-      const jpeg = captureVideoJpeg(el)
+      // Con el enlace justo, fotogramas más pequeños y más espaciados: la imagen sigue viva y las órdenes no esperan.
+      const jpeg = captureVideoJpeg(el, slow > 0 ? { maxWidth: 720, quality: 0.5 } : undefined)
       if (!jpeg) return
       lastAt = now
-      lastT = el.currentTime
-      sendFrame(jpeg, el.currentTime, indexRef.current)
+      const sent = sendFrame(jpeg, el.currentTime, indexRef.current)
+      if (sent) lastT = el.currentTime
+      slow = nextFrameSlow(slow, sent)
     }
     const onFresh = () => push(true)
     const timer = window.setInterval(() => {

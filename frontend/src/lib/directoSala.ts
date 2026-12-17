@@ -57,10 +57,13 @@ export function captureHostVideo(video: HTMLVideoElement, previous: MediaStream 
 }
 
 /** JPEG del fotograma actual, sin el prefijo data-url. Sirve cuando el vídeo directo entre aparatos no conecta. */
-export function captureVideoJpeg(video: HTMLVideoElement): string | null {
+export function captureVideoJpeg(
+  video: HTMLVideoElement,
+  opts?: { maxWidth?: number; quality?: number },
+): string | null {
   if (video.readyState < HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) return null
   if (typeof document === 'undefined') return null
-  const scale = Math.min(1, FRAME_MAX_WIDTH / video.videoWidth)
+  const scale = Math.min(1, (opts?.maxWidth ?? FRAME_MAX_WIDTH) / video.videoWidth)
   const width = Math.max(2, Math.round(video.videoWidth * scale))
   const height = Math.max(2, Math.round(video.videoHeight * scale))
   if (!frameCanvas) frameCanvas = document.createElement('canvas')
@@ -70,7 +73,7 @@ export function captureVideoJpeg(video: HTMLVideoElement): string | null {
   if (!ctx) return null
   try {
     ctx.drawImage(video, 0, 0, width, height)
-    const url = frameCanvas.toDataURL('image/jpeg', FRAME_JPEG_QUALITY)
+    const url = frameCanvas.toDataURL('image/jpeg', opts?.quality ?? FRAME_JPEG_QUALITY)
     const comma = url.indexOf(',')
     if (comma < 0) return null
     const jpeg = url.slice(comma + 1)

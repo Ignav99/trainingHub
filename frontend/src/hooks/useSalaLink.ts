@@ -4,10 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { trainingHubSalaGuestUrl, trainingHubWsUrl } from '@/lib/wsUrl'
 import {
   SALA_ICE_SERVERS,
+  SALA_FRAME_BUFFER_LIMIT,
   SALA_PENDING_TTL_MS,
   SALA_PING_MS,
   SALA_RETRY_MS,
   acceptSeq,
+  dropPendingByKey,
   newSalaSid,
   orderVideoCodecs,
   pushPending,
@@ -84,7 +86,7 @@ export function useSalaLink({
   const lastRemoteSeqRef = useRef<SalaSeqTracker>(new Map())
   const sidRef = useRef<string>('')
   if (!sidRef.current) sidRef.current = newSalaSid()
-  const pendingRef = useRef<Map<number, { envelope: Record<string, unknown>; tries: number; at: number }>>(new Map())
+  const pendingRef = useRef<Map<number, { envelope: Record<string, unknown>; tries: number; at: number; key?: string }>>(new Map())
   const [rttMs, setRttMs] = useState<number | null>(null)
   const rttRef = useRef<number | null>(null)
   const unmountedRef = useRef(false)
@@ -170,7 +172,7 @@ export function useSalaLink({
 
   const send = useCallback((
     payload: Record<string, unknown>,
-    opts?: { reliable?: boolean },
+    opts?: { reliable?: boolean; replaceKey?: string },
   ) => {
     if (disabled) return
     const reliable = opts?.reliable === true
@@ -181,7 +183,11 @@ export function useSalaLink({
     }
     const envelope = wrapSalaEnvelope('sala_sync', codeRef.current, roleRef.current, extra)
     // Cada orden espera su propia confirmación: una nueva ya no pisa a la anterior sin confirmar.
-    if (reliable) pushPending(pendingRef.current, seqRef.current, { envelope, tries: 0, at: Date.now() })
+    if (reliable) {
+      // Una versión nueva sustituye a la anterior sin confirmar de su clase (p. ej. dibujos): solo vale la última.
+      if (opts?.replaceKey) dropPendingByKey(pendingRef.current, opts.replaceKey)
+      pushPending(pendingRef.current, seqRef.current, { envelope, tries: 0, at: Date.now(), key: opts?.replaceKey })
+    }
     transmit(envelope, reliable)
   }, [disabled, transmit])
 
@@ -190,10 +196,13 @@ export function useSalaLink({
     transmit(wrapSalaEnvelope('sala_sync_request', codeRef.current, roleRef.current, {}), true)
   }, [disabled, transmit])
 
-  const sendFrame = useCallback((jpeg: string, t: number, slide: number) => {
-    if (disabled || !jpeg) return
+  /** Devuelve false si el fotograma se descartó (sin enlace o cola de salida llena). */
+  const sendFrame = useCallback((jpeg: string, t: number, slide: number): boolean => {
+    if (disabled || !jpeg) return false
     const ws = wsRef.current
-    if (ws?.readyState !== WebSocket.OPEN) return
+    if (ws?.readyState !== WebSocket.OPEN) return false
+    // Si el último fotograma aún no ha salido, otro solo lo retrasaría (y a las órdenes que van detrás).
+    if (ws.bufferedAmount > SALA_FRAME_BUFFER_LIMIT) return false
     ws.send(JSON.stringify({
       type: 'sala_frame',
       session_code: codeRef.current.trim().toUpperCase(),
@@ -202,6 +211,7 @@ export function useSalaLink({
       t,
       slide,
     }))
+    return true
   }, [disabled])
 
   const sendVideoOk = useCallback((ok: boolean) => {
