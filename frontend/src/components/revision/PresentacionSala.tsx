@@ -18,7 +18,7 @@ import { SalaFloatingChrome, SalaReviewBar, WhiteboardBar } from '@/components/r
 import { SalaZoomCatcher } from '@/components/revision/SalaZoomCatcher'
 import { useSalaVideoShare } from '@/components/revision/useSalaVideoShare'
 import { useSalaLink } from '@/hooks/useSalaLink'
-import { SALA_VIDEO_OK_TTL_MS, nextFrameSlow, salaLinkLabel } from '@/lib/salaLink'
+import { salaLinkLabel } from '@/lib/salaLink'
 import {
   buildDirectoPlaylist,
   chapterIndexForSlide,
@@ -610,24 +610,22 @@ export function PresentacionSala({
     if (!directoHost || !shareDevice || !peerReady) return
     let lastAt = 0
     let lastT = -1
-    let slow = 0
     let bound: HTMLVideoElement | null = null
     const push = (force: boolean) => {
-      if (Date.now() - tabletVideoOkAtRef.current < SALA_VIDEO_OK_TTL_MS) return
+      // Los JPEG se envían siempre: son el respaldo que garantiza que el clip se vea en la tablet.
       const el = playerRef.current?.getVideoElement()
       if (!el) return
       const now = performance.now()
       const playing = !el.paused && !el.ended
       const sameSpot = Math.abs(el.currentTime - lastT) < 0.04
-      const gap = Math.max(playing ? 220 : (sameSpot ? 2000 : 80), slow)
+      const gap = playing ? 220 : (sameSpot ? 2000 : 80)
       if (!force && now - lastAt < gap) return
       // Con el enlace justo, fotogramas más pequeños y más espaciados: la imagen sigue viva y las órdenes no esperan.
-      const jpeg = captureVideoJpeg(el, slow > 0 ? { maxWidth: 720, quality: 0.5 } : undefined)
+      const jpeg = captureVideoJpeg(el)
       if (!jpeg) return
       lastAt = now
-      const sent = sendFrame(jpeg, el.currentTime, indexRef.current)
-      if (sent) lastT = el.currentTime
-      slow = nextFrameSlow(slow, sent)
+      sendFrame(jpeg, el.currentTime, indexRef.current)
+      lastT = el.currentTime
     }
     const onFresh = () => push(true)
     const timer = window.setInterval(() => {
@@ -996,7 +994,7 @@ export function PresentacionSala({
                       Clip no disponible
                     </div>
                   )}
-                  {directoTablet && relayFrame && !videoOk && (
+                  {directoTablet && relayFrame && !videoFrame && (
                     <img
                       alt=""
                       src={relayFrame}

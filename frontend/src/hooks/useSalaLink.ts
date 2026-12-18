@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { trainingHubSalaGuestUrl, trainingHubWsUrl } from '@/lib/wsUrl'
 import {
   SALA_ICE_SERVERS,
-  SALA_FRAME_BUFFER_LIMIT,
   SALA_PENDING_TTL_MS,
   SALA_PING_MS,
   SALA_VIDEO_MAX_BITRATE,
@@ -205,7 +204,6 @@ export function useSalaLink({
     const ws = wsRef.current
     if (ws?.readyState !== WebSocket.OPEN) return false
     // Si el último fotograma aún no ha salido, otro solo lo retrasaría (y a las órdenes que van detrás).
-    if (ws.bufferedAmount > SALA_FRAME_BUFFER_LIMIT) return false
     ws.send(JSON.stringify({
       type: 'sala_frame',
       session_code: codeRef.current.trim().toUpperCase(),
