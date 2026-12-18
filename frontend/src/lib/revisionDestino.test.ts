@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { packQueryForDestino, pickDestinoId, planMatchIdForTramo, revisionDestinoLabel, revisionPackLookup } from './revisionDestino.ts'
+import { nearestDestinoForRival, packQueryForDestino, pickDestinoId, planMatchIdForTramo, revisionDestinoLabel, revisionPackLookup } from './revisionDestino.ts'
 
 const herrera = { id: 'p-herrera', rivalId: 'r-herrera', label: 'Herrera' }
 const motilla = { id: 'p-motilla', rivalId: 'r-motilla', label: 'Motilla' }
@@ -79,5 +79,17 @@ describe('revision destination', () => {
     assert.equal(planMatchIdForTramo(matches, 'ida'), 'ida')
     assert.equal(planMatchIdForTramo(matches, 'vuelta'), 'vuelta')
     assert.equal(planMatchIdForTramo([], 'ida'), undefined)
+  })
+
+  it('defaults to the closest upcoming match against the same rival', () => {
+    const d = [
+      { id: 'ida', rivalId: 'cab', label: 'a', fecha: '2026-12-20' },
+      { id: 'vuelta', rivalId: 'cab', label: 'b', fecha: '2027-05-02' },
+      { id: 'otro', rivalId: 'fue', label: 'c', fecha: '2026-12-19' },
+    ]
+    assert.equal(nearestDestinoForRival(d, 'cab', '2026-12-18'), 'ida')
+    assert.equal(nearestDestinoForRival(d, 'cab', '2027-01-01'), 'vuelta')
+    assert.equal(nearestDestinoForRival(d, 'cab', '2027-06-01'), 'vuelta')
+    assert.equal(nearestDestinoForRival(d, 'zzz', '2026-12-18'), undefined)
   })
 })
