@@ -1,5 +1,6 @@
 'use client'
 
+import { NumberField } from '@/components/ui/input'
 import type { Clip, FreezeFrame } from './types'
 import { Button } from '@/components/ui/button'
 import { Trash2, Download, Film, ArrowLeft, Pencil, Image, Snowflake } from 'lucide-react'
@@ -250,7 +251,7 @@ function FreezeFramesView({
               </p>
               <div className="flex items-center gap-1 mt-1">
                 <span className="text-[10px] text-white/40">Duración:</span>
-                <input
+                <NumberField
                   type="number"
                   min={1}
                   max={30}

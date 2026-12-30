@@ -8,6 +8,7 @@
  * física dominante. Con un clic vuelca todo eso sobre la tarea.
  */
 
+import { NumberField } from '@/components/ui/input'
 import React, { useEffect, useState } from 'react'
 import { Ruler, ChevronDown, ChevronUp, Wand2, Dumbbell, Check, Minus } from 'lucide-react'
 import { useTacticalBoardStore } from '@/stores/useTacticalBoardStore'
@@ -124,7 +125,7 @@ export default function GeometryPanel({ numJugadores, onApplyEspacio }: Geometry
                   </button>
                 )}
               </div>
-              <input
+              <NumberField
                 type="number"
                 min={1}
                 max={40}

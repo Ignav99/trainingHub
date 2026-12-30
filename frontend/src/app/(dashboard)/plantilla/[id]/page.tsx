@@ -1,5 +1,6 @@
 'use client'
 
+import { NumberField } from '@/components/ui/input'
 import { useState, useEffect, useMemo } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -889,7 +890,7 @@ export default function JugadorDetailPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Dorsal</label>
-                  <input
+                  <NumberField
                     type="number"
                     min={1}
                     max={99}

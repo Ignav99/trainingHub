@@ -7,6 +7,7 @@
  * y linkeándolos vía tarea_id.
  */
 
+import { NumberField } from '@/components/ui/input'
 import { useCallback, useMemo, useState } from 'react'
 import {
   BookOpen,
@@ -472,7 +473,7 @@ export default function MargenPanel({
                       </select>
                     </Field>
                     <Field label="Duración estimada (min)">
-                      <input
+                      <NumberField
                         type="number"
                         min={1}
                         className="w-full h-9 rounded-lg border border-input bg-background px-2.5 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"
@@ -581,7 +582,7 @@ export default function MargenPanel({
                               </label>
                               <label className="block">
                                 <span className="text-[10px] text-muted-foreground">Min</span>
-                                <input
+                                <NumberField
                                   type="number"
                                   min={1}
                                   className="w-full h-9 rounded-lg border border-input bg-background px-2.5 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"
@@ -595,7 +596,7 @@ export default function MargenPanel({
                               </label>
                               <label className="block">
                                 <span className="text-[10px] text-muted-foreground">Efectivo</span>
-                                <input
+                                <NumberField
                                   type="number"
                                   min={0}
                                   title="Minutos que entran en la carga. Vacío = la duración del ejercicio."
@@ -614,7 +615,7 @@ export default function MargenPanel({
                               </label>
                               <label className="block">
                                 <span className="text-[10px] text-muted-foreground">Series</span>
-                                <input
+                                <NumberField
                                   type="number"
                                   min={1}
                                   className="w-full h-9 rounded-lg border border-input bg-background px-2.5 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"

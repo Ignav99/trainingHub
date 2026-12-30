@@ -1,6 +1,7 @@
 // src/components/video-analyzer/windows/BotoneraWindow.tsx
 'use client'
 
+import { NumberField } from '@/components/ui/input'
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Pencil } from 'lucide-react'
@@ -104,7 +105,7 @@ function EditModal({ btn, anchor, onClose, onUpdate, onRemove }: EditModalProps)
         <div className="flex gap-2">
           <div className="flex flex-col gap-1 flex-1">
             <label className="text-[9px] uppercase tracking-wider text-white/40">Pre (s)</label>
-            <input
+            <NumberField
               type="number" min={0} max={30}
               className="w-full bg-[#111] border border-white/10 rounded px-2 py-1.5 text-xs text-white outline-none focus:border-white/30"
               value={preRoll}
@@ -113,7 +114,7 @@ function EditModal({ btn, anchor, onClose, onUpdate, onRemove }: EditModalProps)
           </div>
           <div className="flex flex-col gap-1 flex-1">
             <label className="text-[9px] uppercase tracking-wider text-white/40">Post (s)</label>
-            <input
+            <NumberField
               type="number" min={0} max={30}
               className="w-full bg-[#111] border border-white/10 rounded px-2 py-1.5 text-xs text-white outline-none focus:border-white/30"
               value={postRoll}

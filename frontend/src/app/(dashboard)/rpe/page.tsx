@@ -1,5 +1,6 @@
 'use client'
 
+import { NumberField } from '@/components/ui/input'
 import { useState, Fragment } from 'react'
 import useSWR, { mutate } from 'swr'
 import {
@@ -771,7 +772,7 @@ function ExpandedRPERow({ jugadorId }: { jugadorId: string }) {
                     </div>
                   </div>
                   <label className="block text-xs text-muted-foreground">Minutos
-                    <input type="number" inputMode="numeric" min={1} max={300} value={editValues.duracion_percibida}
+                    <NumberField type="number" inputMode="numeric" min={1} max={300} value={editValues.duracion_percibida}
                       onChange={(e) => setEditValues({ ...editValues, duracion_percibida: Math.max(1, parseInt(e.target.value) || 1) })} className={cn(campo, 'mt-1')} />
                   </label>
                   <p className="text-sm">Carga: <span className="font-semibold tabular-nums">{carga != null ? Math.round(carga) : '-'} UA</span></p>
@@ -849,7 +850,7 @@ function ExpandedRPERow({ jugadorId }: { jugadorId: string }) {
                   </td>
                   <td className="py-1.5 text-center">
                     {isEditing ? (
-                      <input
+                      <NumberField
                         type="number"
                         min={1}
                         max={10}
@@ -865,7 +866,7 @@ function ExpandedRPERow({ jugadorId }: { jugadorId: string }) {
                   </td>
                   <td className="py-1.5 text-center">
                     {isEditing ? (
-                      <input
+                      <NumberField
                         type="number"
                         min={1}
                         max={300}

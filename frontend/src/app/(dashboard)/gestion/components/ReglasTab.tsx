@@ -1,5 +1,6 @@
 'use client'
 
+import { NumberField } from '@/components/ui/input'
 import { useState } from 'react'
 import useSWR, { mutate as globalMutate } from 'swr'
 import { Loader2, Trophy } from 'lucide-react'
@@ -48,7 +49,7 @@ function NivelInput({ equipo, onGuardar }: { equipo: EquipoRegla; onGuardar: (e:
   }
 
   return (
-    <input
+    <NumberField
       type="number"
       inputMode="numeric"
       min={NIVEL_MIN}

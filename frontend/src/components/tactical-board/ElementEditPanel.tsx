@@ -1,5 +1,6 @@
 'use client'
 
+import { NumberField } from '@/components/ui/input'
 import React, { createContext, useContext } from 'react'
 import { X, Ruler, Target } from 'lucide-react'
 import { useTacticalBoardStore } from '@/stores/useTacticalBoardStore'
@@ -259,7 +260,7 @@ export default function ElementEditPanel({ docked = false }: { docked?: boolean 
                     <label className="text-[9px] font-medium text-gray-500 uppercase [html[data-appearance=cal]_&]:normal-case block">
                       {esElipse ? 'Diámetro X (m)' : 'Largo (m)'}
                     </label>
-                    <input
+                    <NumberField
                       type="number" min={1} max={120} step={0.5}
                       value={geo.anchoX}
                       onChange={(e) => setZoneSizeMeters(zone.id, parseFloat(e.target.value) || 1, geo.altoY)}
@@ -270,7 +271,7 @@ export default function ElementEditPanel({ docked = false }: { docked?: boolean 
                     <label className="text-[9px] font-medium text-gray-500 uppercase [html[data-appearance=cal]_&]:normal-case block">
                       {esElipse ? 'Diámetro Y (m)' : 'Ancho (m)'}
                     </label>
-                    <input
+                    <NumberField
                       type="number" min={1} max={120} step={0.5}
                       value={geo.altoY}
                       onChange={(e) => setZoneSizeMeters(zone.id, geo.anchoX, parseFloat(e.target.value) || 1)}

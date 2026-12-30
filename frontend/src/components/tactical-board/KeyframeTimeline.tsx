@@ -1,5 +1,6 @@
 'use client'
 
+import { NumberField } from '@/components/ui/input'
 import React from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { useTacticalBoardStore } from '@/stores/useTacticalBoardStore'
@@ -44,7 +45,7 @@ export default function KeyframeTimeline() {
             )}
           </div>
           <div className="flex items-center gap-1">
-            <input
+            <NumberField
               type="number"
               value={kf.duration_ms}
               onChange={(e) => updateKeyframeDuration(idx, Math.max(100, parseInt(e.target.value) || 2000))}

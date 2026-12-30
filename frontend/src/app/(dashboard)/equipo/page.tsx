@@ -1,5 +1,6 @@
 'use client'
 
+import { NumberField } from '@/components/ui/input'
 import { useState, useEffect, useCallback } from 'react'
 import {
   Plus,
@@ -561,7 +562,7 @@ function JugadorModal({
                 </div>
                 <div>
                   <label className="block text-sm text-gray-600 mb-1">Dorsal</label>
-                  <input
+                  <NumberField
                     type="number"
                     min={1}
                     max={99}
@@ -614,7 +615,7 @@ function JugadorModal({
                     <label className="block text-sm text-gray-600 mb-1 capitalize">
                       {nivel.replace('nivel_', '')}
                     </label>
-                    <input
+                    <NumberField
                       type="number"
                       min={1}
                       max={10}
