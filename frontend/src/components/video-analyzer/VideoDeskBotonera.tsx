@@ -1,5 +1,6 @@
 'use client'
 
+import { NumberField } from '@/components/ui/input'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import type { ButtonLayout, CodeButton, CodeCaptureMode } from './types'
@@ -408,11 +409,11 @@ function VideoDeskButtonEditor({
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <label>
               Antes (s)
-              <input type="number" min={0} max={90} step={0.5} value={preRoll} onChange={(e) => setPreRoll(e.target.value)} />
+              <NumberField type="number" min={0} max={90} step={0.5} value={preRoll} onChange={(e) => setPreRoll(e.target.value)} />
             </label>
             <label>
               Después (s)
-              <input type="number" min={0} max={90} step={0.5} value={postRoll} onChange={(e) => setPostRoll(e.target.value)} />
+              <NumberField type="number" min={0} max={90} step={0.5} value={postRoll} onChange={(e) => setPostRoll(e.target.value)} />
             </label>
           </div>
         ) : (

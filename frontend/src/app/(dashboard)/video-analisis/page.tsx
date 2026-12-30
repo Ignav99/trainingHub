@@ -43,7 +43,7 @@ import {
   type VideoWatchMode,
 } from '@/components/video-analyzer/videoAnalisisPicker'
 import { revisionApi } from '@/lib/api/revision'
-import { revisionDestinoLabel } from '@/lib/revisionDestino'
+import { nearestDestinoForRival, revisionDestinoLabel } from '@/lib/revisionDestino'
 import { useAppearance } from '@/lib/useAppearance'
 
 const VideoAnalyzer = lazy(() =>
@@ -109,6 +109,7 @@ export default function VideoAnalisisPage() {
     () => (partidosData?.data ?? []).map((partido) => ({
       id: partido.id,
       rivalId: partido.rival_id,
+      fecha: partido.fecha,
       label: revisionDestinoLabel({
         fecha: partido.fecha,
         rivalName: partido.rival?.nombre_corto || partido.rival?.nombre || 'Rival',
@@ -558,7 +559,10 @@ export default function VideoAnalisisPage() {
             videoId={localVideoId || undefined}
             rivalId={selectedPartido?.rival_id}
             destinos={destinos}
-            defaultDestinoId={selectedPartido?.id}
+            defaultDestinoId={
+              nearestDestinoForRival(destinos, selectedPartido?.rival_id, new Date().toLocaleDateString('sv-SE'))
+              ?? selectedPartido?.id
+            }
             watchMode={watchMode || undefined}
             watchedOpponent={opponentNote}
             rivalName={selectedPartido ? rivalName : undefined}

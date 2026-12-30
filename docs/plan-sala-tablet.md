@@ -1,6 +1,6 @@
 # Plan: sala tablet-ordenador (control instantáneo, dibujos sincronizados)
 
-Estado: FASE 1 implementada (2026-12-17). Fases 2 y 3 pendientes. Verificado con tests (dos WebSockets reales contra el servidor + simulación de enlace con 60 % de pérdida), NO probado aún con red móvil real.
+Estado: FASES 1, 2 y 3 (TURN listo y desactivado hasta poner la clave: ver docs/sala-turn-setup.md) implementadas (2026-12-17). Pendiente solo la copia local del vídeo en la tablet (derechos de Veo y peso por partido: decisión de Ignacio). Verificado con tests (dos WebSockets reales contra el servidor + simulación de enlace con 60 % de pérdida), NO probado aún con red móvil real.
 
 Hallazgo añadido al implementar: el servidor descartaba `action`/`direction`/`delta` en `sala_sync_payload`, así que las órdenes de la tablet (play/pausa, fotograma, saltar, elegir diapositiva) solo llegaban por el canal directo WebRTC; sin él (datos móviles sin TURN) se perdían. Arreglado en la fase 1.
 

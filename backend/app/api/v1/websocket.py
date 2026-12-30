@@ -441,6 +441,9 @@ async def websocket_endpoint(
                         exclude=websocket,
                     )
 
+            elif msg_type == "sala_ice_request":
+                await enviar_ice(websocket)
+
             elif msg_type == "sala_video":
                 code = (data.get("session_code") or "").upper().strip()
                 if code:
@@ -523,7 +526,7 @@ async def _serve_sala_guest(websocket: WebSocket, code: str) -> None:
                     continue
                 await announce_sala_join(websocket, join_code, data.get("role") or "tablet")
                 continue
-            if msg_type not in {"sala_sync", "sala_sync_request", "sala_sync_ack", "sala_signal", "sala_frame", "sala_video"}:
+            if msg_type not in {"sala_sync", "sala_sync_request", "sala_sync_ack", "sala_signal", "sala_frame", "sala_video", "sala_ice_request"}:
                 continue
             msg_code = (data.get("session_code") or "").upper().strip()
             if msg_code != code:
@@ -542,6 +545,8 @@ async def _serve_sala_guest(websocket: WebSocket, code: str) -> None:
                     {"type": "sala_sync_ack", "session_code": code, "role": data.get("role"), "seq": data.get("seq")},
                     exclude=websocket,
                 )
+            elif msg_type == "sala_ice_request":
+                await enviar_ice(websocket)
             elif msg_type == "sala_video":
                 await manager.broadcast_sala(code, sala_video_payload(data), exclude=websocket)
             elif msg_type == "sala_signal":
@@ -602,6 +607,20 @@ def sala_frame_payload(data: dict, user_id: str) -> Optional[dict]:
     if isinstance(data.get("slide"), int) and not isinstance(data.get("slide"), bool):
         payload["slide"] = data.get("slide")
     return payload
+
+
+async def enviar_ice(websocket: WebSocket) -> None:
+    """Responde a quien lo pide con los servidores ICE (STUN y, si hay clave, TURN efímero)."""
+    import asyncio
+
+    from app.config import get_settings
+    from app.services.sala_ice import ice_servers
+
+    settings = get_settings()
+    servidores = await asyncio.to_thread(
+        ice_servers, settings.CLOUDFLARE_TURN_KEY_ID, settings.CLOUDFLARE_TURN_API_TOKEN
+    )
+    await websocket.send_json({"type": "sala_ice", "iceServers": servidores})
 
 
 def sala_video_payload(data: dict) -> dict:

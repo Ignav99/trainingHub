@@ -5,6 +5,8 @@ export const SALA_RETRY_MS = 350
 export const SALA_RETRY_MAX = 12
 /** Órdenes fiables sin confirmar que se guardan para reintentar (las más viejas se sueltan). */
 export const SALA_PENDING_MAX = 20
+/** Con más que esto ya en cola de salida, un fotograma nuevo se descarta (el enlace no da más de sí). */
+export const SALA_FRAME_BUFFER_LIMIT = 96 * 1024
 /** Una orden sin confirmar tras tanto tiempo ya no es lo que el usuario quiere: se suelta en vez de aplicarse de golpe al volver. */
 export const SALA_PENDING_TTL_MS = 10_000
 /** Sin aviso de «vídeo directo ok» en este tiempo, el ordenador vuelve a mandar fotogramas por el servidor. */
@@ -21,6 +23,27 @@ export type SalaSendChannel = 'dc' | 'ws'
 export const SALA_ICE_SERVERS: RTCIceServer[] = [
   { urls: ['stun:stun.l.google.com:19302'] },
 ]
+
+/** Tope de bitrate del vídeo directo: sin él, un hotspot flojo se satura y todo va con retraso. */
+export const SALA_VIDEO_MAX_BITRATE = 1_500_000
+
+/** Solo entradas stun/turn/turns bien formadas del servidor; si no queda ninguna, se devuelve vacío. */
+export function parseIceServers(raw: unknown): RTCIceServer[] {
+  if (!Array.isArray(raw)) return []
+  const out: RTCIceServer[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const entry = item as { urls?: unknown; username?: unknown; credential?: unknown }
+    const urls = typeof entry.urls === 'string' ? [entry.urls] : entry.urls
+    if (!Array.isArray(urls) || urls.length === 0) continue
+    if (!urls.every((u) => typeof u === 'string' && /^(stun|turn|turns):/i.test(u))) continue
+    const server: RTCIceServer = { urls: urls as string[] }
+    if (typeof entry.username === 'string') server.username = entry.username
+    if (typeof entry.credential === 'string') server.credential = entry.credential
+    out.push(server)
+  }
+  return out
+}
 
 /** H.264 primero: es el códec que reproduce la tablet. */
 export function orderVideoCodecs<T extends { mimeType: string }>(codecs: readonly T[]): T[] {
@@ -70,12 +93,21 @@ const SALA_SEEN_MAX = 500
  * Grupo de «estado» de un mensaje: ahí gana la última orden (play/pausa, diapositiva, estado del
  * ordenador). Las órdenes acumulativas (fotograma, salto) no tienen grupo: se aplican todas.
  */
-export function salaSeqGroup(msg: { action?: unknown; type?: unknown; show?: unknown }): string | undefined {
+export function salaSeqGroup(msg: {
+  action?: unknown
+  type?: unknown
+  show?: unknown
+  overlay?: unknown
+  t?: unknown
+  paused?: unknown
+}): string | undefined {
   // Un mensaje con el «show» no se descarta aunque ya haya llegado otro posterior: lleva la lista de diapositivas.
   if (msg.show !== undefined && msg.show !== null) return undefined
   if (msg.action === 'play' || msg.action === 'pause') return 'reproduccion'
   if (msg.action === 'select') return 'diapositiva'
   if (typeof msg.action === 'string') return undefined
+  // Solo dibujos (sin posición ni pausa): su propia cola, para que no los tape un empuje de estado.
+  if (Array.isArray(msg.overlay) && msg.t == null && msg.paused == null) return 'overlay'
   return 'estado'
 }
 
@@ -108,6 +140,22 @@ export function acceptSeq(
   if (seq < max) return false
   state.groupMax.set(group, seq)
   return true
+}
+
+/** Quita las órdenes pendientes de una clase (p. ej. dibujos viejos): solo importa la última. */
+export function dropPendingByKey<T extends { key?: string }>(pending: Map<number, T>, key: string): void {
+  pending.forEach((entry, seq) => {
+    if (entry.key === key) pending.delete(seq)
+  })
+}
+
+/**
+ * Espera extra entre fotogramas: sube si el enlace no absorbe el último (se descartó) y baja
+ * poco a poco cuando vuelve a ir bien. 0 = ritmo normal.
+ */
+export function nextFrameSlow(prev: number, sent: boolean): number {
+  if (sent) return Math.max(0, prev - 100)
+  return Math.min(2000, Math.max(300, prev * 1.6))
 }
 
 /** Guarda una orden por número de orden; si se pasa del tope suelta la más antigua. */

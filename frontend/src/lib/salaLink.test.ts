@@ -2,6 +2,9 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   acceptSeq,
+  dropPendingByKey,
+  nextFrameSlow,
+  parseIceServers,
   salaSeqGroup,
   newSalaSid,
   type SalaSeqTracker,
@@ -260,5 +263,58 @@ describe('sala link: control fiable aunque la red falle', () => {
       enviar(['pause', 'play', 'pause'], `r${ronda}`, t, ap)
       assert.equal(ap[ap.length - 1], 'pause', `ronda ${ronda}: acabó en ${ap.join(',')}`)
     }
+  })
+})
+
+describe('sala link: dibujos y fotogramas con enlace justo', () => {
+  it('los dibujos tienen su propia cola y no los tapa un empuje de estado', () => {
+    assert.equal(salaSeqGroup({ type: 'sala_sync', overlay: [{ id: 1 }], t: null, paused: null }), 'overlay')
+    assert.equal(salaSeqGroup({ type: 'sala_sync', overlay: [], t: 0, paused: true }), 'estado')
+    const t: SalaSeqTracker = new Map()
+    assert.equal(acceptSeq(t, 'h', 20, 'estado'), true) // empuje de estado, llegó antes
+    assert.equal(acceptSeq(t, 'h', 19, 'overlay'), true) // dibujo reintentado: no es «más viejo» que un estado
+    assert.equal(acceptSeq(t, 'h', 18, 'overlay'), false) // dibujo anterior retrasado: gana el último
+  })
+
+  it('solo se reintenta la última versión de los dibujos', () => {
+    const pending = new Map<number, { key?: string }>()
+    pending.set(1, { key: 'overlay' })
+    pending.set(2, {})
+    pending.set(3, { key: 'overlay' })
+    dropPendingByKey(pending, 'overlay')
+    assert.deepEqual([...pending.keys()], [2])
+  })
+
+  it('el ritmo de fotogramas se frena con el enlace saturado y se recupera', () => {
+    let slow = 0
+    slow = nextFrameSlow(slow, false)
+    assert.equal(slow, 300)
+    slow = nextFrameSlow(slow, false)
+    assert.equal(slow, 480)
+    for (let i = 0; i < 20; i += 1) slow = nextFrameSlow(slow, false)
+    assert.equal(slow, 2000)
+    for (let i = 0; i < 25; i += 1) slow = nextFrameSlow(slow, true)
+    assert.equal(slow, 0)
+  })
+})
+
+describe('sala link: servidores ICE', () => {
+  it('acepta stun/turn bien formados y descarta lo raro', () => {
+    const out = parseIceServers([
+      { urls: ['stun:a:3478'] },
+      { urls: 'turn:b:3478?transport=udp', username: 'u', credential: 'c' },
+      { urls: ['javascript:alert(1)'] },
+      { urls: [] },
+      { urls: ['turns:c:443', 5] },
+      null,
+      'x',
+    ])
+    assert.equal(out.length, 2)
+    assert.deepEqual(out[1], { urls: ['turn:b:3478?transport=udp'], username: 'u', credential: 'c' })
+  })
+
+  it('una respuesta que no es lista da vacío (se queda el STUN de siempre)', () => {
+    assert.deepEqual(parseIceServers(undefined), [])
+    assert.deepEqual(parseIceServers({ urls: 'stun:a' }), [])
   })
 })

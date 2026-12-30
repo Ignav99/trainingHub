@@ -37,4 +37,15 @@ describe('sala: control tablet-ordenador', () => {
     assert.match(hook, /type: 'ping', t: Date\.now\(\)/)
     assert.match(sala, /salaLinkLabel\(status, rttMs\)/)
   })
+
+  it('los dibujos van fiables, sin ventana de tiempo que los pierda, y no se devuelven al que los mandó', () => {
+    assert.match(sala, /elements === remoteOverlayRef\.current\) return/)
+    assert.match(sala, /\{ reliable: true, replaceKey: 'overlay' \}/)
+    assert.match(sala, /remoteOverlayRef\.current = msg\.overlay/)
+  })
+
+  it('los fotogramas se descartan si el enlace no los absorbe', () => {
+    assert.match(hook, /ws\.bufferedAmount > SALA_FRAME_BUFFER_LIMIT\) return false/)
+    assert.match(sala, /slow = nextFrameSlow\(slow, sent\)/)
+  })
 })

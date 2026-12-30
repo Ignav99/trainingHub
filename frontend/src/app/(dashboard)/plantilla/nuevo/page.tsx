@@ -1,5 +1,6 @@
 'use client'
 
+import { NumberField } from '@/components/ui/input'
 import { useState, useEffect } from 'react'
 import useSWR from 'swr'
 import type { ClubEquipo } from '@/lib/api/clubAdmin'
@@ -302,7 +303,7 @@ export default function NuevoJugadorPage() {
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Dorsal
               </label>
-              <input
+              <NumberField
                 type="number"
                 min="1"
                 max="99"

@@ -6,6 +6,7 @@
  * NO incluye densidad ni cognitivo (derivados de pizarra, no editables).
  */
 
+import { NumberField } from '@/components/ui/input'
 import { useState, type ReactNode } from 'react'
 import {
   CATEGORIAS_TAREA,
@@ -261,7 +262,7 @@ export function TareaFiltersBar({
               ))}
             </select>
 
-            <input
+            <NumberField
               type="number"
               min={1}
               max={30}
@@ -270,7 +271,7 @@ export function TareaFiltersBar({
               onChange={(e) => set({ jugadoresMin: e.target.value })}
               className="h-9 w-20 max-md:h-11 max-md:w-full max-md:text-base rounded-lg border border-border bg-background px-2 text-sm"
             />
-            <input
+            <NumberField
               type="number"
               min={1}
               max={30}

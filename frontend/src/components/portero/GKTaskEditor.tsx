@@ -1,5 +1,6 @@
 'use client'
 
+import { NumberField } from '@/components/ui/input'
 import { useState, useEffect } from 'react'
 import { X, Save, BookmarkPlus } from 'lucide-react'
 import { PorteroTarea, PorteroTareaCreate, PORTERO_TAREA_TIPOS, TipoPorteroTarea } from '@/types'
@@ -158,7 +159,7 @@ export default function GKTaskEditor({ tarea, sesionId, equipoId, onSave, onSave
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-xs font-medium text-gray-500 mb-1">Duracion (min)</label>
-                  <input
+                  <NumberField
                     type="number"
                     value={duracion}
                     onChange={e => setDuracion(parseInt(e.target.value) || 0)}

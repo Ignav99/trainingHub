@@ -1,5 +1,6 @@
 'use client'
 
+import { NumberField } from '@/components/ui/input'
 import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -268,7 +269,7 @@ export default function NuevoPartidoPage() {
           </div>
           <div>
             <label htmlFor="m-jornada" className="block text-sm font-medium text-foreground mb-2">Jornada</label>
-            <input
+            <NumberField
               id="m-jornada"
               type="number"
               inputMode="numeric"
@@ -375,7 +376,7 @@ export default function NuevoPartidoPage() {
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Jornada
             </label>
-            <input
+            <NumberField
               type="number"
               value={formData.jornada}
               onChange={(e) => setFormData({ ...formData, jornada: e.target.value })}

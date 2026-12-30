@@ -138,3 +138,31 @@ def test_ordenes_distintas_con_numeros_distintos_llegan_todas():
                                   "sid": "t", "seq": seq, "action": accion})
             vistas = [(_siguiente(host, "sala_sync")["seq"]) for _ in range(3)]
             assert vistas == [1, 2, 3]
+
+
+def test_los_dibujos_llegan_fiables_y_se_repiten_a_quien_entra_tarde():
+    trazo = [{"id": "e1", "type": "arrow"}]
+    with _cliente() as client:
+        with client.websocket_connect(_url()) as host:
+            _entrar(host, "host")
+            with client.websocket_connect(_url()) as tablet:
+                _entrar(tablet, "tablet")
+                tablet.send_json({"type": "sala_sync", "session_code": CODE, "role": "tablet",
+                                  "sid": "t", "seq": 1, "overlay": trazo, "clip_id": "c1", "slide": 0})
+                recibido = _siguiente(host, "sala_sync")
+                assert recibido["overlay"] == trazo and recibido["seq"] == 1
+            with client.websocket_connect(_url()) as tablet2:
+                _entrar(tablet2, "tablet")
+                host.send_json({"type": "sala_sync", "session_code": CODE, "role": "host",
+                                "sid": "h", "seq": 1, "overlay": trazo, "clip_id": "c1", "slide": 0})
+                # Quien entra después recibe el último dibujo guardado del otro lado.
+                assert _siguiente(tablet2, "sala_sync")["overlay"] == trazo
+
+
+def test_el_cliente_recibe_servidores_ice_por_el_websocket():
+    with _cliente() as client:
+        with client.websocket_connect(_url()) as conn:
+            _entrar(conn, "host")
+            conn.send_json({"type": "sala_ice_request", "session_code": CODE, "role": "host"})
+            ice = _siguiente(conn, "sala_ice")
+            assert ice["iceServers"] and all("urls" in e for e in ice["iceServers"])

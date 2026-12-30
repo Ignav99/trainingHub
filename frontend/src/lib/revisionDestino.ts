@@ -4,6 +4,7 @@ export interface RevisionDestinoPartido {
   id: string
   rivalId: string
   label: string
+  fecha?: string | null
 }
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
@@ -20,6 +21,24 @@ export function revisionDestinoLabel(opts: {
   const when = month && date && month <= 12 ? `${date} ${MONTHS[month - 1]}` : ''
   const place = opts.localia === 'visitante' ? 'Fuera' : opts.localia === 'local' ? 'Casa' : ''
   return [when, opts.rivalName.trim() || 'Rival', place].filter(Boolean).join(' · ')
+}
+
+/**
+ * Destino por defecto al enviar un clip: el partido contra ese rival que esté más cerca en el
+ * calendario (hoy o después). Si no queda ninguno por jugar, el último contra ese rival.
+ */
+export function nearestDestinoForRival(
+  destinos: RevisionDestinoPartido[],
+  rivalId: string | null | undefined,
+  today: string,
+): string | undefined {
+  if (!rivalId) return undefined
+  const mine = destinos
+    .filter((item) => item.rivalId === rivalId && item.fecha)
+    .sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''))
+  if (mine.length === 0) return undefined
+  const upcoming = mine.find((item) => (item.fecha || '').slice(0, 10) >= today)
+  return (upcoming ?? mine[mine.length - 1]).id
 }
 
 export function pickDestinoId(destinos: RevisionDestinoPartido[], preferred?: string | null): string {

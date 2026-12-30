@@ -6,10 +6,13 @@ import {
   SALA_ICE_SERVERS,
   SALA_PENDING_TTL_MS,
   SALA_PING_MS,
+  SALA_VIDEO_MAX_BITRATE,
   SALA_RETRY_MS,
   acceptSeq,
+  dropPendingByKey,
   newSalaSid,
   orderVideoCodecs,
+  parseIceServers,
   pushPending,
   reconnectDelay,
   salaSendTargets,
@@ -82,9 +85,10 @@ export function useSalaLink({
   const iceQueueRef = useRef<RTCIceCandidateInit[]>([])
   const seqRef = useRef(0)
   const lastRemoteSeqRef = useRef<SalaSeqTracker>(new Map())
+  const iceServersRef = useRef<RTCIceServer[]>(SALA_ICE_SERVERS)
   const sidRef = useRef<string>('')
   if (!sidRef.current) sidRef.current = newSalaSid()
-  const pendingRef = useRef<Map<number, { envelope: Record<string, unknown>; tries: number; at: number }>>(new Map())
+  const pendingRef = useRef<Map<number, { envelope: Record<string, unknown>; tries: number; at: number; key?: string }>>(new Map())
   const [rttMs, setRttMs] = useState<number | null>(null)
   const rttRef = useRef<number | null>(null)
   const unmountedRef = useRef(false)
@@ -170,7 +174,7 @@ export function useSalaLink({
 
   const send = useCallback((
     payload: Record<string, unknown>,
-    opts?: { reliable?: boolean },
+    opts?: { reliable?: boolean; replaceKey?: string },
   ) => {
     if (disabled) return
     const reliable = opts?.reliable === true
@@ -181,7 +185,11 @@ export function useSalaLink({
     }
     const envelope = wrapSalaEnvelope('sala_sync', codeRef.current, roleRef.current, extra)
     // Cada orden espera su propia confirmación: una nueva ya no pisa a la anterior sin confirmar.
-    if (reliable) pushPending(pendingRef.current, seqRef.current, { envelope, tries: 0, at: Date.now() })
+    if (reliable) {
+      // Una versión nueva sustituye a la anterior sin confirmar de su clase (p. ej. dibujos): solo vale la última.
+      if (opts?.replaceKey) dropPendingByKey(pendingRef.current, opts.replaceKey)
+      pushPending(pendingRef.current, seqRef.current, { envelope, tries: 0, at: Date.now(), key: opts?.replaceKey })
+    }
     transmit(envelope, reliable)
   }, [disabled, transmit])
 
@@ -190,10 +198,12 @@ export function useSalaLink({
     transmit(wrapSalaEnvelope('sala_sync_request', codeRef.current, roleRef.current, {}), true)
   }, [disabled, transmit])
 
-  const sendFrame = useCallback((jpeg: string, t: number, slide: number) => {
-    if (disabled || !jpeg) return
+  /** Devuelve false si el fotograma se descartó (sin enlace o cola de salida llena). */
+  const sendFrame = useCallback((jpeg: string, t: number, slide: number): boolean => {
+    if (disabled || !jpeg) return false
     const ws = wsRef.current
-    if (ws?.readyState !== WebSocket.OPEN) return
+    if (ws?.readyState !== WebSocket.OPEN) return false
+    // Si el último fotograma aún no ha salido, otro solo lo retrasaría (y a las órdenes que van detrás).
     ws.send(JSON.stringify({
       type: 'sala_frame',
       session_code: codeRef.current.trim().toUpperCase(),
@@ -202,6 +212,7 @@ export function useSalaLink({
       t,
       slide,
     }))
+    return true
   }, [disabled])
 
   const sendVideoOk = useCallback((ok: boolean) => {
@@ -289,7 +300,7 @@ export function useSalaLink({
     offeringRef.current = true
     teardownRtc()
     try {
-      const pc = new RTCPeerConnection({ iceServers: SALA_ICE_SERVERS })
+      const pc = new RTCPeerConnection({ iceServers: iceServersRef.current })
       bindPeer(pc)
       const local = getLocalStreamRef.current?.()
       const videoTrack = local?.getVideoTracks().find((track) => track.readyState === 'live')
@@ -347,7 +358,7 @@ export function useSalaLink({
     try {
       if (signal.kind === 'offer' && roleRef.current === 'tablet' && signal.sdp) {
         teardownRtc()
-        const pc = new RTCPeerConnection({ iceServers: SALA_ICE_SERVERS })
+        const pc = new RTCPeerConnection({ iceServers: iceServersRef.current })
         bindPeer(pc)
         await pc.setRemoteDescription({ type: 'offer', sdp: signal.sdp })
         const queued = iceQueueRef.current
@@ -369,6 +380,18 @@ export function useSalaLink({
         }
         offeringRef.current = false
         offerRestartsRef.current = 0
+        // Tope de bitrate: el vídeo no debe comerse todo el hotspot ni dejar las órdenes esperando.
+        pcRef.current.getSenders().forEach((sender) => {
+          if (sender.track?.kind !== 'video') return
+          try {
+            const params = sender.getParameters()
+            if (!params.encodings || params.encodings.length === 0) return
+            params.encodings[0].maxBitrate = SALA_VIDEO_MAX_BITRATE
+            void sender.setParameters(params).catch(() => {})
+          } catch {
+            /* el navegador se queda con su ajuste */
+          }
+        })
         void publishLocalVideoRef.current()
         return
       }
@@ -403,6 +426,22 @@ export function useSalaLink({
       const peers = typeof msg.peers === 'number' ? msg.peers : 1
       onPeerJoinedRef.current?.(peers)
       if (dcRef.current?.readyState !== 'open') void startOffer()
+      return
+    }
+    if (msg.type === 'sala_ice') {
+      const servers = parseIceServers(msg.iceServers)
+      if (servers.length === 0) return
+      iceServersRef.current = servers
+      // Si la conexión directa aún no se ha establecido, se reintenta ya con TURN.
+      const pc = pcRef.current
+      if (pc && pc.connectionState !== 'connected') {
+        try {
+          pc.setConfiguration({ ...pc.getConfiguration(), iceServers: servers })
+          if (roleRef.current === 'host') pc.restartIce()
+        } catch {
+          /* se usará en la próxima conexión */
+        }
+      }
       return
     }
     if (msg.type === 'sala_video') {
@@ -519,6 +558,7 @@ export function useSalaLink({
           role: roleRef.current,
         }))
         ws.send(JSON.stringify({ type: 'ping', t: Date.now() }))
+        ws.send(JSON.stringify(wrapSalaEnvelope('sala_ice_request', codeRef.current, roleRef.current, {})))
         flushPending()
       }
       ws.onclose = (event) => {
