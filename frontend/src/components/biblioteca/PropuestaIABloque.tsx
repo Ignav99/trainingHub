@@ -76,6 +76,7 @@ export function PropuestaIABloque({
         </p>
       )}
       {propuesta.observaciones && <p className="text-muted-foreground">Limitaciones: {propuesta.observaciones}</p>}
+      <p className="text-[10px] text-muted-foreground">Modelo: {propuesta.modelo}</p>
       <div className="flex gap-2 pt-1">
         <Button type="button" size="sm" onClick={() => { void run('aplicar') }} disabled={busy !== null}>
           {busy === 'aplicar' ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Check className="mr-1 h-3.5 w-3.5" />}

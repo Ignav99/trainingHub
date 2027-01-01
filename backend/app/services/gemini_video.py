@@ -48,6 +48,14 @@ FASES_AYUDA = """\
 - balon_parado_ofensivo / balon_parado_defensivo: córners, faltas, saques de banda o de puerta."""
 
 
+VOCABULARIO_CAMPO = """ZONAS DEL CAMPO (descríbelas siempre desde nuestro equipo, mirando hacia la portería rival):
+- Tercios: defensivo (nuestra área y alrededores), medio y ofensivo (campo rival).
+- Carriles: izquierdo, central y derecho; banda y pasillos interiores (entre la banda y el centro).
+- Zonas de área: área propia/rival, frontal, punto de penalti, borde del área, espalda de la defensa, entrelíneas.
+
+VOCABULARIO (úsalo cuando corresponda, sin forzarlo): salida de balón, línea de pase, apoyo, superioridad / inferioridad numérica, amplitud, profundidad, desmarque de ruptura, desmarque de apoyo, tercer hombre, pase entre líneas, cambio de orientación, conducción, centro, basculación, cobertura, ayuda, vigilancia, permuta, cierre de pasillos interiores, línea defensiva alta o baja, presión tras pérdida, repliegue, pressing, transición, duelo, despeje, saque de banda, saque de puerta, córner, falta."""
+
+
 class GeminiError(Exception):
     """Fallo controlado: el mensaje es apto para enseñarlo a la persona (nunca lleva la clave)."""
 
@@ -149,6 +157,21 @@ def build_prompt(corte: dict, nuestro: dict | None = None) -> str:
     else:
         equipos_txt = """NUESTRO EQUIPO: no se conoce la equipación de este partido.
 - No asumas qué equipo es el nuestro a partir de los colores. Si el título del entrenador no lo aclara, describe la jugada en neutro (equipo A / equipo B), baja la confianza y dilo en «observaciones»."""
+    sistema = nuestro.get("sistema") if nuestro else None
+    alineacion = nuestro.get("alineacion") if nuestro else None
+    modelo_juego = nuestro.get("modelo_juego") if nuestro else None
+    tactico = []
+    if sistema:
+        tactico.append(f"Sistema de juego habitual: {sistema}.")
+    if alineacion:
+        tactico.append(
+            "Titulares en este partido (posición · dorsal): " + ", ".join(alineacion) + ". "
+            "Refiérete a los jugadores por su posición (lateral derecho, pivote…). Nombra un dorsal solo si se lee con claridad; "
+            "a esta distancia normalmente no se lee."
+        )
+    if modelo_juego:
+        tactico.append(f"Modelo de juego del entrenador (valora la jugada respecto a estos principios):\n{modelo_juego}")
+    tactico_txt = ("\n" + "\n".join(tactico) + "\n") if tactico else ""
     return f"""Eres analista de vídeo de un cuerpo técnico de fútbol 11 amateur/semiprofesional.
 Recibes un corte corto de un partido grabado con cámara panorámica fija (Veo), por lo que los jugadores se ven pequeños.
 
@@ -157,7 +180,10 @@ CONTEXTO
 
 {equipos_txt}
 
+{tactico_txt}
 PUNTO DE VISTA: los cortes son sobre NOSOTROS, no sobre el rival. La descripción y la clasificación se hacen desde nuestro equipo, aunque el rival tenga el balón: si el rival ataca, describe cómo defendemos y qué fase es para nosotros (defensa organizada, transición ataque-defensa…); si el rival defiende, describe cómo atacamos. Las etiquetas también son sobre nosotros.
+
+{VOCABULARIO_CAMPO}
 
 TAREA
 1. Describe en español, en 2 a 4 frases y con lenguaje de entrenador, qué ocurre en la jugada desde nuestro punto de vista: zona del campo, quién tiene el balón (distingue los equipos por el color de camiseta), cómo nos organizamos nosotros y cómo termina la acción.
@@ -325,10 +351,10 @@ def _generate(file: dict, corte: dict, model: str, fps: float, nuestro: dict | N
         raise GeminiError("Gemini devolvió una respuesta que no se pudo leer.", 502) from exc
 
 
-def analizar_corte(corte: dict, video_url: str, nuestro: dict | None = None) -> dict:
+def analizar_corte(corte: dict, video_url: str, nuestro: dict | None = None, modelo: str | None = None) -> dict:
     """Analiza un corte y devuelve la propuesta ya validada. Lanza GeminiError si algo falla."""
     settings = get_settings()
-    model = settings.GEMINI_MODEL
+    model = modelo or settings.GEMINI_MODEL
     fps = settings.GEMINI_VIDEO_FPS
     mime = corte.get("mime_type") or "video/mp4"
     uploaded: dict = {}
