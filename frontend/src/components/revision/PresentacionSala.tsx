@@ -329,12 +329,22 @@ export function PresentacionSala({
         setIndex(msg.slide)
         setMediaError(false)
       }
-      if (!mirrorRef.current && typeof msg.t === 'number') playerRef.current?.seekTo(msg.t)
+      // Cada mensaje trae la posición del otro dispositivo. Saltar a ella en cada aviso hacía que el
+      // vídeo se parase a recargar cada 2 s: solo se corrige si la deriva es real (o si está en pausa).
+      const el = mirrorRef.current ? null : playerRef.current?.getVideoElement()
+      if (!mirrorRef.current && typeof msg.t === 'number') {
+        const limit = msg.paused === false ? 1.2 : 0.25
+        const slideChanged = typeof msg.slide === 'number' && msg.slide !== indexRef.current
+        if (!el || slideChanged || Math.abs(el.currentTime - msg.t) > limit) playerRef.current?.seekTo(msg.t)
+      }
       if (typeof msg.paused === 'boolean') {
         setPlaying(!msg.paused)
         if (!mirrorRef.current) {
-          if (msg.paused) playerRef.current?.pause()
-          else playerRef.current?.play()
+          if (msg.paused) {
+            if (!el || !el.paused) playerRef.current?.pause()
+          } else if (!el || el.paused) {
+            playerRef.current?.play()
+          }
         }
       }
       if (Array.isArray(msg.overlay)) {
