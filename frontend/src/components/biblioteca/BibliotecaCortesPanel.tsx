@@ -3,7 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
 import Link from 'next/link'
-import { CheckSquare, Download, Film, Loader2, PenLine, Play, Search, Send, Square, Trash2 } from 'lucide-react'
+import { CheckSquare, Download, Film, Loader2, PenLine, Play, Search, Send, Sparkles, Square, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -238,6 +238,33 @@ export function BibliotecaCortesPanel({
     }
   }
 
+  const [analizando, setAnalizando] = useState<string | null>(null)
+  const MAX_IA = 10
+  const analizarIA = async (ids: string[]) => {
+    const lote = ids.slice(0, MAX_IA)
+    if (ids.length > MAX_IA) toast.message(`Se analizan los primeros ${MAX_IA}; el resto, en otra tanda.`)
+    let hechos = 0
+    let fallos = 0
+    for (let i = 0; i < lote.length; i += 1) {
+      setAnalizando(`Analizando ${i + 1}/${lote.length}…`)
+      try {
+        const saved = await bibliotecaCortesApi.analizarIA(lote[i], equipoId)
+        setOverrides((curr) => ({ ...curr, [saved.id]: saved }))
+        hechos += 1
+      } catch (err) {
+        fallos += 1
+        const msg = err instanceof Error ? err.message : 'Error desconocido'
+        toast.error(msg)
+        // Límite de uso de Gemini: seguir solo gastaría intentos.
+        if (/límite|no está configurado/i.test(msg)) break
+      }
+    }
+    setAnalizando(null)
+    await mutate()
+    if (hechos) toast.success(`${hechos} corte${hechos === 1 ? '' : 's'} con propuesta de la IA. Ábrelos para revisarlos.`)
+    else if (!fallos) toast.message('Nada que analizar')
+  }
+
   const allSelected = rows.length > 0 && rows.every((corte) => selected.includes(corte.id))
   const toggleAll = () => setSelected(allSelected ? [] : rows.map((corte) => corte.id))
 
@@ -278,6 +305,10 @@ export function BibliotecaCortesPanel({
               <Button size="sm" variant="outline" onClick={() => { void download(selected) }} disabled={Boolean(downloading)}>
                 {downloading ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1 h-3.5 w-3.5" />}
                 {downloading || `Descargar ${selected.length}`}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => { void analizarIA(selected) }} disabled={Boolean(analizando)}>
+                {analizando ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Sparkles className="mr-1 h-3.5 w-3.5" />}
+                {analizando || `Analizar ${Math.min(selected.length, MAX_IA)} con IA`}
               </Button>
               <Button size="sm" variant="outline" onClick={() => openClips(selected)}>
                 <Play className="mr-1 h-3.5 w-3.5" />
@@ -473,6 +504,11 @@ export function BibliotecaCortesPanel({
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
+                  {corte.ia_propuesta && (
+                    <button type="button" className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary" onClick={() => openClips([corte.id])}>
+                      <Sparkles className="h-3 w-3" /> Propuesta de la IA · revisar
+                    </button>
+                  )}
                   {corte.descripcion && <p className="line-clamp-2 text-xs text-muted-foreground">{corte.descripcion}</p>}
                   <p className={cal ? 'truncate font-mono text-[11px] text-muted-foreground' : 'text-[11px] text-muted-foreground'}>{etiquetasDe(corte)}</p>
                   {corte.jugadores.length > 0 && (

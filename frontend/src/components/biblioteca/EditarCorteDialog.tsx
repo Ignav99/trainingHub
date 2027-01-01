@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { bibliotecaCortesApi, type BibliotecaCorte } from '@/lib/api/bibliotecaCortes'
 import { jugadoresApi, jugadorNombreVisible, type Jugador } from '@/lib/api/jugadores'
 import { partidosApi } from '@/lib/api/partidos'
+import { PropuestaIABloque } from '@/components/biblioteca/PropuestaIABloque'
 import { FASES_JUEGO, subfasesForFase } from '@/lib/catalogos/canonico'
 import type { Partido } from '@/types'
 
@@ -119,6 +120,7 @@ export function EditarCorteDialog({
 
   const campos = (
     <div className={embedded ? 'space-y-3' : 'max-h-[70vh] space-y-3 overflow-y-auto pr-1'}>
+      {corte && <PropuestaIABloque equipoId={equipoId} corte={corte} onChange={(next) => { setTouched(false); onSaved?.(next) }} />}
       <div className="space-y-1">
         <Label>Título</Label>
         <Input value={titulo} onChange={(e) => { touch(); setTitulo(e.target.value) }} />

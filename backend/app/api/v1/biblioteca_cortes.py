@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
+from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -39,6 +40,7 @@ from app.services.revision_service import (
     normalize_clip_mime,
     normalize_signed_upload_url,
 )
+from app.services.gemini_video import GeminiError, analizar_corte, gemini_enabled
 from app.services.r2_storage import copy_object, delete_object, public_url, r2_config_error, r2_enabled
 from app.services.acceso_jugador import exigir_equipo_en_org
 from app.services.acceso_recurso import exigir_recurso
@@ -99,6 +101,11 @@ class EnviarRevisionBody(BaseModel):
 class DesdeRevisionBody(BaseModel):
     equipo_id: UUID
     clip_id: UUID
+
+
+class PropuestaIABody(BaseModel):
+    accion: Literal["aplicar", "descartar"]
+    campos: list[Literal["descripcion", "fase", "etiquetas"]] | None = None
 
 
 class DescargasBody(BaseModel):
@@ -736,3 +743,72 @@ def enviar_revision(
         slot_tipo="folder",
         created_by=auth.user_id,
     )
+
+
+@router.post("/{corte_id}/analizar-ia")
+def analizar_ia(
+    corte_id: UUID,
+    equipo_id: UUID = Query(...),
+    auth: AuthContext = Depends(require_permission(Permission.VIDEO_UPLOAD)),
+):
+    """Analiza el vídeo con Gemini y guarda una PROPUESTA (descripción, fase, etiquetas). No pisa nada."""
+    supabase = get_supabase()
+    exigir_recurso(supabase, auth, "biblioteca_corte", corte_id)
+    equipo = str(equipo_id)
+    cid = str(corte_id)
+    _verify_equipo(supabase, equipo, auth)
+    if not gemini_enabled():
+        raise HTTPException(status_code=503, detail="El análisis con IA no está configurado en el servidor.")
+    corte = _get_corte(supabase, cid, equipo)
+    video_url = corte.get("url") or (_public(corte["storage_path"], supabase) if corte.get("storage_path") else None)
+    if not video_url:
+        raise HTTPException(status_code=400, detail="Este corte no tiene vídeo que analizar.")
+    try:
+        propuesta = analizar_corte(corte, video_url)
+    except GeminiError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    updated = (
+        supabase.table("biblioteca_cortes")
+        .update({"ia_propuesta": propuesta, "ia_analizado_at": propuesta["analizado_at"]})
+        .eq("id", cid)
+        .execute()
+    )
+    row = (updated.data or [corte])[0]
+    return _decorate(row, _load_jugadores(supabase, equipo, [cid]).get(cid, []))
+
+
+@router.post("/{corte_id}/propuesta-ia")
+def resolver_propuesta_ia(
+    corte_id: UUID,
+    data: PropuestaIABody,
+    equipo_id: UUID = Query(...),
+    auth: AuthContext = Depends(require_permission(Permission.VIDEO_UPLOAD)),
+):
+    """Aplica (todo o solo algunos campos) o descarta la propuesta de la IA."""
+    supabase = get_supabase()
+    exigir_recurso(supabase, auth, "biblioteca_corte", corte_id)
+    equipo = str(equipo_id)
+    cid = str(corte_id)
+    _verify_equipo(supabase, equipo, auth)
+    corte = _get_corte(supabase, cid, equipo)
+    propuesta = corte.get("ia_propuesta")
+    if not propuesta:
+        raise HTTPException(status_code=404, detail="Este corte no tiene propuesta de la IA pendiente.")
+    patch: dict = {"ia_propuesta": None, "updated_at": datetime.now(timezone.utc).isoformat()}
+    if data.accion == "aplicar":
+        campos = set(data.campos or ["descripcion", "fase", "etiquetas"])
+        if "descripcion" in campos or "etiquetas" in campos:
+            partes = []
+            if "descripcion" in campos and propuesta.get("descripcion"):
+                partes.append(propuesta["descripcion"])
+            elif corte.get("descripcion"):
+                partes.append(corte["descripcion"])
+            if "etiquetas" in campos and propuesta.get("etiquetas"):
+                partes.append("Etiquetas: " + " · ".join(propuesta["etiquetas"]))
+            patch["descripcion"] = _text("\n\n".join(partes), 2000)
+        if "fase" in campos and propuesta.get("fase"):
+            patch["fase"] = _text(catalog_fase(propuesta["fase"]), 80)
+            patch["subfase"] = _text(propuesta.get("subfase"), 80)
+    updated = supabase.table("biblioteca_cortes").update(patch).eq("id", cid).execute()
+    row = (updated.data or [corte])[0]
+    return _decorate(row, _load_jugadores(supabase, equipo, [cid]).get(cid, []))

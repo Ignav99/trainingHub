@@ -8,6 +8,18 @@ export interface BibliotecaJugador {
   dorsal?: number | null
 }
 
+/** Propuesta de la IA pendiente de revisar: nunca pisa lo que puso la persona. */
+export interface PropuestaIA {
+  descripcion: string
+  fase: string | null
+  subfase: string | null
+  etiquetas: string[]
+  confianza: number
+  observaciones: string
+  modelo: string
+  analizado_at: string
+}
+
 export interface BibliotecaCorte {
   id: string
   equipo_id: string
@@ -24,6 +36,7 @@ export interface BibliotecaCorte {
   size_label?: string
   duration_ms?: number | null
   jugadores: BibliotecaJugador[]
+  ia_propuesta?: PropuestaIA | null
 }
 
 export interface BibliotecaUso {
@@ -114,6 +127,14 @@ export const bibliotecaCortesApi = {
 
   update(id: string, equipoId: string, data: Partial<BibliotecaConfirm> & { clear_partido?: boolean; jugador_ids?: string[] }) {
     return api.patch<BibliotecaCorte>(`/biblioteca-cortes/${id}`, data, { params: { equipo_id: equipoId } })
+  },
+
+  analizarIA(id: string, equipoId: string) {
+    return api.post<BibliotecaCorte>(`/biblioteca-cortes/${id}/analizar-ia`, {}, { params: { equipo_id: equipoId } })
+  },
+
+  resolverPropuestaIA(id: string, equipoId: string, accion: 'aplicar' | 'descartar', campos?: ('descripcion' | 'fase' | 'etiquetas')[]) {
+    return api.post<BibliotecaCorte>(`/biblioteca-cortes/${id}/propuesta-ia`, { accion, campos }, { params: { equipo_id: equipoId } })
   },
 
   remove(id: string, equipoId: string) {
