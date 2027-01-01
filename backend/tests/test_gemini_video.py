@@ -36,3 +36,30 @@ def test_schema_enums_match_catalog():
 def test_prompt_includes_coach_title_and_context():
     text = build_prompt({"titulo": "Salto Juan", "partido_etiqueta": "J14 Utrera", "minuto_inicio": 107, "fase": "defensa_organizada", "subfase": "bloque_bajo"})
     assert "Salto Juan" in text and "J14 Utrera" in text and "107" in text and "bloque_bajo" in text
+
+
+def test_color_names_for_kits():
+    from app.services.gemini_video import nombre_color
+
+    assert nombre_color("#171717") == "negro"
+    assert nombre_color("#ffffff") == "blanco"
+    assert nombre_color("#6b7280") == "gris"
+    assert nombre_color("#caff8a") == "verde lima claro"
+    assert nombre_color("#1e3a5f") == "azul oscuro"
+    assert nombre_color(None) == "desconocido"
+
+
+def test_prompt_tells_model_who_we_are_and_to_describe_from_our_side():
+    from app.services.gemini_video import describir_equipacion
+
+    kit = {"color_camiseta_principal": "#171717", "color_camiseta_secundario": "#6b7280",
+           "patron_camiseta": "mangas_diferentes", "color_pantalon": "#171717", "color_medias": "#171717"}
+    text = build_prompt({"titulo": "x"}, {"equipo": "Central B", "equipacion": describir_equipacion(kit), "portero": None})
+    assert "camiseta negro con mangas gris" in text
+    assert "OTRO equipo es el RIVAL" in text
+    assert "sobre NOSOTROS" in text
+
+
+def test_prompt_without_kit_does_not_guess_our_team():
+    text = build_prompt({"titulo": "x"}, None)
+    assert "no se conoce la equipación" in text
