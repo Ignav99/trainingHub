@@ -75,7 +75,59 @@ def response_schema() -> dict[str, Any]:
     }
 
 
-def build_prompt(corte: dict) -> str:
+def nombre_color(hex_color: str | None) -> str:
+    """Nombre en español de un color #rrggbb (lo bastante fino para distinguir camisetas)."""
+    import colorsys
+
+    value = (hex_color or "").strip().lstrip("#")
+    if len(value) != 6:
+        return "desconocido"
+    try:
+        r, g, b = (int(value[i : i + 2], 16) / 255 for i in (0, 2, 4))
+    except ValueError:
+        return "desconocido"
+    h, l, sat = colorsys.rgb_to_hls(r, g, b)
+    if l < 0.12:
+        return "negro"
+    if l > 0.92 and sat < 0.5:
+        return "blanco"
+    if sat < 0.12:
+        return "gris oscuro" if l < 0.35 else "gris claro" if l > 0.65 else "gris"
+    deg = h * 360
+    base = (
+        "rojo" if deg < 15 or deg >= 345
+        else "naranja" if deg < 40
+        else "amarillo" if deg < 65
+        else "verde lima" if deg < 100
+        else "verde" if deg < 165
+        else "turquesa" if deg < 200
+        else "azul" if deg < 255
+        else "morado" if deg < 290
+        else "rosa"
+    )
+    if base in ("amarillo", "naranja", "verde lima") and l < 0.3:
+        return f"{base} oscuro"
+    return f"{base} oscuro" if l < 0.3 else f"{base} claro" if l > 0.75 else base
+
+
+def describir_equipacion(row: dict | None) -> str | None:
+    """«camiseta negro con mangas gris · pantalón negro · medias negro» a partir de una fila de `equipaciones`."""
+    if not row:
+        return None
+    c1 = nombre_color(row.get("color_camiseta_principal"))
+    c2 = nombre_color(row.get("color_camiseta_secundario"))
+    patron = row.get("patron_camiseta")
+    camiseta = f"camiseta {c1}"
+    if patron == "mangas_diferentes" and c2 != c1:
+        camiseta += f" con mangas {c2}"
+    elif patron == "rayas_verticales" and c2 != c1:
+        camiseta += f" con rayas verticales {c2}"
+    elif patron == "franjas_horizontales" and c2 != c1:
+        camiseta += f" con franjas horizontales {c2}"
+    return f"{camiseta} · pantalón {nombre_color(row.get('color_pantalon'))} · medias {nombre_color(row.get('color_medias'))}"
+
+
+def build_prompt(corte: dict, nuestro: dict | None = None) -> str:
     contexto = []
     if corte.get("titulo"):
         contexto.append(f"Título que le puso el entrenador: «{corte['titulo']}»")
@@ -88,14 +140,27 @@ def build_prompt(corte: dict) -> str:
             f"Etiqueta actual del entrenador: {corte['fase']}" + (f" / {corte['subfase']}" if corte.get("subfase") else "")
         )
     contexto_txt = "\n".join(contexto) or "Sin contexto adicional."
+    if nuestro and nuestro.get("equipacion"):
+        portero = f"\n- Portero: {nuestro['portero']}" if nuestro.get("portero") else ""
+        equipos_txt = f"""NUESTRO EQUIPO (el del cuerpo técnico que te consulta): {nuestro.get('equipo') or 'nuestro equipo'}
+- Equipación en este partido: {nuestro['equipacion']}{portero}
+- El OTRO equipo es el RIVAL: cualquier jugador que no lleve esos colores es rival.
+- Si los colores de ambos equipos se parecen y no puedes distinguirlos con seguridad, dilo en «observaciones» y baja la confianza."""
+    else:
+        equipos_txt = """NUESTRO EQUIPO: no se conoce la equipación de este partido.
+- No asumas qué equipo es el nuestro a partir de los colores. Si el título del entrenador no lo aclara, describe la jugada en neutro (equipo A / equipo B), baja la confianza y dilo en «observaciones»."""
     return f"""Eres analista de vídeo de un cuerpo técnico de fútbol 11 amateur/semiprofesional.
 Recibes un corte corto de un partido grabado con cámara panorámica fija (Veo), por lo que los jugadores se ven pequeños.
 
 CONTEXTO
 {contexto_txt}
 
+{equipos_txt}
+
+PUNTO DE VISTA: los cortes son sobre NOSOTROS, no sobre el rival. La descripción y la clasificación se hacen desde nuestro equipo, aunque el rival tenga el balón: si el rival ataca, describe cómo defendemos y qué fase es para nosotros (defensa organizada, transición ataque-defensa…); si el rival defiende, describe cómo atacamos. Las etiquetas también son sobre nosotros.
+
 TAREA
-1. Describe en español, en 2 a 4 frases y con lenguaje de entrenador, qué ocurre en la jugada: zona del campo, qué equipo tiene el balón (distínguelos por el color de camiseta), cómo se organiza cada equipo y cómo termina la acción.
+1. Describe en español, en 2 a 4 frases y con lenguaje de entrenador, qué ocurre en la jugada desde nuestro punto de vista: zona del campo, quién tiene el balón (distingue los equipos por el color de camiseta), cómo nos organizamos nosotros y cómo termina la acción.
 2. Clasifica la jugada en una fase y, si aplica, una subfase del catálogo:
 {FASES_AYUDA}
    Usa subfase «ninguna» cuando la fase no tiene subfases.
@@ -230,7 +295,7 @@ def _delete_quietly(file_name: str | None) -> None:
         logger.info("No se pudo borrar %s de Gemini (caduca solo a las 48 h)", file_name)
 
 
-def _generate(file: dict, corte: dict, model: str, fps: float) -> dict:
+def _generate(file: dict, corte: dict, model: str, fps: float, nuestro: dict | None) -> dict:
     body = {
         "contents": [
             {
@@ -239,7 +304,7 @@ def _generate(file: dict, corte: dict, model: str, fps: float) -> dict:
                         "fileData": {"mimeType": file.get("mimeType") or "video/mp4", "fileUri": file["uri"]},
                         "videoMetadata": {"fps": fps},
                     },
-                    {"text": build_prompt(corte)},
+                    {"text": build_prompt(corte, nuestro)},
                 ]
             }
         ],
@@ -260,7 +325,7 @@ def _generate(file: dict, corte: dict, model: str, fps: float) -> dict:
         raise GeminiError("Gemini devolvió una respuesta que no se pudo leer.", 502) from exc
 
 
-def analizar_corte(corte: dict, video_url: str) -> dict:
+def analizar_corte(corte: dict, video_url: str, nuestro: dict | None = None) -> dict:
     """Analiza un corte y devuelve la propuesta ya validada. Lanza GeminiError si algo falla."""
     settings = get_settings()
     model = settings.GEMINI_MODEL
@@ -273,7 +338,7 @@ def analizar_corte(corte: dict, video_url: str) -> dict:
         try:
             uploaded = _upload(path, size, mime, corte.get("titulo") or "corte")
             active = _wait_active(uploaded)
-            raw = _generate(active, corte, model, fps)
+            raw = _generate(active, corte, model, fps, nuestro)
         finally:
             _delete_quietly(uploaded.get("name"))
     return sanitize_proposal(raw, model)

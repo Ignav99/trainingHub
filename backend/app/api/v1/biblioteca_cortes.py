@@ -40,7 +40,7 @@ from app.services.revision_service import (
     normalize_clip_mime,
     normalize_signed_upload_url,
 )
-from app.services.gemini_video import GeminiError, analizar_corte, gemini_enabled
+from app.services.gemini_video import GeminiError, analizar_corte, describir_equipacion, gemini_enabled
 from app.services.r2_storage import copy_object, delete_object, public_url, r2_config_error, r2_enabled
 from app.services.acceso_jugador import exigir_equipo_en_org
 from app.services.acceso_recurso import exigir_recurso
@@ -745,6 +745,36 @@ def enviar_revision(
     )
 
 
+def _nuestra_equipacion(supabase, corte: dict) -> dict | None:
+    """Equipación de NUESTRO equipo en el partido del corte (kit de la convocatoria y del portero)."""
+    partido_id = corte.get("partido_id")
+    if not partido_id:
+        return None
+    try:
+        partido = supabase.table("partidos").select("kit_convocatoria,kit_portero").eq("id", partido_id).limit(1).execute().data
+        equipo = supabase.table("equipos").select("nombre,organizacion_id").eq("id", corte["equipo_id"]).limit(1).execute().data
+        if not partido or not equipo or not partido[0].get("kit_convocatoria") or not equipo[0].get("organizacion_id"):
+            return None
+        kit, kit_portero = partido[0]["kit_convocatoria"], partido[0].get("kit_portero")
+        tipos = [kit] + ([f"portero_{kit_portero}"] if kit_portero else [])
+        rows = (
+            supabase.table("equipaciones").select("*")
+            .eq("organizacion_id", equipo[0]["organizacion_id"]).in_("tipo", tipos).execute().data
+        ) or []
+        by_tipo = {row["tipo"]: row for row in rows}
+        equipacion = describir_equipacion(by_tipo.get(kit))
+        if not equipacion:
+            return None
+        return {
+            "equipo": equipo[0].get("nombre"),
+            "equipacion": equipacion,
+            "portero": describir_equipacion(by_tipo.get(f"portero_{kit_portero}")) if kit_portero else None,
+        }
+    except Exception:  # noqa: BLE001 - sin equipación se analiza igual, con menos contexto
+        logger.warning("No se pudo leer la equipación del partido %s", partido_id, exc_info=True)
+        return None
+
+
 @router.post("/{corte_id}/analizar-ia")
 def analizar_ia(
     corte_id: UUID,
@@ -764,7 +794,7 @@ def analizar_ia(
     if not video_url:
         raise HTTPException(status_code=400, detail="Este corte no tiene vídeo que analizar.")
     try:
-        propuesta = analizar_corte(corte, video_url)
+        propuesta = analizar_corte(corte, video_url, _nuestra_equipacion(supabase, corte))
     except GeminiError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
     updated = (
