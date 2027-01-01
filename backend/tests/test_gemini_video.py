@@ -73,3 +73,26 @@ def test_prompt_carries_system_lineup_vocabulary_and_game_model():
     )
     assert "1-4-3-3" in text and "lateral derecho · 2" in text
     assert "Presión tras pérdida." in text and "pasillos interiores" in text
+
+
+def test_sanitize_keeps_real_model_and_usage():
+    out = sanitize_proposal({"fase": "ataque_organizado"}, "pedido", {"modelo_real": "real-1", "tokens_entrada": 8000, "tokens_salida": 300, "segundos": 9.4})
+    assert out["modelo"] == "pedido" and out["modelo_real"] == "real-1"
+    assert out["tokens_entrada"] == 8000 and out["segundos"] == 9.4
+
+
+def test_listar_modelos_filters_generate_content(monkeypatch):
+    from app.services import gemini_video as g
+
+    class R:
+        ok = True
+        status_code = 200
+        def json(self):
+            return {"models": [
+                {"name": "models/gemini-x", "displayName": "X", "supportedGenerationMethods": ["generateContent"], "inputTokenLimit": 1000},
+                {"name": "models/gemini-emb", "supportedGenerationMethods": ["embedContent"]},
+                {"name": "models/gemma-y", "supportedGenerationMethods": ["generateContent"]},
+            ]}
+    monkeypatch.setattr(g, "_headers", lambda: {})
+    monkeypatch.setattr(g.requests, "get", lambda *a, **k: R())
+    assert [m["id"] for m in g.listar_modelos()] == ["gemini-x"]
