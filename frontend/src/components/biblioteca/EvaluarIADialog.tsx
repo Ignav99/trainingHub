@@ -1,12 +1,11 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Loader2, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { bibliotecaCortesApi, type BibliotecaCorte, type PropuestaIA } from '@/lib/api/bibliotecaCortes'
+import { bibliotecaCortesApi, type BibliotecaCorte, type ModeloIA, type PropuestaIA } from '@/lib/api/bibliotecaCortes'
 import { FASES_JUEGO, subfasesForFase } from '@/lib/catalogos/canonico'
 
 const MAX = 20
@@ -42,6 +41,16 @@ export function EvaluarIADialog({
   const [filas, setFilas] = useState<Fila[]>([])
   const [progreso, setProgreso] = useState<string | null>(null)
   const [modeloUsado, setModeloUsado] = useState<string | null>(null)
+  const [modelos, setModelos] = useState<ModeloIA[]>([])
+  const [porDefecto, setPorDefecto] = useState('')
+  const [errorModelos, setErrorModelos] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open || modelos.length > 0) return
+    bibliotecaCortesApi.modelosIA()
+      .then((res) => { setModelos(res.modelos); setPorDefecto(res.por_defecto); setErrorModelos(null) })
+      .catch((err) => setErrorModelos(err instanceof Error ? err.message : 'No se pudo leer la lista de modelos'))
+  }, [open, modelos.length])
 
   const run = async () => {
     setFilas([])
@@ -52,7 +61,7 @@ export function EvaluarIADialog({
       try {
         const res = await bibliotecaCortesApi.evaluarIA(corte.id, equipoId, modelo.trim() || undefined)
         out.push({ corte, propuesta: res.ia_propuesta })
-        setModeloUsado(res.ia_propuesta.modelo)
+        setModeloUsado(res.ia_propuesta.modelo_real || res.ia_propuesta.modelo)
       } catch (err) {
         const error = err instanceof Error ? err.message : 'Error'
         out.push({ corte, error })
@@ -68,6 +77,13 @@ export function EvaluarIADialog({
   const faseOk = hechas.filter((f) => f.propuesta!.fase === f.corte.fase).length
   const conSub = hechas.filter((f) => f.corte.subfase)
   const subOk = conSub.filter((f) => f.propuesta!.subfase === f.corte.subfase).length
+  const media = (key: 'tokens_entrada' | 'tokens_salida' | 'segundos') => {
+    const vals = hechas.map((f) => f.propuesta![key]).filter((v): v is number => typeof v === 'number')
+    return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null
+  }
+  const tokIn = media('tokens_entrada')
+  const tokOut = media('tokens_salida')
+  const seg = media('segundos')
   const seguras = hechas.filter((f) => f.propuesta!.confianza >= 0.7)
   const segurasOk = seguras.filter((f) => f.propuesta!.fase === f.corte.fase).length
 
@@ -83,8 +99,14 @@ export function EvaluarIADialog({
         </p>
         <div className="flex items-end gap-2">
           <div className="flex-1 space-y-1">
-            <Label>Modelo (vacío = el del servidor)</Label>
-            <Input value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder="p. ej. gemini-2.5-pro" />
+            <Label>Modelo</Label>
+            <select className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={modelo} onChange={(e) => setModelo(e.target.value)}>
+              <option value="">Por defecto del servidor{porDefecto ? ` (${porDefecto})` : ''}</option>
+              {modelos.map((m) => (
+                <option key={m.id} value={m.id}>{m.id}</option>
+              ))}
+            </select>
+            {errorModelos && <p className="text-[11px] text-warning">{errorModelos}</p>}
           </div>
           <Button onClick={() => { void run() }} disabled={Boolean(progreso) || etiquetados.length === 0}>
             {progreso ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Sparkles className="mr-1 h-3.5 w-3.5" />}
@@ -102,6 +124,15 @@ export function EvaluarIADialog({
             <div className="rounded-md border p-2"><p className="text-[11px] text-muted-foreground">Fase si confía ≥70%</p><p className="font-semibold">{segurasOk}/{seguras.length} · {pct(segurasOk, seguras.length)}</p></div>
             <div className="rounded-md border p-2"><p className="text-[11px] text-muted-foreground">Modelo</p><p className="truncate font-semibold">{modeloUsado}</p></div>
           </div>
+        )}
+
+        {hechas.length > 0 && (
+          <p className="text-[11px] text-muted-foreground">
+            Por corte: {tokIn ? `${Math.round(tokIn).toLocaleString('es-ES')} tokens de entrada` : '—'}
+            {tokOut ? ` · ${Math.round(tokOut).toLocaleString('es-ES')} de salida` : ''}
+            {seg ? ` · ${seg.toFixed(1)} s` : ''}
+            {tokIn ? `. Los 753 cortes serían ≈ ${((tokIn * 753) / 1e6).toFixed(1)} M de tokens de entrada (multiplícalo por el precio del modelo).` : ''}
+          </p>
         )}
 
         {filas.length > 0 && (

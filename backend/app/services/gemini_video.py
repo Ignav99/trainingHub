@@ -199,7 +199,7 @@ REGLAS
 - Si la acción no está clara, baja la confianza y dilo en observaciones."""
 
 
-def sanitize_proposal(raw: dict, model: str) -> dict:
+def sanitize_proposal(raw: dict, model: str, meta: dict | None = None) -> dict:
     """Valida lo que devuelve el modelo contra el catálogo de la app."""
     fase = raw.get("fase") if raw.get("fase") in FASES else None
     subfase = raw.get("subfase")
@@ -222,6 +222,11 @@ def sanitize_proposal(raw: dict, model: str) -> dict:
         "confianza": round(confianza, 2),
         "observaciones": str(raw.get("observaciones") or "").strip()[:600],
         "modelo": model,
+        # Lo que pedimos puede no ser lo que responde (alias o modelos deprecados que Google redirige).
+        "modelo_real": (meta or {}).get("modelo_real"),
+        "tokens_entrada": (meta or {}).get("tokens_entrada"),
+        "tokens_salida": (meta or {}).get("tokens_salida"),
+        "segundos": (meta or {}).get("segundos"),
         "analizado_at": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -321,7 +326,7 @@ def _delete_quietly(file_name: str | None) -> None:
         logger.info("No se pudo borrar %s de Gemini (caduca solo a las 48 h)", file_name)
 
 
-def _generate(file: dict, corte: dict, model: str, fps: float, nuestro: dict | None) -> dict:
+def _generate(file: dict, corte: dict, model: str, fps: float, nuestro: dict | None) -> tuple[dict, dict]:
     body = {
         "contents": [
             {
@@ -340,13 +345,21 @@ def _generate(file: dict, corte: dict, model: str, fps: float, nuestro: dict | N
             "temperature": 0.2,
         },
     }
+    t0 = time.monotonic()
     res = requests.post(
         f"{API_BASE}/v1beta/models/{model}:generateContent", headers=_headers(), json=body, timeout=180
     )
     _raise_for(res, "análisis")
     try:
-        text = res.json()["candidates"][0]["content"]["parts"][0]["text"]
-        return json.loads(text)
+        data = res.json()
+        usage = data.get("usageMetadata") or {}
+        meta = {
+            "modelo_real": data.get("modelVersion"),
+            "tokens_entrada": usage.get("promptTokenCount"),
+            "tokens_salida": usage.get("candidatesTokenCount"),
+            "segundos": round(time.monotonic() - t0, 1),
+        }
+        return json.loads(data["candidates"][0]["content"]["parts"][0]["text"]), meta
     except (KeyError, IndexError, ValueError) as exc:
         raise GeminiError("Gemini devolvió una respuesta que no se pudo leer.", 502) from exc
 
@@ -364,7 +377,35 @@ def analizar_corte(corte: dict, video_url: str, nuestro: dict | None = None, mod
         try:
             uploaded = _upload(path, size, mime, corte.get("titulo") or "corte")
             active = _wait_active(uploaded)
-            raw = _generate(active, corte, model, fps, nuestro)
+            raw, meta = _generate(active, corte, model, fps, nuestro)
         finally:
             _delete_quietly(uploaded.get("name"))
-    return sanitize_proposal(raw, model)
+    return sanitize_proposal(raw, model, meta)
+
+
+def listar_modelos() -> list[dict]:
+    """Modelos Gemini que ESTA clave puede usar para generar contenido (lo que devuelve Google, no una lista nuestra)."""
+    out: list[dict] = []
+    token = None
+    for _ in range(10):
+        params = {"pageSize": 100, **({"pageToken": token} if token else {})}
+        res = requests.get(f"{API_BASE}/v1beta/models", headers=_headers(), params=params, timeout=30)
+        _raise_for(res, "lista de modelos")
+        data = res.json()
+        for m in data.get("models", []):
+            name = str(m.get("name", "")).removeprefix("models/")
+            if not name.startswith("gemini") or "generateContent" not in (m.get("supportedGenerationMethods") or []):
+                continue
+            out.append(
+                {
+                    "id": name,
+                    "nombre": m.get("displayName") or name,
+                    "descripcion": str(m.get("description") or "")[:200],
+                    "tokens_entrada_max": m.get("inputTokenLimit"),
+                    "tokens_salida_max": m.get("outputTokenLimit"),
+                }
+            )
+        token = data.get("nextPageToken")
+        if not token:
+            break
+    return sorted(out, key=lambda m: m["id"])

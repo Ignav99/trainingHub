@@ -40,7 +40,8 @@ from app.services.revision_service import (
     normalize_clip_mime,
     normalize_signed_upload_url,
 )
-from app.services.gemini_video import GeminiError, analizar_corte, describir_equipacion, gemini_enabled
+from app.config import get_settings
+from app.services.gemini_video import GeminiError, analizar_corte, describir_equipacion, gemini_enabled, listar_modelos
 from app.services.r2_storage import copy_object, delete_object, public_url, r2_config_error, r2_enabled
 from app.services.acceso_jugador import exigir_equipo_en_org
 from app.services.acceso_recurso import exigir_recurso
@@ -786,6 +787,18 @@ def _nuestra_equipacion(supabase, corte: dict) -> dict | None:
     except Exception:  # noqa: BLE001 - sin equipación se analiza igual, con menos contexto
         logger.warning("No se pudo leer la equipación del partido %s", partido_id, exc_info=True)
         return None
+
+
+@router.get("/ia/modelos")
+def modelos_ia(auth: AuthContext = Depends(require_permission(Permission.VIDEO_READ))):
+    """Modelos que la clave de Gemini del servidor puede usar y cuál es el que se usa por defecto."""
+    if not gemini_enabled():
+        raise HTTPException(status_code=503, detail="El análisis con IA no está configurado en el servidor.")
+    try:
+        modelos = listar_modelos()
+    except GeminiError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    return {"por_defecto": get_settings().GEMINI_MODEL, "modelos": modelos}
 
 
 @router.post("/{corte_id}/analizar-ia")

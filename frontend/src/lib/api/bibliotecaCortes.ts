@@ -17,7 +17,20 @@ export interface PropuestaIA {
   confianza: number
   observaciones: string
   modelo: string
+  /** Modelo que respondió de verdad (Google puede redirigir uno pedido que esté deprecado). */
+  modelo_real?: string | null
+  tokens_entrada?: number | null
+  tokens_salida?: number | null
+  segundos?: number | null
   analizado_at: string
+}
+
+export interface ModeloIA {
+  id: string
+  nombre: string
+  descripcion: string
+  tokens_entrada_max?: number | null
+  tokens_salida_max?: number | null
 }
 
 export interface BibliotecaCorte {
@@ -131,6 +144,10 @@ export const bibliotecaCortesApi = {
 
   analizarIA(id: string, equipoId: string) {
     return api.post<BibliotecaCorte>(`/biblioteca-cortes/${id}/analizar-ia`, {}, { params: { equipo_id: equipoId } })
+  },
+
+  modelosIA() {
+    return api.get<{ por_defecto: string; modelos: ModeloIA[] }>('/biblioteca-cortes/ia/modelos')
   },
 
   /** Medición de calidad: analiza sin guardar nada y devuelve la propuesta junto a la etiqueta actual. */
