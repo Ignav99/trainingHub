@@ -18,6 +18,7 @@ import { SalaFloatingChrome, SalaReviewBar, WhiteboardBar } from '@/components/r
 import { SalaZoomCatcher } from '@/components/revision/SalaZoomCatcher'
 import { useSalaVideoShare } from '@/components/revision/useSalaVideoShare'
 import { useSalaLink } from '@/hooks/useSalaLink'
+import { useOfflineClips } from '@/hooks/useOfflineClips'
 import { salaLinkLabel } from '@/lib/salaLink'
 import {
   buildDirectoPlaylist,
@@ -155,7 +156,19 @@ export function PresentacionSala({
   const chapters = useMemo(() => showChapters(slides), [slides])
   const chapterIdx = chapterIndexForSlide(chapters, index)
   const isVideo = slide?.kind === 'video'
-  const playSrc = slide?.kind === 'video' ? slide.src : null
+  const remoteSrc = slide?.kind === 'video' ? slide.src : null
+  // Los clips se bajan al navegador antes de que toquen: al pasar de diapositiva arrancan sin red.
+  const clipUrls = useMemo(
+    () => (directoTablet ? [] : slides.flatMap((s) => (s.kind === 'video' && /^https?:/.test(s.src) ? [s.src] : []))),
+    [slides, directoTablet],
+  )
+  const offlineClips = useOfflineClips(clipUrls)
+  // Una diapositiva no cambia de fuente mientras se está viendo (evita reinicios si el clip termina de bajar a mitad).
+  const srcLock = useRef<{ id: string | undefined; src: string | null }>({ id: undefined, src: null })
+  if (srcLock.current.id !== slide?.id) {
+    srcLock.current = { id: slide?.id, src: remoteSrc ? (offlineClips.local.get(remoteSrc) ?? remoteSrc) : null }
+  }
+  const playSrc = srcLock.current.src
   const clipId = slide?.kind === 'video' ? slide.clipId : undefined
 
   useEffect(() => {
@@ -845,6 +858,14 @@ export function PresentacionSala({
         <span className={`text-[10px] ${wsOk ? 'text-success' : 'text-warning'}`}>
           {salaLinkLabel(status, rttMs)}
         </span>
+        {offlineClips.total > 0 && (
+          <span
+            className={`text-[10px] tabular-nums ${offlineClips.ready === offlineClips.total ? 'text-success' : 'text-warning'}`}
+            title="Vídeos guardados en el equipo: se reproducen sin depender de internet"
+          >
+            Vídeos {offlineClips.ready}/{offlineClips.total}
+          </span>
+        )}
         {((directoHost && shareDevice) || (isHost && shareDevice && !directoLive)) && (
           <button
             type="button"
