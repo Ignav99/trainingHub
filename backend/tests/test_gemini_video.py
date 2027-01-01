@@ -63,3 +63,13 @@ def test_prompt_tells_model_who_we_are_and_to_describe_from_our_side():
 def test_prompt_without_kit_does_not_guess_our_team():
     text = build_prompt({"titulo": "x"}, None)
     assert "no se conoce la equipación" in text
+
+
+def test_prompt_carries_system_lineup_vocabulary_and_game_model():
+    text = build_prompt(
+        {"titulo": "x"},
+        {"equipo": "C", "equipacion": "camiseta negro", "sistema": "1-4-3-3",
+         "alineacion": ["lateral derecho · 2"], "modelo_juego": "Presión tras pérdida."},
+    )
+    assert "1-4-3-3" in text and "lateral derecho · 2" in text
+    assert "Presión tras pérdida." in text and "pasillos interiores" in text

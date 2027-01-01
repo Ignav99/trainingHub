@@ -17,6 +17,7 @@ import { descargarCortes } from '@/lib/bibliotecaDescarga'
 import { EditarCorteDialog } from '@/components/biblioteca/EditarCorteDialog'
 import { EnviarCorteDialog } from '@/components/biblioteca/EnviarCorteDialog'
 import { CorteMiniatura } from '@/components/biblioteca/CorteMiniatura'
+import { EvaluarIADialog } from '@/components/biblioteca/EvaluarIADialog'
 import { MultiFiltro, type MultiFiltroOpcion } from '@/components/biblioteca/MultiFiltro'
 import { BibliotecaReproductor, ListaInicios } from '@/components/biblioteca/BibliotecaReproductor'
 import { revisionApi } from '@/lib/api/revision'
@@ -239,6 +240,7 @@ export function BibliotecaCortesPanel({
   }
 
   const [analizando, setAnalizando] = useState<string | null>(null)
+  const [medirOpen, setMedirOpen] = useState(false)
   const MAX_IA = 10
   const analizarIA = async (ids: string[]) => {
     const lote = ids.slice(0, MAX_IA)
@@ -309,6 +311,9 @@ export function BibliotecaCortesPanel({
               <Button size="sm" variant="outline" onClick={() => { void analizarIA(selected) }} disabled={Boolean(analizando)}>
                 {analizando ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Sparkles className="mr-1 h-3.5 w-3.5" />}
                 {analizando || `Analizar ${Math.min(selected.length, MAX_IA)} con IA`}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setMedirOpen(true)} disabled={Boolean(analizando)}>
+                Medir acierto de la IA
               </Button>
               <Button size="sm" variant="outline" onClick={() => openClips(selected)}>
                 <Play className="mr-1 h-3.5 w-3.5" />
@@ -529,6 +534,13 @@ export function BibliotecaCortesPanel({
           })}
         </div>
       )}
+
+      <EvaluarIADialog
+        open={medirOpen}
+        onOpenChange={setMedirOpen}
+        equipoId={equipoId}
+        cortes={rows.filter((corte) => selected.includes(corte.id))}
+      />
 
       <EnviarCorteDialog
         open={sendOpen}

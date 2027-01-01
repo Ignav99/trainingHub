@@ -765,8 +765,21 @@ def _nuestra_equipacion(supabase, corte: dict) -> dict | None:
         equipacion = describir_equipacion(by_tipo.get(kit))
         if not equipacion:
             return None
+        titulares = (
+            supabase.table("convocatorias").select("posicion_asignada,dorsal")
+            .eq("partido_id", partido_id).eq("titular", True).execute().data
+        ) or []
+        alineacion = [
+            f"{t['posicion_asignada']} · {t['dorsal']}" if t.get("dorsal") else str(t["posicion_asignada"])
+            for t in titulares if t.get("posicion_asignada")
+        ]
+        cfg = (supabase.table("equipos").select("sistema_juego,config").eq("id", corte["equipo_id"]).limit(1).execute().data or [{}])[0]
+        modelo_juego = ((cfg.get("config") or {}).get("modelo_juego") or "").strip() or None
         return {
             "equipo": equipo[0].get("nombre"),
+            "sistema": cfg.get("sistema_juego"),
+            "alineacion": alineacion,
+            "modelo_juego": modelo_juego,
             "equipacion": equipacion,
             "portero": describir_equipacion(by_tipo.get(f"portero_{kit_portero}")) if kit_portero else None,
         }
@@ -779,6 +792,8 @@ def _nuestra_equipacion(supabase, corte: dict) -> dict | None:
 def analizar_ia(
     corte_id: UUID,
     equipo_id: UUID = Query(...),
+    modelo: str | None = Query(default=None, pattern=r"^gemini-[a-z0-9.\-]{2,60}$"),
+    guardar: bool = Query(default=True),
     auth: AuthContext = Depends(require_permission(Permission.VIDEO_UPLOAD)),
 ):
     """Analiza el vídeo con Gemini y guarda una PROPUESTA (descripción, fase, etiquetas). No pisa nada."""
@@ -794,9 +809,12 @@ def analizar_ia(
     if not video_url:
         raise HTTPException(status_code=400, detail="Este corte no tiene vídeo que analizar.")
     try:
-        propuesta = analizar_corte(corte, video_url, _nuestra_equipacion(supabase, corte))
+        propuesta = analizar_corte(corte, video_url, _nuestra_equipacion(supabase, corte), modelo)
     except GeminiError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    if not guardar:
+        # Medición de calidad: se devuelve la propuesta sin tocar el corte.
+        return {"id": cid, "fase": corte.get("fase"), "subfase": corte.get("subfase"), "ia_propuesta": propuesta}
     updated = (
         supabase.table("biblioteca_cortes")
         .update({"ia_propuesta": propuesta, "ia_analizado_at": propuesta["analizado_at"]})

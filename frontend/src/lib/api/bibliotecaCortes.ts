@@ -133,6 +133,14 @@ export const bibliotecaCortesApi = {
     return api.post<BibliotecaCorte>(`/biblioteca-cortes/${id}/analizar-ia`, {}, { params: { equipo_id: equipoId } })
   },
 
+  /** Medición de calidad: analiza sin guardar nada y devuelve la propuesta junto a la etiqueta actual. */
+  evaluarIA(id: string, equipoId: string, modelo?: string) {
+    return api.post<{ id: string; fase: string | null; subfase: string | null; ia_propuesta: PropuestaIA }>(
+      `/biblioteca-cortes/${id}/analizar-ia`, {},
+      { params: { equipo_id: equipoId, guardar: false, ...(modelo ? { modelo } : {}) } },
+    )
+  },
+
   resolverPropuestaIA(id: string, equipoId: string, accion: 'aplicar' | 'descartar', campos?: ('descripcion' | 'fase' | 'etiquetas')[]) {
     return api.post<BibliotecaCorte>(`/biblioteca-cortes/${id}/propuesta-ia`, { accion, campos }, { params: { equipo_id: equipoId } })
   },
