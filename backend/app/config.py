@@ -114,12 +114,18 @@ class Settings(BaseSettings):
     R2_BUCKET: str = "revision-clips"
     R2_PUBLIC_BASE_URL: str | None = None
 
+    # Gemini (Google AI Studio) — descripción y etiquetado de cortes con IA.
+    GEMINI_API_KEY: str | None = None
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_VIDEO_FPS: float = 2.0
+
     @field_validator(
         "R2_ACCOUNT_ID",
         "R2_ACCESS_KEY_ID",
         "R2_SECRET_ACCESS_KEY",
         "R2_BUCKET",
         "R2_PUBLIC_BASE_URL",
+        "GEMINI_API_KEY",
         mode="before",
     )
     @classmethod
