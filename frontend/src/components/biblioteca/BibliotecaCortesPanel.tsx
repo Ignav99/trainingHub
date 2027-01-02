@@ -547,6 +547,7 @@ export function BibliotecaCortesPanel({
         onOpenChange={setSendOpen}
         equipoId={equipoId}
         corteIds={sendIds}
+        cortes={rows}
         onSent={() => { setSelected([]); void mutate() }}
       />
       {directo ? (

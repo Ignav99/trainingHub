@@ -10,6 +10,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { bibliotecaCortesApi } from '@/lib/api/bibliotecaCortes'
 import { revisionApi, type RevisionAmbito, type RevisionPack } from '@/lib/api/revision'
 import { partidosApi, rivalesApi } from '@/lib/api/partidos'
+import { matchRevisionFolderId, revisionFolderChoices } from '@/components/video-analyzer/videoDesk'
+import { nearestDestinoForRival, type RevisionDestinoPartido } from '@/lib/revisionDestino'
 import type { Partido, Rival } from '@/types'
 
 export function EnviarCorteDialog({
@@ -17,12 +19,15 @@ export function EnviarCorteDialog({
   onOpenChange,
   equipoId,
   corteIds,
+  cortes = [],
   onSent,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   equipoId: string
   corteIds: string[]
+  /** Datos de los cortes elegidos: sirven para preseleccionar su fase/subfase y el partido más cercano. */
+  cortes?: { id: string; fase?: string | null; subfase?: string | null; partido_id?: string | null }[]
   onSent?: () => void
 }) {
   const [ambito, setAmbito] = useState<RevisionAmbito>('partido_post')
@@ -36,10 +41,14 @@ export function EnviarCorteDialog({
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  const folders = useMemo(
-    () => (pack?.folders || []).filter((f) => !f.parent_id).sort((a, b) => a.orden - b.orden),
-    [pack],
-  )
+  // Fase y subfase (ataque/defensa organizada llevan subcarpetas), igual que en el análisis de vídeo.
+  const folders = useMemo(() => revisionFolderChoices(pack?.folders || []), [pack])
+  const elegidos = useMemo(() => cortes.filter((c) => corteIds.includes(c.id)), [cortes, corteIds])
+  // Si todos los cortes comparten etiqueta, la carpeta se preselecciona sola.
+  const preferredFase = useMemo(() => {
+    const codes = new Set(elegidos.map((c) => c.subfase || c.fase || ''))
+    return codes.size === 1 ? (Array.from(codes)[0] || null) : null
+  }, [elegidos])
 
   useEffect(() => {
     if (!open || !equipoId) return
@@ -50,6 +59,20 @@ export function EnviarCorteDialog({
       .then((res) => setRivales(res.data || []))
       .catch(() => setRivales([]))
   }, [open, equipoId])
+
+  // Por defecto, el partido más cercano en el calendario contra el rival del corte (si no, el propio partido del corte).
+  useEffect(() => {
+    if (!open || partidoId || partidos.length === 0 || elegidos.length === 0) return
+    const propio = partidos.find((p) => p.id === elegidos[0].partido_id)
+    const destinos: RevisionDestinoPartido[] = partidos
+      .filter((p) => p.rival_id)
+      .map((p) => ({ id: p.id, rivalId: p.rival_id as string, label: '', fecha: p.fecha }))
+    const elegido = nearestDestinoForRival(destinos, propio?.rival_id, new Date().toLocaleDateString('sv-SE')) ?? propio?.id
+    if (!elegido) return
+    setPartidoId(elegido)
+    void loadPack(ambito, elegido, rivalId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, partidos, elegidos])
 
   const loadPack = async (next: RevisionAmbito, nextPartido: string, nextRival: string) => {
     if ((next === 'partido_post' || next === 'partido_plan') && !nextPartido) {
@@ -70,7 +93,7 @@ export function EnviarCorteDialog({
         folders_only: true,
       })
       setPack(created)
-      setFolderId(created.folders.find((f) => !f.parent_id)?.id || '')
+      setFolderId(matchRevisionFolderId(created.folders, preferredFase))
     } catch (err) {
       setPack(null)
       toast.error(err instanceof Error ? err.message : 'No se pudo abrir el informe')
@@ -172,7 +195,7 @@ export function EnviarCorteDialog({
             </div>
           )}
           <div className="space-y-1">
-            <Label>Carpeta / fase</Label>
+            <Label>Fase y subfase</Label>
             <select
               className="h-9 w-full rounded-md border bg-background px-2 text-sm"
               value={folderId}
@@ -180,7 +203,7 @@ export function EnviarCorteDialog({
               disabled={loading || !pack}
             >
               {folders.map((folder) => (
-                <option key={folder.id} value={folder.id}>{folder.nombre}</option>
+                <option key={folder.id} value={folder.id}>{folder.label}</option>
               ))}
             </select>
           </div>
