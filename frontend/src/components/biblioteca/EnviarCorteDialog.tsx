@@ -47,7 +47,7 @@ export function EnviarCorteDialog({
   // Si todos los cortes comparten etiqueta, la carpeta se preselecciona sola.
   const preferredFase = useMemo(() => {
     const codes = new Set(elegidos.map((c) => c.subfase || c.fase || ''))
-    return codes.size === 1 ? ([...codes][0] || null) : null
+    return codes.size === 1 ? (Array.from(codes)[0] || null) : null
   }, [elegidos])
 
   useEffect(() => {
